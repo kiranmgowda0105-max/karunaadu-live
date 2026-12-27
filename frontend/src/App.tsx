@@ -1,31 +1,28 @@
-import { useEffect, useState } from 'react'
-import TalkRoom from './TalkRoom.tsx'
+import { lazy, Suspense, useState } from 'react'
+import VoiceTest from './VoiceTest.tsx'
 
-type Health = { status: string; sarvamKeyLoaded: boolean }
+// The 3D code is large, so it is only downloaded when the city opens.
+const CityScreen = lazy(() => import('./game/CityScreen.tsx'))
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((res) => {
-        if (!res.ok) throw new Error(`Health check returned ${res.status}`)
-        return res.json() as Promise<Health>
-      })
-      .then(setHealth)
-      .catch(() => setFailed(true))
-  }, [])
-
-  const backend = failed ? 'not reachable' : health ? 'connected' : 'checking...'
-  const key = health ? (health.sarvamKeyLoaded ? 'loaded' : 'missing') : 'unknown'
+  const [screen, setScreen] = useState<'city' | 'voice'>('city')
 
   return (
-    <main>
-      <h1>Karunaadu Live: voice test</h1>
-      <p>Backend: {backend}</p>
-      <p>Sarvam key: {key}</p>
-      <TalkRoom />
-    </main>
+    <>
+      <button
+        type="button"
+        className="screen-switch"
+        onClick={() => setScreen(screen === 'city' ? 'voice' : 'city')}
+      >
+        {screen === 'city' ? 'Voice test' : 'Open city'}
+      </button>
+      {screen === 'city' ? (
+        <Suspense fallback={<main>Opening Bengaluru...</main>}>
+          <CityScreen />
+        </Suspense>
+      ) : (
+        <VoiceTest />
+      )}
+    </>
   )
 }
