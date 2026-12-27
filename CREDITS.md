@@ -1,0 +1,12 @@
+# Credits
+
+Every library, font, sound and model used in Karunaadu Live.
+
+| Name | Used for | Licence | Link |
+|---|---|---|---|
+| Spring Boot | Backend server | Apache 2.0 | https://spring.io/projects/spring-boot |
+| React | User interface | MIT | https://react.dev |
+| Vite | Frontend build tool | MIT | https://vite.dev |
+| TypeScript | Frontend language | Apache 2.0 | https://www.typescriptlang.org |
+| Oxlint | Code checks | MIT | https://oxc.rs |
+| Sarvam AI APIs | Speech and translation | Commercial service | https://docs.sarvam.ai |

@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+*.local
+
+# Backend
+target/
+*.class
+
+# Logs, editors, OS
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

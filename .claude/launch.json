@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:SARVAM_API_KEY = [Environment]::GetEnvironmentVariable('SARVAM_API_KEY','User'); Set-Location backend; .\\mvnw.cmd spring-boot:run"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}
