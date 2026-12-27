@@ -5,6 +5,7 @@ import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import { Garage, placeToStepOut } from './garage.ts'
 import { Person } from './person.ts'
+import { round, tidyAngle, type PlayerState } from './playerState.ts'
 import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
 import type { Thing } from './route.ts'
 import { Sound } from './sound.ts'
@@ -138,6 +139,20 @@ export class CityGame {
       this.before = placeOf(vehicle)
     }
     this.showRiders()
+  }
+
+  /** A fresh copy of the player's state. Multiplayer can read this about 10 times a second. */
+  get player(): PlayerState {
+    const driving = this.mode === 'driving'
+    const { x, z, heading, speed } = driving ? this.vehicle.car : this.walker
+    return {
+      x: round(x), y: round(this.height), z: round(z),
+      heading: round(tidyAngle(heading)),
+      mode: this.mode,
+      vehicle: driving ? this.vehicle.kind : null,
+      speed: round(speed),
+      area: areaAt(x, z).id,
+    }
   }
 
   /** Where the player is now, for the maps. */
