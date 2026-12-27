@@ -101,6 +101,7 @@ function makeBlocks() {
   add('hsr', [170, 260, 350, 430], [490, 560])
   add('hsr', [170, 260], [560, 630, 700])
   add('hsr', [260, 430], [560, 700])
+  blocks[blocks.length - 1].minZ += 1.5 // The wide road from the north ends here and needs a little more room.
   return blocks
 }
 
