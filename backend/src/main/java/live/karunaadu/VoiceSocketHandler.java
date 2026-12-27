@@ -2,9 +2,9 @@ package live.karunaadu;
 
 import java.io.IOException;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -98,6 +98,7 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 		switch (incoming.type()) {
 			case "join" -> join(player, incoming);
 			case "text" -> passOnText(player, incoming);
+			case "leave" -> leave(player);
 			case "ping" -> {
 				// Nothing to do: the page sends this only to keep the connection open.
 			}
@@ -136,21 +137,23 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 		byte[] bytes = new byte[message.getPayload().remaining()];
 		message.getPayload().get(bytes);
 		send(partner, Map.of("type", "partner-translating"));
-		background.execute(() -> {
-			try {
-				passOnVoice(player, partner, room, bytes);
-			}
-			finally {
-				translating.set(false);
-			}
-		});
+		background.execute(() -> handleClip(player, partner, room, bytes));
 	}
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
 		WebSocketSession player = player(session);
-		String room = detail(player, ROOM);
 		limiter.forget(player.getId());
+		leave(player);
+	}
+
+	/**
+	 * Runs when the page says "leave", and again when the connection closes.
+	 * The host can report a closed connection 10 seconds late, so we don't rely on that alone.
+	 */
+	private void leave(WebSocketSession player) {
+		// Taking the room out means the second call finds nothing to do.
+		String room = (String) player.getAttributes().remove(ROOM);
 		if (room == null) {
 			return;
 		}
@@ -216,42 +219,61 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 		}
 	}
 
-	private void passOnVoice(WebSocketSession player, WebSocketSession partner, String room, byte[] bytes) {
+	/** Runs the steps one by one and tells both players how it ended. */
+	private void handleClip(WebSocketSession player, WebSocketSession partner, String room, byte[] bytes) {
+		String problem = null;
 		try {
-			AudioClip realVoice = AudioClip.fromBrowser(bytes);
-			String language = detail(player, LANGUAGE);
-			VoiceTranslator.Result result = translator.translate(realVoice, language, detail(partner, LANGUAGE));
-			// Someone may have left while we waited for the translation.
-			if (!rooms.others(room, player).contains(partner)) {
-				throw new VoiceException("Your partner left before the message arrived.");
-			}
-			Map<String, String> voice = new HashMap<>();
-			voice.put("type", "voice");
-			voice.put("from", detail(player, NAME));
-			voice.put("language", language);
-			voice.put("original", result.original());
-			voice.put("translated", result.translated());
-			voice.put("realVoice", dataUrl(realVoice));
-			// In the same language there is no translation, only the real voice.
-			if (result.audio() != realVoice) {
-				voice.put("translatedVoice", dataUrl(result.audio()));
-			}
-			send(partner, voice);
-			send(player, Map.of("type", "voice-sent", "original", result.original(),
-					"translated", result.translated()));
+			passOnVoice(player, partner, room, AudioClip.fromBrowser(bytes));
 		}
 		catch (VoiceException e) {
-			voiceFailed(player, partner, e.getMessage());
+			problem = e.getMessage();
 		}
 		catch (RuntimeException e) {
 			log.error("Voice message failed", e);
-			voiceFailed(player, partner, "Something went wrong. Please try again.");
+			problem = "Something went wrong. Please try again.";
+		}
+		// Allow the next clip before telling the player, so a quick reply is not refused.
+		((AtomicBoolean) player.getAttributes().get(TRANSLATING)).set(false);
+		send(partner, Map.of("type", "partner-idle"));
+		if (problem == null) {
+			send(player, Map.of("type", "voice-done"));
+		}
+		else {
+			sendVoiceFailed(player, problem);
 		}
 	}
 
-	private void voiceFailed(WebSocketSession player, WebSocketSession partner, String message) {
-		send(partner, Map.of("type", "partner-idle"));
-		sendVoiceFailed(player, message);
+	/** Sends each part as soon as it is ready. The id tells the page which message a part belongs to. */
+	private void passOnVoice(WebSocketSession player, WebSocketSession partner, String room, AudioClip realVoice) {
+		String id = UUID.randomUUID().toString();
+		String from = detail(player, LANGUAGE);
+		String to = detail(partner, LANGUAGE);
+
+		String original = translator.understand(realVoice, from);
+		checkStillHere(player, partner, room);
+		send(partner, Map.of("type", "voice", "id", id, "from", detail(player, NAME), "language", from,
+				"original", original, "realVoice", dataUrl(realVoice)));
+		send(player, Map.of("type", "voice-sent", "id", id, "original", original));
+		if (from.equals(to)) {
+			return;
+		}
+
+		String translated = translator.translate(original, from, to);
+		checkStillHere(player, partner, room);
+		Map<String, String> text = Map.of("type", "voice-translated", "id", id, "translated", translated);
+		send(partner, text);
+		send(player, text);
+
+		AudioClip spoken = translator.speak(translated, to);
+		checkStillHere(player, partner, room);
+		send(partner, Map.of("type", "voice-spoken", "id", id, "translatedVoice", dataUrl(spoken)));
+	}
+
+	/** Someone may have left while we waited for Sarvam. */
+	private void checkStillHere(WebSocketSession player, WebSocketSession partner, String room) {
+		if (!rooms.others(room, player).contains(partner)) {
+			throw new VoiceException("Your partner left before the message arrived.");
+		}
 	}
 
 	private void sendVoiceFailed(WebSocketSession to, String message) {

@@ -6,13 +6,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Turns one recorded clip into something the listener can understand. */
+/**
+ * The three steps that turn a recorded clip into something the listener understands.
+ * They are separate so each result can be sent as soon as it is ready.
+ */
 @Component
 public class VoiceTranslator {
-
-	/** What was said, what it means for the listener, and the audio to play. */
-	public record Result(String original, String translated, AudioClip audio) {
-	}
 
 	private static final Logger log = LoggerFactory.getLogger(VoiceTranslator.class);
 
@@ -24,22 +23,26 @@ public class VoiceTranslator {
 		this.safety = safety;
 	}
 
-	public Result translate(AudioClip clip, String from, String to) {
-		String original = timed("speech-to-text", () -> sarvam.transcribe(clip, from));
+	/** Step 1: what was said, in the speaker's language. */
+	public String understand(AudioClip clip, String language) {
+		String original = timed("speech-to-text", () -> sarvam.transcribe(clip, language));
 		if (original.isBlank()) {
 			throw new VoiceException("We couldn't hear any words. Please try again.");
 		}
 		checkSafe(original);
+		return original;
+	}
 
-		// Same language: no translation needed, so play the real voice.
-		if (from.equals(to)) {
-			return new Result(original, original, clip);
-		}
-
+	/** Step 2: what it means, in the listener's language. */
+	public String translate(String original, String from, String to) {
 		String translated = timed("translate", () -> sarvam.translate(original, from, to));
 		checkSafe(translated);
-		AudioClip speech = timed("text-to-speech", () -> sarvam.speak(translated, to));
-		return new Result(original, translated, speech);
+		return translated;
+	}
+
+	/** Step 3: the translation, spoken aloud. */
+	public AudioClip speak(String translated, String language) {
+		return timed("text-to-speech", () -> sarvam.speak(translated, language));
 	}
 
 	private void checkSafe(String text) {

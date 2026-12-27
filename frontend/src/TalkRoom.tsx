@@ -17,19 +17,34 @@ type ServerMessage =
   | { type: 'partner-idle' }
   | {
       type: 'voice'
+      id: string
       from: string
       language: Language
       original: string
-      translated: string
       realVoice: string
-      translatedVoice?: string
     }
-  | { type: 'voice-sent'; original: string; translated: string }
+  | { type: 'voice-translated'; id: string; translated: string }
+  | { type: 'voice-spoken'; id: string; translatedVoice: string }
+  | { type: 'voice-sent'; id: string; original: string }
+  | { type: 'voice-done' }
   | { type: 'voice-failed'; message: string }
   | { type: 'error'; message: string }
 
-// 'text' is in the reader's own language. 'other' is the same message in their partner's.
-type Line = { from: string; text: string; other?: string; realVoice?: string; translatedVoice?: string }
+/** Says goodbye before closing, because the host can take 10 seconds to notice a closed connection. */
+function hangUp(socket: WebSocket | null) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' }))
+  socket?.close()
+}
+
+// A voice message arrives in parts, so everything after 'text' may be added a moment later.
+type Line = {
+  id?: string
+  from: string
+  text: string
+  translated?: string
+  realVoice?: string
+  translatedVoice?: string
+}
 type Partner = { name: string; language: Language }
 
 export default function TalkRoom() {
@@ -56,8 +71,19 @@ export default function TalkRoom() {
   const player = usePlayer(setError)
   const recorder = useRecorder(sendClip, setError)
 
-  // Close the connection if this page goes away.
-  useEffect(() => () => socketRef.current?.close(), [])
+  // Leave the room if this page goes away or the tab is closed.
+  useEffect(() => {
+    const onPageHide = () => hangUp(socketRef.current)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      hangUp(socketRef.current)
+    }
+  }, [])
+
+  function addToLine(id: string, part: Partial<Line>) {
+    setLines((old) => old.map((line) => (line.id === id ? { ...line, ...part } : line)))
+  }
 
   function receive(message: ServerMessage) {
     switch (message.type) {
@@ -77,21 +103,27 @@ export default function TalkRoom() {
       case 'partner-idle':
         setPartnerTranslating(false)
         break
-      case 'voice': {
-        const { realVoice, translatedVoice } = message
-        setPartnerTranslating(false)
+      case 'voice':
         setLines((old) => [
           ...old,
-          { from: message.from, text: message.translated, other: message.original, realVoice, translatedVoice },
+          { id: message.id, from: message.from, text: message.original, realVoice: message.realVoice },
         ])
         // Kannada is what people come here to learn, so they hear the real voice before the meaning.
-        if (message.language === 'kn-IN' || !translatedVoice) player.play(realVoice)
-        if (translatedVoice) player.play(translatedVoice)
+        // With the same language there is no translation, so the real voice is all there is.
+        if (message.language === 'kn-IN' || message.language === language) player.play(message.realVoice)
         break
-      }
+      case 'voice-translated':
+        addToLine(message.id, { translated: message.translated })
+        break
+      case 'voice-spoken':
+        addToLine(message.id, { translatedVoice: message.translatedVoice })
+        player.play(message.translatedVoice)
+        break
       case 'voice-sent':
+        setLines((old) => [...old, { id: message.id, from: 'You', text: message.original }])
+        break
+      case 'voice-done':
         setTranslating(false)
-        setLines((old) => [...old, { from: 'You', text: message.original, other: message.translated }])
         break
       case 'voice-failed':
         setTranslating(false)
@@ -125,7 +157,7 @@ export default function TalkRoom() {
     setPartner(null)
     setStage('joining')
 
-    socketRef.current?.close()
+    hangUp(socketRef.current)
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
     const socket = new WebSocket(`${scheme}://${location.host}/ws/talk`)
     socketRef.current = socket
@@ -149,7 +181,7 @@ export default function TalkRoom() {
   function leave() {
     const socket = socketRef.current
     socketRef.current = null
-    socket?.close()
+    hangUp(socket)
     reset()
     setError('')
   }
@@ -210,8 +242,9 @@ export default function TalkRoom() {
           <ul>
             {lines.map((line, index) => (
               <li key={index}>
-                <strong>{line.from}:</strong> {line.text}
-                {line.other && line.other !== line.text && <small> ({line.other})</small>}{' '}
+                {/* Show the reader's own language first: the translation for their partner's messages. */}
+                <strong>{line.from}:</strong> {line.realVoice ? (line.translated ?? line.text) : line.text}
+                {line.translated && <small> ({line.realVoice ? line.text : line.translated})</small>}{' '}
                 {line.realVoice && (
                   <button type="button" onClick={() => player.play(line.realVoice!)}>
                     Real voice

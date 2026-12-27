@@ -181,12 +181,43 @@ class VoiceSocketHandlerTests {
 		pair[1].expect("partner-translating");
 		JsonNode voice = pair[1].expect("voice");
 		assertEquals("Asha", voice.path("from").asString());
-		assertEquals("ಇದು ಎಷ್ಟು?", voice.path("translated").asString());
+		String id = voice.path("id").asString();
+		assertEquals("यह कितने का है?", voice.path("original").asString());
 		assertEquals("hi-IN", voice.path("language").asString());
-		assertEquals("data:audio/mpeg;base64,CQgH", voice.path("translatedVoice").asString());
 		assertEquals("data:audio/webm;base64," + java.util.Base64.getEncoder().encodeToString(clip),
 				voice.path("realVoice").asString());
-		assertEquals("ಇದು ಎಷ್ಟು?", pair[0].expect("voice-sent").path("translated").asString());
+
+		JsonNode text = pair[1].expect("voice-translated");
+		assertEquals(id, text.path("id").asString());
+		assertEquals("ಇದು ಎಷ್ಟು?", text.path("translated").asString());
+		JsonNode spoken = pair[1].expect("voice-spoken");
+		assertEquals(id, spoken.path("id").asString());
+		assertEquals("data:audio/mpeg;base64,CQgH", spoken.path("translatedVoice").asString());
+		pair[1].expect("partner-idle");
+
+		assertEquals(id, pair[0].expect("voice-sent").path("id").asString());
+		assertEquals("ಇದು ಎಷ್ಟು?", pair[0].expect("voice-translated").path("translated").asString());
+		pair[0].expect("voice-done");
+	}
+
+	@Test
+	void realVoiceArrivesBeforeTheTranslationIsReady() throws Exception {
+		CountDownLatch release = new CountDownLatch(1);
+		when(sarvam.transcribe(any(), any())).thenReturn("यह कितने का है?");
+		when(sarvam.translate(any(), any(), any())).thenAnswer(call -> {
+			release.await(10, TimeUnit.SECONDS);
+			throw new VoiceException("Sarvam is down");
+		});
+		Client[] pair = pair("early", "kn-IN");
+		pair[0].sendVoice(WEBM);
+		pair[1].expect("partner-translating");
+		pair[1].expect("voice");
+		pair[0].expect("voice-sent");
+
+		// If translating then fails, both players are told and can carry on.
+		release.countDown();
+		pair[1].expect("partner-idle");
+		pair[0].expect("voice-failed");
 	}
 
 	@Test
@@ -198,7 +229,9 @@ class VoiceSocketHandlerTests {
 		JsonNode voice = pair[1].expect("voice");
 		assertEquals("data:audio/webm;base64," + java.util.Base64.getEncoder().encodeToString(WEBM),
 				voice.path("realVoice").asString());
-		assertNull(voice.get("translatedVoice"));
+		pair[1].expect("partner-idle");
+		pair[0].expect("voice-sent");
+		pair[0].expect("voice-done");
 		verify(sarvam, org.mockito.Mockito.never()).translate(any(), any(), any());
 	}
 
@@ -258,9 +291,9 @@ class VoiceSocketHandlerTests {
 			pair[0].sendVoice(WEBM);
 			pair[1].expect("partner-translating");
 			pair[1].expect("voice");
+			pair[1].expect("partner-idle");
 			pair[0].expect("voice-sent");
-			// The flag clears just after the reply is sent, so give it a moment.
-			Thread.sleep(50);
+			pair[0].expect("voice-done");
 		}
 		pair[0].sendVoice(WEBM);
 		pair[0].expect("voice-failed");
@@ -269,6 +302,23 @@ class VoiceSocketHandlerTests {
 		pair[0].send("{\"type\":\"ping\"}");
 		pair[0].send("{\"type\":\"text\",\"text\":\"typing still works\"}");
 		pair[1].expect("text");
+	}
+
+	@Test
+	void sayingLeaveFreesTheRoomBeforeTheConnectionCloses() throws Exception {
+		Client[] pair = pair("leave", "hi-IN");
+		pair[1].send("{\"type\":\"leave\"}");
+		pair[0].expect("partner-left");
+
+		Client next = new Client();
+		next.join("leave", "Kiran", "kn-IN");
+		next.expect("joined");
+		next.expect("partner");
+		pair[0].expect("partner");
+
+		// Closing afterwards must not announce the same person leaving twice.
+		pair[1].session.close();
+		assertNull(pair[0].inbox.poll(300, TimeUnit.MILLISECONDS));
 	}
 
 	@Test
