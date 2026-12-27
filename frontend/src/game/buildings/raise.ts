@@ -33,7 +33,7 @@ export function raise(kit: CityKit, building: Building, area: AreaId, counters: 
   if (kind === 'roof') return busCanopy(kit, outline)
   if (name === 'Vidhana Soudha') return vidhanaSoudha(kit, building)
   if (name.includes('High Court')) return courtHouse(kit, building)
-  if (kind === 'hindu' || kind === 'jain' || kind === 'buddhist' || kind === 'sikh' || kind === 'muslim') return temple(kit, building)
+  if (kind === 'hindu') return temple(kit, building)
   if (kind === 'christian') return church(kit, building)
   if (kind === 'station') return stationHall(kit, building, area)
 

@@ -17,7 +17,7 @@ export function makeSky() {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { sun: { value: SUN_DIRECTION } },
+    uniforms: { sun: { value: SUN_DIRECTION }, gloom: { value: 0 } },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -26,6 +26,7 @@ export function makeSky() {
       }`,
     fragmentShader: `
       uniform vec3 sun;
+      uniform float gloom;
       varying vec3 direction;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -47,6 +48,8 @@ export function makeSky() {
         color = mix(color, mix(vec3(0.93, 0.58, 0.52), vec3(1.0, 0.82, 0.58), pow(near, 3.0)), cloud * 0.55);
         color += vec3(1.0, 0.55, 0.22) * pow(near, 10.0) * 0.4;
         color = mix(color, vec3(1.0, 0.92, 0.72), smoothstep(0.9965, 0.9975, near));
+        // Rain clouds take away the colour.
+        color = mix(color, vec3(dot(color, vec3(0.33))) * vec3(0.78, 0.8, 0.88), gloom);
         gl_FragColor = vec4(color, 1.0);
       }`,
   })

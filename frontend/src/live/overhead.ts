@@ -8,6 +8,9 @@ const NAME_DISTANCE = 70
 export type Place = { x: number; y: number; z: number; top: number }
 type Tag = { root: HTMLDivElement; bubble: HTMLDivElement; name: HTMLElement; ask: HTMLButtonElement | null; shown: string }
 
+/** An AI person with a name tag, and perhaps a button. */
+export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string }
+
 const point = new THREE.Vector3()
 
 /** Name tags, mic buttons and speech bubbles. They are normal page elements that follow a 3D point. */
@@ -25,14 +28,20 @@ export class Overhead {
     this.root.className = 'overhead'
   }
 
-  update(places: Map<string, Place>, me: Place, camera: THREE.Camera, width: number, height: number) {
+  update(places: Map<string, Place>, guests: Guest[], me: Place, camera: THREE.Camera, width: number, height: number) {
     const now = performance.now()
     let nearest = TALK_DISTANCE
     this.nearest = null
     for (const [id, tag] of this.tags) {
-      if (id === 'me' || places.has(id)) continue
+      if (id === 'me' || places.has(id) || guests.some((guest) => guest.id === id)) continue
       tag.root.remove()
       this.tags.delete(id)
+    }
+    for (const guest of guests) {
+      const tag = this.tag(guest.id)
+      const bubble = guest.big ? { big: guest.big, small: guest.small, until: Infinity, waiting: false } : null
+      this.write(tag, guest.name, guest.state, bubble, guest.button !== null, false, guest.button ?? '')
+      this.place(tag, guest.place, camera, width, height, true, bubble !== null || guest.button !== null)
     }
     for (const [id, place] of places) {
       const other = this.roster.players.get(id)
@@ -90,8 +99,8 @@ export class Overhead {
   }
 
   /** Touches the page only when something changed. textContent also keeps typed code from running. */
-  private write(tag: Tag, name: string, state: string, bubble: Bubble | null, canAsk: boolean, local: boolean) {
-    const shown = [name, state, bubble?.big, bubble?.small, canAsk].join('|')
+  private write(tag: Tag, name: string, state: string, bubble: Bubble | null, canAsk: boolean, local: boolean, button = `🎤 Talk to ${name}`) {
+    const shown = [name, state, bubble?.big, bubble?.small, canAsk, button].join('|')
     if (shown === tag.shown) return
     tag.shown = shown
     tag.name.textContent = name && `${name} · ${state}`
@@ -112,7 +121,7 @@ export class Overhead {
     }
     if (tag.ask) {
       tag.ask.hidden = !canAsk
-      tag.ask.textContent = `🎤 Talk to ${name}`
+      tag.ask.textContent = button
     }
   }
 

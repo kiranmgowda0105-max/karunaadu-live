@@ -19,6 +19,7 @@ export class Sound {
   private filter!: BiquadFilterNode
   private engine!: GainNode
   private steps = 0
+  private drops: GainNode | null = null
 
   /** Browsers allow sound only after the player presses something, so this runs on the first press. */
   wake() {
@@ -114,6 +115,56 @@ export class Sound {
     tap.frequency.setValueAtTime(150, now)
     tap.frequency.exponentialRampToValueAtTime(55, now + 0.08)
     tap.stop(now + 0.1)
+  }
+
+  /** Falling rain is noise with its sharp part removed. level is from 0 to 1. */
+  rain(level: number) {
+    if (!this.audio || (!this.drops && level === 0)) return
+    if (!this.drops) {
+      const { audio } = this
+      const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
+      const wave = noise.getChannelData(0)
+      for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1
+      const player = audio.createBufferSource()
+      player.buffer = noise
+      player.loop = true
+      const soft = audio.createBiquadFilter()
+      soft.type = 'bandpass'
+      soft.frequency.value = 1500
+      soft.Q.value = 0.4
+      this.drops = audio.createGain()
+      this.drops.gain.value = 0
+      player.connect(soft).connect(this.drops).connect(this.master)
+      player.start()
+    }
+    this.drops.gain.setTargetAtTime(level * 0.09, this.audio.currentTime, 0.4)
+  }
+
+  /** One beat of a wedding drum. */
+  drum(deep: boolean, loud: number) {
+    this.note('sine', deep ? 120 : 240, deep ? 58 : 170, 0.22 * loud, deep ? 0.26 : 0.12)
+  }
+
+  bell() {
+    for (const pitch of [660, 990]) this.note('sine', pitch, pitch, 0.07, 0.5)
+  }
+
+  moo() {
+    this.note('sawtooth', 150, 105, 0.05, 1.1)
+  }
+
+  private note(type: OscillatorType, from: number, to: number, loud: number, seconds: number) {
+    if (!this.audio) return
+    const now = this.audio.currentTime
+    const volume = this.audio.createGain()
+    volume.gain.setValueAtTime(0.0001, now)
+    volume.gain.exponentialRampToValueAtTime(loud, now + Math.min(0.08, seconds * 0.1))
+    volume.gain.exponentialRampToValueAtTime(0.0001, now + seconds)
+    volume.connect(this.master)
+    const wave = tone(this.audio, type, volume)
+    wave.frequency.setValueAtTime(from, now)
+    wave.frequency.exponentialRampToValueAtTime(to, now + seconds)
+    wave.stop(now + seconds + 0.02)
   }
 
   close() {

@@ -3,23 +3,29 @@ import type { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
+import type { Lesson } from './fun/LessonPanel.tsx'
+import type { Line } from './fun/lines.ts'
+import { Ride, type RideStatus } from './fun/ride.ts'
+import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
 import { Garage, placeToStepOut } from './garage.ts'
 import { Animals } from './people/animals.ts'
 import { CLOTH, isBodyShape } from './people/body.ts'
-import { Crowd } from './people/crowd.ts'
+import { Crowd, type Member } from './people/crowd.ts'
 import { Person } from './person.ts'
 import { round, tidyAngle, type PlayerState } from './playerState.ts'
 import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
 import type { Thing } from './route.ts'
 import { Sound } from './sound.ts'
 import { Traffic } from './traffic.ts'
+import { SignalPosts } from './street/signalPosts.ts'
 import type { Vehicle } from './vehicles/index.ts'
+import { seatedPerson } from './vehicles/model.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { AREAS, areaAt, groundHeight, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
 import type { Roster } from '../live/roster.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
-import { Overhead } from '../live/overhead.ts'
+import { Overhead, type Guest } from '../live/overhead.ts'
 import { FOG_COLOR, makeBackdrop, makeSky, SUN_DIRECTION } from './world/sky.ts'
 
 const STEP = 1 / 60
@@ -36,13 +42,19 @@ const VIEWS: Record<VehicleKind, View> = {
 
 const WALK_VIEW: View = { back: 3.8, up: 2.1, lookUp: 1.45 }
 const GET_OUT_SPEED = 1.5
+const LEARN_DISTANCE = 3.2
+const JOBS: Record<Member['character']['role'], string> = {
+  boy: 'student', girl: 'student', uncle: 'neighbour', aunty: 'neighbour', student: 'student', office: 'office worker', elder: 'elder', shop: 'shopkeeper',
+}
+const DRY = new THREE.Color(FOG_COLOR)
+const WET = new THREE.Color(0x9c9298)
 
 export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Place[] }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Lesson | null; ride: RideStatus | null; event: EventKind | null }
 
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
@@ -58,6 +70,13 @@ export class CityGame {
   private readonly traffic: Traffic
   readonly crowd: Crowd
   private readonly animals: Animals
+  readonly events: StreetEvents
+  readonly ride: Ride
+  private readonly signals = new SignalPosts()
+  /** Sits in the back of the auto during a trip. */
+  private readonly passenger = seatedPerson(0.62, 0.5, 0x8c1f4a)
+  private lesson: Lesson | null = null
+  private lessonLine: Line | null = null
   private readonly backdrop = makeBackdrop()
   private readonly others: OtherPlayers
   private readonly overhead: Overhead
@@ -92,12 +111,15 @@ export class CityGame {
     onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
   ) {
     this.others = new OtherPlayers(roster)
-    this.overhead = new Overhead(roster, onAsk)
+    this.overhead = new Overhead(roster, (id) => this.pressTag(id, onAsk))
     this.quality = QUALITY[quality]
     this.city = new City(quality === 'high')
     this.traffic = new Traffic(this.quality.traffic)
     this.crowd = new Crowd(this.quality.people, this.city.counters, this.city.hangouts)
     this.animals = new Animals(this.quality.dogs, this.quality.cows)
+    this.events = new StreetEvents(this.crowd, this.animals, this.city.hangouts, this.city.obstacles, this.sound, quality === 'high')
+    this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
+    this.garage.find('auto').model.body.add(this.passenger)
     this.container = container
     this.onSpeed = onSpeed
     this.onStatus = onStatus
@@ -112,7 +134,7 @@ export class CityGame {
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.16, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group)
+    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon)
     this.obstacles = this.city.obstacles
     if (saved) this.restore(saved)
     this.city.load(this.place.x, this.place.z, 0)
@@ -149,7 +171,7 @@ export class CityGame {
     if (this.mode === 'driving') {
       const { car } = this.vehicle
       if (Math.abs(car.speed) > GET_OUT_SPEED) return
-      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z)])
+      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z), ...this.signals.obstaclesNear(car.x, car.z)])
       if (!spot) return
       this.vehicle.moveTo(placeOf(this.vehicle)) // Stops it completely.
       Object.assign(this.walker, spot, { heading: car.heading, speed: 0 })
@@ -194,6 +216,9 @@ export class CityGame {
 
   /** Moves the player, and the vehicle if they are in one. */
   teleport(place: Place) {
+    this.events.stop()
+    this.ride.cancel()
+    this.endLesson()
     if (this.mode === 'driving') this.vehicle.moveTo(place)
     else Object.assign(this.walker, place, { speed: 0 })
     this.before = { x: place.x, z: place.z, heading: place.heading }
@@ -232,14 +257,67 @@ export class CityGame {
     this.follow.drag(dx, dy)
   }
 
-  /** The E key: ask the closest person to talk. */
+  /** The E key: real people first, then your passenger, then someone of the city. */
   askNearest() {
     if (this.overhead.nearest) this.overhead.ask(this.overhead.nearest)
+    else if (this.ride.stage === 'close') this.ride.pickUp()
+    else if (this.student) this.startLesson(this.student)
+  }
+
+  private pressTag(id: string, onAsk: (id: string) => void) {
+    if (id === 'passenger') this.ride.pickUp()
+    else if (id !== 'local') onAsk(id)
+    else if (this.student) this.startLesson(this.student)
+  }
+
+  /** The person of the city who could teach you now. */
+  private get student() {
+    if (this.mode !== 'walking' || this.talking || this.lesson || this.overhead.nearest) return null
+    return this.crowd.nearestTo(this.walker.x, this.walker.z, LEARN_DISTANCE)
+  }
+
+  private startLesson(member: Member) {
+    const { id, character, trade } = member
+    const number = (Number(id.slice(3)) % 4) + 1
+    this.lesson = { id, name: character.name, job: JOBS[character.role], topic: trade ?? (number === 1 ? 'street' : `street-${number}`) }
+    this.crowd.held = id
+    this.sound.setQuiet(true)
+    const { walker } = this
+    walker.heading = Math.atan2(walker.x - member.x, walker.z - member.z)
+    this.resize()
+  }
+
+  endLesson() {
+    if (!this.lesson) return
+    this.lesson = this.lessonLine = null
+    this.crowd.held = null
+    this.sound.setQuiet(this.talking)
+    this.resize()
+  }
+
+  /** Shows a phrase above the head of the person who teaches it. */
+  sayAbove(line: Line | null) {
+    this.lessonLine = line
+  }
+
+  private guests(): Guest[] {
+    const list: Guest[] = []
+    const tag = (id: string, me: Member, button: string | null, line: Line | null = null) => list.push({
+      id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : JOBS[me.character.role]}`, button,
+      place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '',
+    })
+    const { stage, person } = this.ride
+    if (person && (stage === 'waiting' || stage === 'close')) tag('passenger', person, stage === 'close' ? '🛺 Pick up' : null)
+    const teacher = this.lesson && this.crowd.find(this.lesson.id)
+    if (teacher) tag('local', teacher, null, this.lessonLine)
+    else if (this.student) tag('local', this.student, '🗣 Learn Kannada')
+    return list
   }
 
   /** A talk started with this person, or ended (null). */
   setTalk(id: string | null) {
     this.talking = id !== null
+    if (this.talking) this.endLesson()
     this.sound.setQuiet(this.talking)
     this.resize()
     const other = id && this.others.places.get(id)
@@ -252,7 +330,9 @@ export class CityGame {
   }
 
   horn() {
-    if (this.mode === 'driving') this.sound.horn(this.vehicle.kind)
+    if (this.mode !== 'driving') return
+    this.sound.horn(this.vehicle.kind)
+    this.events.honk(this.vehicle.car.x, this.vehicle.car.z)
   }
 
   save(): Saved {
@@ -321,18 +401,26 @@ export class CityGame {
     const player = { x, z, heading, walking: this.mode === 'walking' }
     this.crowd.update(dt, player, heavies, this.obstacles, this.quality.view)
     this.animals.update(dt, player, heavies)
+    this.signals.update(dt, x, z)
+    this.events.update(dt, player, this.talking)
+    const inAuto = this.mode === 'driving' && this.vehicle.kind === 'auto'
+    this.ride.update(dt, { x, z, heading, speed: this.vehicle.car.speed }, inAuto, this.talking)
+    this.passenger.visible = this.ride.inside
+    // Walking away ends the lesson.
+    const teacher = this.lesson && this.crowd.find(this.lesson.id)
+    if (this.lesson && (!teacher || Math.hypot(teacher.x - x, teacher.z - z) > 6)) this.endLesson()
   }
 
   private step() {
     if (this.mode === 'driving') {
       const { car, kind } = this.vehicle
       this.before = placeOf(this.vehicle)
-      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z)]
+      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z), ...this.signals.obstaclesNear(car.x, car.z)]
       drive(car, this.input, VEHICLES[kind], solid, STEP)
     } else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
-      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles(), ...this.traffic.obstaclesNear(walker.x, walker.z), ...this.animals.obstaclesNear(walker.x, walker.z)]
+      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles(), ...this.traffic.obstaclesNear(walker.x, walker.z), ...this.animals.obstaclesNear(walker.x, walker.z), ...this.signals.obstaclesNear(walker.x, walker.z)]
       const wish = { forward: input.throttle, right: -input.steer, run: input.run }
       walk(walker, wish, this.follow.yaw, solid, STEP)
     }
@@ -357,14 +445,16 @@ export class CityGame {
     const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
     const target = driving ? this.vehicle.model.root : this.person.root
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.near(at.x, at.z), dt)
+    this.traffic.hideAround(this.follow.camera.position)
     this.moveSun(at)
+    this.showWeather()
     this.backdrop.position.set(at.x, 0, at.z)
     this.city.load(at.x, at.z, 4)
     this.city.showNear(at.x, at.z, this.quality.view)
     this.others.update(dt, groundHeight, this.quality.view, at)
     const top = !driving ? 2.05 : kind === 'bus' ? 3.6 : 2.3
     const { clientWidth, clientHeight } = this.container
-    this.overhead.update(this.others.places, { ...at, y: this.height, top }, this.follow.camera, clientWidth, clientHeight)
+    this.overhead.update(this.others.places, this.guests(), { ...at, y: this.height, top }, this.follow.camera, clientWidth, clientHeight)
     this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
     const { car } = this.vehicle
@@ -383,6 +473,9 @@ export class CityGame {
       canSwitch: mode === 'walking' ? near !== null : Math.abs(vehicle.car.speed) <= GET_OUT_SPEED,
       area: areaAt(this.place.x, this.place.z).id,
       near: this.overhead.nearest,
+      lesson: this.lesson,
+      ride: this.ride.status,
+      event: this.events.current,
     }
     const text = JSON.stringify(status)
     if (text === this.lastStatus) return
@@ -418,6 +511,24 @@ export class CityGame {
     this.scene.add(this.sun, this.sun.target)
   }
 
+  private wetness = 0
+  /** Rain makes the light softer, the air thicker and the road shiny. */
+  private showWeather() {
+    const share = this.events.rain.share
+    if (share === this.wetness) return
+    this.wetness = share
+    const { view } = this.quality
+    const fog = this.scene.fog as THREE.Fog
+    fog.color.lerpColors(DRY, WET, share)
+    fog.near = view * 0.16 * (1 - share * 0.6)
+    fog.far = view * (1 - share * 0.25)
+    this.sun.intensity = 3.6 * (1 - share * 0.72)
+    this.renderer.toneMappingExposure = 1.1 - share * 0.2
+    this.city.setWet(share)
+    const sky = this.backdrop.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+    sky.material.uniforms.gloom.value = share * 0.85
+  }
+
   /** Shadows are only drawn near the player, so the sun moves along. Whole steps stop them flickering. */
   private moveSun(at: { x: number; z: number; heading: number }) {
     const x = Math.round((at.x - Math.sin(at.heading) * this.quality.shadowReach * 0.5) / 5) * 5
@@ -433,7 +544,7 @@ export class CityGame {
     this.follow.camera.aspect = width / height
     this.follow.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
     // On a tall phone the talk panel covers the middle, so move the picture up.
-    if (this.talking && width < height) this.follow.camera.setViewOffset(width, height, 0, height * 0.17, width, height)
+    if ((this.talking || this.lesson) && width < height) this.follow.camera.setViewOffset(width, height, 0, height * 0.17, width, height)
     else this.follow.camera.clearViewOffset()
     this.follow.camera.updateProjectionMatrix()
   }

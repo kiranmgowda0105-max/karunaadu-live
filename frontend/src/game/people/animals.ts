@@ -8,7 +8,7 @@ import { aroundCorner, findStroll, onFootpath, reachOf, type Stroll } from './fo
 
 type Kind = 'dog' | 'cow'
 type Mood = 'walk' | 'stand' | 'rest'
-type Animal = {
+export type Animal = {
   kind: Kind
   root: THREE.Group
   body: THREE.Group
@@ -22,6 +22,9 @@ type Animal = {
   mood: Mood
   until: number
   stroll: Stroll | null
+  /** Set while the street event is moving this animal. */
+  goal: { x: number; z: number } | null
+  busy: boolean
   along: number
   clock: number
   stride: number
@@ -83,7 +86,7 @@ export class Animals {
     root.add(body)
     root.visible = false
     this.group.add(root)
-    return { kind, root, body, head, tail, legs, x: 1e6, z: 1e6, heading: 0, hidden: true, mood: 'stand', until: 0, stroll: null, along: 0, clock: Math.random() * 9, stride: 0 }
+    return { kind, root, body, head, tail, legs, x: 1e6, z: 1e6, heading: 0, hidden: true, mood: 'stand', until: 0, stroll: null, goal: null, busy: false, along: 0, clock: Math.random() * 9, stride: 0 }
   }
 
   /** Cows are solid and drivers wait for them. */
@@ -97,17 +100,20 @@ export class Animals {
     return this.list.filter((me) => !me.hidden).map(({ x, z, kind }) => ({ x, z, r: SIZE[kind].r }))
   }
 
-  /** Puts a cow in the middle of the road. Used by the street event. */
-  sendCow(x: number, z: number, heading: number) {
-    const cow = this.list.find((me) => me.kind === 'cow')
+  /** Sends a cow from one place to another. It stays there until it is sent on or freed. */
+  sendCow(from: { x: number; z: number }, goal: { x: number; z: number }) {
+    const cow = this.list.find((me) => me.kind === 'cow' && !me.busy)
     if (!cow) return null
-    Object.assign(cow, { x, z, heading, hidden: false, mood: 'stand', until: cow.clock + 1e6, stroll: null })
+    Object.assign(cow, { ...from, goal, busy: true, hidden: false, mood: 'stand', heading: Math.atan2(from.x - goal.x, from.z - goal.z) })
     return cow
   }
 
-  freeCow(cow: Animal) {
-    cow.until = 0
-    cow.hidden = true
+  free(cow: Animal) {
+    cow.busy = false
+    cow.goal = null
+    cow.mood = 'stand'
+    cow.stroll = null
+    cow.until = cow.clock + 20
   }
 
   update(dt: number, player: { x: number; z: number; heading: number }, heavies: Heavy[]) {
@@ -115,8 +121,7 @@ export class Animals {
     if (this.plan <= 0) {
       this.plan = 1
       for (const me of this.list) {
-        const event = me.until > 9e5
-        if (event || (!me.hidden && Math.hypot(me.x - player.x, me.z - player.z) < 100)) continue
+        if (me.busy || (!me.hidden && Math.hypot(me.x - player.x, me.z - player.z) < 100)) continue
         const found = findStroll(player.x, player.z, 22, 80)
         if (!found) continue
         const at = onFootpath(found.stroll, found.along, 1.5)
@@ -135,14 +140,23 @@ export class Animals {
 
   private live(me: Animal, dt: number, heavies: Heavy[]) {
     me.clock += dt
-    if (me.clock > me.until) {
+    if (!me.busy && me.clock > me.until) {
       const dice = Math.random()
       me.mood = dice < 0.5 ? 'walk' : dice < 0.78 ? 'stand' : 'rest'
       me.until = me.clock + 6 + Math.random() * 12
     }
     const { pace, leg } = SIZE[me.kind]
     let speed = 0
-    if (me.mood === 'walk' && me.stroll) {
+    if (me.goal) {
+      const [tx, tz] = [me.goal.x - me.x, me.goal.z - me.z]
+      const far = Math.hypot(tx, tz)
+      const wanted = Math.atan2(-tx, -tz)
+      me.heading += Math.atan2(Math.sin(wanted - me.heading), Math.cos(wanted - me.heading)) * Math.min(1, 3 * dt)
+      speed = pace * 1.5
+      me.x += (tx / (far || 1)) * Math.min(far, speed * dt)
+      me.z += (tz / (far || 1)) * Math.min(far, speed * dt)
+      if (far < 0.1) me.goal = null
+    } else if (me.mood === 'walk' && me.stroll) {
       const way = me.stroll.forward ? 1 : -1
       const target = onFootpath(me.stroll, me.along + way, 1.5)
       const [tx, tz] = [target.x - me.x, target.z - me.z]

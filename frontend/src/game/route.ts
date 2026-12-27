@@ -101,6 +101,8 @@ export class Trail {
   private spots: Spot[]
   private place = 0
   way: Way
+  /** The ends of the lanes in the list, where a traffic light may stop you. */
+  private stops: { place: number; way: Way }[] = []
   private readonly lane: number
   private readonly pick: (options: Way[]) => Way
 
@@ -109,6 +111,7 @@ export class Trail {
     this.lane = lane
     this.pick = pick
     this.spots = [...laneOf(way, lane)]
+    if (this.spots.length) this.stops.push({ place: this.spots.length - 1, way })
     this.place = Math.min(along, Math.max(0, this.spots.length - 2))
     this.extend()
   }
@@ -120,8 +123,15 @@ export class Trail {
       const past = Math.floor(this.place) - 5
       this.spots.splice(0, past)
       this.place -= past
+      this.stops = this.stops.filter((stop) => stop.place > past).map(({ place, way }) => ({ place: place - past, way }))
     }
     this.extend()
+  }
+
+  /** The next lane end in front of the vehicle's nose, and how far the nose is from it. */
+  nextStop(nose: number) {
+    const stop = this.stops.find(({ place }) => place - this.place - nose > -0.6)
+    return stop && { way: stop.way, distance: stop.place - this.place - nose }
   }
 
   /** The spot this many metres ahead. */
@@ -142,6 +152,7 @@ export class Trail {
       const last = this.spots.at(-1)
       if (last) this.spots.push(...turnBetween(last, lane[0]))
       this.spots.push(...lane)
+      this.stops.push({ place: this.spots.length - 1, way: this.way })
     }
   }
 }
@@ -182,6 +193,33 @@ export function findWay(from: { x: number; z: number }, to: { x: number; z: numb
     node = startOf(way)
   }
   return ways
+}
+
+/** The drive from one place to another as a line, for the map. */
+export function routeLine(from: { x: number; z: number }, to: { x: number; z: number }): Point[] {
+  const ways = findWay(from, to)
+  if (!ways.length) return []
+  const [start, goal] = [nearestRoad(from.x, from.z)!, nearestRoad(to.x, to.z)!]
+  const line: Point[] = [[from.x, from.z]]
+  ways.forEach(({ edge, forward }, i) => {
+    const points = forward ? edge.points : edge.points.toReversed()
+    let along = 0
+    points.forEach((point, n) => {
+      if (n) along += distance(points[n - 1], point)
+      // Leave out the road behind the start and beyond the goal.
+      if (i === 0 && along < (forward ? start.along : edge.length - start.along)) return
+      if (i === ways.length - 1 && along > (forward ? goal.along : edge.length - goal.along)) return
+      line.push(point)
+    })
+  })
+  line.push([to.x, to.z])
+  return line
+}
+
+export function lengthOf(line: Point[]) {
+  let total = 0
+  for (let i = 1; i < line.length; i++) total += distance(line[i - 1], line[i])
+  return total
 }
 
 /** How many metres are free in front, looking along a narrow strip. */

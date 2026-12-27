@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
 import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
+import LessonPanel from './fun/LessonPanel.tsx'
+import { meaningOf, sayLine, useLines } from './fun/lines.ts'
+import RideCard from './fun/RideCard.tsx'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
-import { AREAS } from './world/plan.ts'
+import { AREAS, type AreaId } from './world/plan.ts'
 import { lastDetails } from '../live/joinDetails.ts'
 import JoinScreen from '../live/JoinScreen.tsx'
 import { LiveSession } from '../live/liveSession.ts'
@@ -61,12 +64,21 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
   const gameRef = useRef<CityGame | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null })
+  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null, lesson: null, ride: null, event: null })
   const [quality, setQuality] = useState(startingQuality)
   const [muted, setMuted] = useState(false)
   const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
+  const getRoute = useCallback(() => gameRef.current?.ride.route ?? [], [])
+  const book = useLines()
+  const [misses, setMisses] = useState({ trip: '', count: 0 })
+  const [language, setLanguage] = useState(() => lastDetails().language)
+  const { lesson, ride, event } = status
+  // Wrong answers belong to one passenger. A new passenger starts with none.
+  const trip = ride ? `${ride.name} ${ride.to}` : ''
+  const wrong = misses.trip === trip ? misses.count : 0
+  const asking = ride?.stage === 'asking'
   const area = AREAS.find(({ id }) => id === status.area)!
   const [supported] = useState(canShow3D)
 
@@ -135,8 +147,20 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
   }, [talkingTo, quality])
 
   function join(details: JoinDetails) {
+    setLanguage(details.language)
     session.join(details)
     void askForMic()
+  }
+
+  /** On the map: tell the passenger's place, or jump there. */
+  function chooseArea(id: AreaId) {
+    const game = gameRef.current
+    if (ride?.stage === 'asking') {
+      if (!game?.ride.choose(id)) setMisses({ trip, count: wrong + 1 })
+    } else {
+      game?.jumpTo(id)
+    }
+    setMapOpen(false)
   }
 
   const walking = status.mode === 'walking'
@@ -235,15 +259,14 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
       <p className="map-credit">
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
       </p>
-      <MiniMap getPlayer={getPlayer} onOpen={() => setMapOpen(true)} />
+      <MiniMap getPlayer={getPlayer} getRoute={getRoute} onOpen={() => setMapOpen(true)} />
       {mapOpen && (
         <FullMap
           getPlayer={getPlayer}
+          getRoute={getRoute}
+          title={asking ? 'Where does your passenger want to go?' : 'Where do you want to go?'}
           onClose={() => setMapOpen(false)}
-          onJump={(id) => {
-            gameRef.current?.jumpTo(id)
-            setMapOpen(false)
-          }}
+          onJump={chooseArea}
         />
       )}
       <p className="city-speed" hidden={walking}>
@@ -253,7 +276,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         {talking
           ? 'Hold V to talk. You can keep moving.'
           : walking
-          ? 'W A S D to walk, Shift to run, E to talk to someone close, drag to look around, M for the map'
+          ? 'W A S D to walk, Shift to run, E to talk or learn, drag to look around, M for the map'
           : 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map'}
       </p>
       {live.stage === 'in' ? (
@@ -274,6 +297,27 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           onVoiceTest={onVoiceTest}
           onLook={(look) => gameRef.current?.setLook(look)}
         />
+      )}
+      {event && book && (
+        // A new key plays the message again for each event.
+        <p key={event} className="event-news" role="status">
+          <strong lang="kn">{book.lines[`event-${event}`].kannada}</strong>
+          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`], language)}{event === 'cow' && !walking ? '. Use the horn.' : ''}</span>
+          <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
+        </p>
+      )}
+      {lesson && book && !live.partner && (
+        <LessonPanel
+          key={lesson.id}
+          lesson={lesson}
+          book={book}
+          language={language}
+          onSay={(line) => gameRef.current?.sayAbove(line)}
+          onClose={() => gameRef.current?.endLesson()}
+        />
+      )}
+      {ride && book && !live.partner && ride.stage !== 'waiting' && ride.stage !== 'close' && (
+        <RideCard ride={ride} wrong={wrong} book={book} language={language} onMap={() => setMapOpen(true)} onCancel={() => gameRef.current?.ride.cancel()} />
       )}
       {live.notice && <p className="live-notice" role="status">{live.notice}</p>}
       {live.request && (

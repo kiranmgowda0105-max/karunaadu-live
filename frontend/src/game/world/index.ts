@@ -47,6 +47,14 @@ export class City {
     this.group.add(field)
   }
 
+  /** Wet roads shine. 0 is dry and 1 is wet. */
+  setWet(share: number) {
+    const { road } = this.shared.paints.materials
+    if (!(road instanceof THREE.MeshStandardMaterial)) return
+    road.roughness = 0.62 - share * 0.4
+    road.envMapIntensity = 0.5 + share * 0.5
+  }
+
   /** Builds what is needed around this place. budget is how many milliseconds it may take. */
   load(x: number, z: number, budget: number) {
     const near = this.areas

@@ -5,7 +5,8 @@ import { Person, type Pose } from '../person.ts'
 import type { Hangout } from '../street/dressRoads.ts'
 import type { Thing } from '../route.ts'
 import { groundHeight } from '../world/plan.ts'
-import { aroundCorner, findStroll, onFootpath, reachOf, WALK_LINE, type Stroll } from './footpaths.ts'
+import { nearestRoad } from '../world/network.ts'
+import { aroundCorner, findStroll, onFootpath, reachOf, walkable, WALK_LINE, type Stroll } from './footpaths.ts'
 import { PEOPLE, SHOPKEEPERS, type Character } from './looks.ts'
 
 const BODY = 0.28
@@ -36,7 +37,11 @@ export type Member = {
   crossing: number
   waited: number
   stuck: number
+  /** Set while an event or a passenger needs this person: where to be, and how. */
+  guide: Guide | null
 }
+
+export type Guide = { x: number; z: number; heading: number; pace: number; pose: Pose; onRoad: boolean }
 
 type Group = { members: Member[]; place: { x: number; z: number; turn: number; kind: Hangout['kind'] | 'chat' } | null }
 
@@ -67,7 +72,7 @@ export class Crowd {
       const member: Member = {
         id: `ai-${i}`, character, job, person, x: 1e6, z: 1e6, heading: 0, speed: 0, height: 0, hidden: true, trade: null,
         stroll: null, along: 0, pace: character.role === 'elder' ? 0.8 : 1.1 + ((i * 7) % 6) * 0.08, out: WALK_LINE + (((i * 3) % 5) - 2) * 0.14,
-        crossing: 0, waited: 0, stuck: 0,
+        crossing: 0, waited: 0, stuck: 0, guide: null,
       }
       this.members.push(member)
       if (job !== 'group') continue
@@ -88,6 +93,7 @@ export class Crowd {
       const [oldX, oldZ] = [me.x, me.z]
       const held = me.id === this.held
       if (held) this.face(me, Math.atan2(me.x - player.x, me.z - player.z), dt)
+      else if (me.guide) this.follow(me, me.guide, dt)
       else if (me.job === 'walk') this.stroll(me, dt, heavies)
       this.stepAside(me, dt, heavies)
       if (me.job !== 'shop') this.keepOut(me, player, solid, heavies)
@@ -106,11 +112,67 @@ export class Crowd {
 
   /** People on the road, so drivers stop for them. */
   onRoad(): Thing[] {
-    return this.members.filter((me) => !me.hidden && me.crossing > 0).map(({ x, z }) => ({ x, z, r: 0.5 }))
+    return this.members.filter((me) => !me.hidden && (me.crossing > 0 || me.guide?.onRoad)).map(({ x, z }) => ({ x, z, r: 0.5 }))
   }
 
   find(id: string | null) {
     return this.members.find((member) => member.id === id && !member.hidden) ?? null
+  }
+
+  /** The closest person you could talk to. */
+  nearestTo(x: number, z: number, reach: number) {
+    let best: Member | null = null
+    for (const me of this.members) {
+      if (me.hidden || me.guide || me.crossing > 0) continue
+      const far = Math.hypot(me.x - x, me.z - z)
+      if (far < reach) [best, reach] = [me, far]
+    }
+    return best
+  }
+
+  /** Takes some walkers out of the crowd for an event. suits chooses who fits best. */
+  borrow(amount: number, suits: (character: Character) => boolean = () => true) {
+    const free = this.members.filter((me) => me.job === 'walk' && !me.guide && me.id !== this.held)
+    const chosen = [...free.filter((me) => suits(me.character)), ...free.filter((me) => !suits(me.character))].slice(0, amount)
+    return chosen.length === amount ? chosen : null
+  }
+
+  /** Puts a borrowed person straight at their place. */
+  send(me: Member, guide: Guide) {
+    me.guide = guide
+    me.stroll = null
+    me.crossing = 0
+    this.put(me, guide.x, guide.z, guide.heading, guide.pose)
+  }
+
+  /** The person walks on along the nearest footpath, as part of the crowd again. */
+  release(me: Member) {
+    me.guide = null
+    me.person.pose = 'rest'
+    const road = nearestRoad(me.x, me.z)
+    if (road) {
+      const left = (me.x - road.x) * road.dz - (me.z - road.z) * road.dx > 0
+      const stroll: Stroll = { edge: road.edge, side: left ? 1 : -1, forward: Math.random() < 0.5 }
+      const [from, to] = reachOf(road.edge)
+      if (walkable(stroll)) {
+        me.stroll = stroll
+        me.along = Math.min(to, Math.max(from, road.along))
+        return
+      }
+    }
+    me.hidden = true
+    me.person.root.visible = false
+  }
+
+  private follow(me: Member, guide: Guide, dt: number) {
+    const [dx, dz] = [guide.x - me.x, guide.z - me.z]
+    const far = Math.hypot(dx, dz)
+    if (far > 0.5) this.face(me, Math.atan2(-dx, -dz), dt)
+    else this.face(me, guide.heading, dt)
+    if (far < 0.03) return
+    const step = Math.min(far, guide.pace * dt)
+    me.x += (dx / far) * step
+    me.z += (dz / far) * step
   }
 
   private stroll(me: Member, dt: number, heavies: Heavy[]) {
@@ -197,7 +259,7 @@ export class Crowd {
       me.x += out.x * out.depth
       me.z += out.z * out.depth
     }
-    if (me.job === 'walk' || heavies.some((v) => Math.hypot(v.x - me.x, v.z - me.z) < 6)) for (const o of solid.near(me.x, me.z)) push(o, BODY)
+    if ((me.job === 'walk' && !me.guide) || heavies.some((v) => Math.hypot(v.x - me.x, v.z - me.z) < 6)) for (const o of solid.near(me.x, me.z)) push(o, BODY)
     for (const v of heavies) {
       if (Math.abs(v.x - me.x) > 9 || Math.abs(v.z - me.z) > 9) continue
       for (let along = -v.nose + v.halfWidth; along <= v.nose; along += v.halfWidth) {
@@ -205,7 +267,7 @@ export class Crowd {
       }
     }
     if (player.walking) push({ kind: 'circle', x: player.x, z: player.z, r: 0.3 }, BODY)
-    if (me.job === 'walk') for (const other of this.members) {
+    if (me.job === 'walk' && !me.guide) for (const other of this.members) {
       if (other !== me && !other.hidden && Math.abs(other.x - me.x) < 1 && Math.abs(other.z - me.z) < 1) push({ kind: 'circle', x: other.x, z: other.z, r: 0.24 }, BODY)
     }
   }
@@ -253,7 +315,7 @@ export class Crowd {
     }
 
     for (const me of this.members) {
-      if (me.job !== 'walk' || me.id === this.held || (!me.hidden && gap(me) < FORGET)) continue
+      if (me.job !== 'walk' || me.guide || me.id === this.held || (!me.hidden && gap(me) < FORGET)) continue
       const found = findStroll(player.x, player.z, this.first ? 8 : 25, 100)
       if (!found) continue
       const at = onFootpath(found.stroll, found.along, me.out)
