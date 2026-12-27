@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { buildCity } from './city.ts'
-import { ObstacleGrid } from './collisions.ts'
+import type { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
@@ -8,12 +7,14 @@ import { Garage, placeToStepOut } from './garage.ts'
 import { Person } from './person.ts'
 import type { Vehicle } from './vehicles/index.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
+import { City } from './world/index.ts'
+import { AREAS, areaAt, groundHeight, type AreaId, type Place } from './world/plan.ts'
+import { FOG_COLOR, makeBackdrop, SUN_DIRECTION } from './world/sky.ts'
 
-const FOG_COLOR = 0xf3b98d
-const SUN_DIRECTION = new THREE.Vector3(-0.8, 0.42, 0.5).normalize()
 const STEP = 1 / 60
 // India drives on the left. This looks up the main road towards the landmark.
-const START = { x: -3.4, z: 142, heading: 0 }
+const START: Place = AREAS[0].arrive
+const VIEW_DISTANCE = 330
 const VIEWS: Record<VehicleKind, View> = {
   auto: { back: 6.4, up: 3, lookUp: 1.3 },
   scooter: { back: 5.2, up: 2.5, lookUp: 1.2 },
@@ -23,20 +24,23 @@ const VIEWS: Record<VehicleKind, View> = {
 const WALK_VIEW: View = { back: 3.8, up: 2.1, lookUp: 1.45 }
 const GET_OUT_SPEED = 1.5
 
-export type Controls = DriveInput & { run: boolean }
+export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
+type Controls = DriveInput & { run: boolean }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId }
 
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
-  /** The page writes the player's buttons here. */
-  readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false }
+  private readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false }
 
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly follow = new FollowCamera()
   private readonly sun = new THREE.DirectionalLight(0xffbd80, 3.6)
+  private readonly city = new City()
+  private readonly backdrop = makeBackdrop()
   private readonly obstacles: ObstacleGrid
+  private height = 0
   private readonly container: HTMLElement
   private readonly onSpeed: (kmh: number) => void
   private readonly onStatus: (status: Status) => void
@@ -44,8 +48,8 @@ export class CityGame {
   private readonly resizeWatcher: ResizeObserver
   private readonly garage = new Garage([
     { kind: 'auto', ...START },
-    { kind: 'scooter', x: -8.8, z: 138, heading: 0.2 },
-    { kind: 'bus', x: 5.2, z: 116, heading: Math.PI },
+    { kind: 'scooter', x: -8.9, z: 137, heading: 0.15 },
+    { kind: 'bus', x: 5.2, z: 110, heading: Math.PI },
   ])
   /** The vehicle being driven, or the last one used. */
   private vehicle = this.garage.find('auto')
@@ -69,14 +73,12 @@ export class CityGame {
     this.renderer.toneMappingExposure = 1.1
     container.append(this.renderer.domElement)
 
-    this.scene.fog = new THREE.Fog(FOG_COLOR, 70, 400)
+    this.scene.fog = new THREE.Fog(FOG_COLOR, 60, VIEW_DISTANCE)
     this.addLight()
-    this.scene.add(makeSky())
-    const city = buildCity()
-    this.obstacles = new ObstacleGrid(city.obstacles)
-    this.scene.add(city.group)
+    this.scene.add(this.backdrop, this.city.group)
+    this.obstacles = this.city.obstacles
     for (const { car, model } of this.garage.vehicles) {
-      model.root.position.set(car.x, 0, car.z)
+      model.root.position.set(car.x, groundHeight(car.x, car.z), car.z)
       model.root.rotation.y = car.heading
       this.scene.add(model.root)
     }
@@ -124,6 +126,15 @@ export class CityGame {
     this.showRiders()
   }
 
+  /** Where the player is now, for the maps. */
+  get place(): Place {
+    return placeOf(this.mode === 'driving' ? this.vehicle : { car: this.walker })
+  }
+
+  jumpTo(id: AreaId) {
+    this.teleport(AREAS.find((area) => area.id === id)!.arrive)
+  }
+
   backToStart() {
     this.teleport(START)
   }
@@ -134,6 +145,15 @@ export class CityGame {
     else Object.assign(this.walker, place, { speed: 0 })
     this.before = { x: place.x, z: place.z, heading: place.heading }
     this.follow.snap(place.heading)
+  }
+
+  /** Buttons and keys being held right now. */
+  press(held: Set<Control>) {
+    const { input } = this
+    input.throttle = Number(held.has('go')) - Number(held.has('back'))
+    input.steer = Number(held.has('left')) - Number(held.has('right'))
+    input.handbrake = held.has('stop')
+    input.run = held.has('run')
   }
 
   /** The phone joystick. Each value is from -1 to 1. */
@@ -193,8 +213,10 @@ export class CityGame {
       z: THREE.MathUtils.lerp(this.before.z, now.z, share),
       heading: THREE.MathUtils.lerp(this.before.heading, now.heading, share),
     }
-    if (driving) this.vehicle.draw(at, 0, dt)
-    else this.person.draw(at.x, 0, at.z, at.heading, now.speed, dt)
+    // Climb kerbs and speed breakers smoothly.
+    this.height += (groundHeight(at.x, at.z) - this.height) * Math.min(1, 14 * dt)
+    if (driving) this.vehicle.draw(at, this.height, dt)
+    else this.person.draw(at.x, this.height, at.z, at.heading, now.speed, dt)
 
     const { kind } = this.vehicle
     const view = driving ? VIEWS[kind] : WALK_VIEW
@@ -202,6 +224,8 @@ export class CityGame {
     const target = driving ? this.vehicle.model.root : this.person.root
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.near(at.x, at.z), dt)
     this.moveSun(at)
+    this.backdrop.position.set(at.x, 0, at.z)
+    this.city.showNear(at.x, at.z, VIEW_DISTANCE)
     this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
     this.renderer.render(this.scene, this.follow.camera)
@@ -215,6 +239,7 @@ export class CityGame {
       mode,
       vehicle: (near ?? vehicle).kind,
       canSwitch: mode === 'walking' ? near !== null : Math.abs(vehicle.car.speed) <= GET_OUT_SPEED,
+      area: areaAt(this.place.x, this.place.z).id,
     }
     const text = JSON.stringify(status)
     if (text === this.lastStatus) return
@@ -260,43 +285,8 @@ export class CityGame {
   }
 }
 
-type Place = { x: number; z: number; heading: number }
-
 function placeOf({ car }: Pick<Vehicle, 'car'> | { car: Walker }): Place {
   return { x: car.x, z: car.z, heading: car.heading }
-}
-
-/** A big ball around the city, coloured like a sunset, with a soft sun. */
-function makeSky() {
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: { sun: { value: SUN_DIRECTION } },
-    vertexShader: `
-      varying vec3 direction;
-      void main() {
-        direction = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform vec3 sun;
-      varying vec3 direction;
-      void main() {
-        vec3 d = normalize(direction);
-        float up = max(d.y, 0.0);
-        vec3 color = mix(vec3(0.96, 0.70, 0.50), vec3(0.93, 0.52, 0.47), smoothstep(0.0, 0.16, up));
-        color = mix(color, vec3(0.52, 0.40, 0.62), smoothstep(0.12, 0.42, up));
-        color = mix(color, vec3(0.24, 0.26, 0.50), smoothstep(0.38, 0.95, up));
-        float near = max(dot(d, normalize(sun)), 0.0);
-        color += vec3(1.0, 0.55, 0.22) * pow(near, 10.0) * 0.45;
-        color = mix(color, vec3(1.0, 0.92, 0.72), smoothstep(0.9965, 0.9975, near));
-        gl_FragColor = vec4(color, 1.0);
-      }`,
-  })
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 20), material)
-  sky.position.z = 60
-  return sky
 }
 
 const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS])

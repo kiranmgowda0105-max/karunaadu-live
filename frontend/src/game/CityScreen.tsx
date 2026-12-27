@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { CityGame, type Status } from './cityGame.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullMap, MiniMap } from './CityMap.tsx'
+import { CityGame, type Control, type Status } from './cityGame.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
+import { AREAS } from './world/plan.ts'
 import './city.css'
 
 const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
@@ -10,7 +12,6 @@ const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
   { kind: 'bus', kannada: 'ಬಸ್', english: 'Bus' },
 ]
 
-type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 const KEYS: Record<string, Control> = {
   KeyW: 'go',
   ArrowUp: 'go',
@@ -38,26 +39,23 @@ export default function CityScreen() {
   const gameRef = useRef<CityGame | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true })
+  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre' })
+  const [mapOpen, setMapOpen] = useState(false)
+  const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
+  const area = AREAS.find(({ id }) => id === status.area)!
   const [supported] = useState(canShow3D)
 
   function hold(control: Control, down: boolean) {
     const held = heldRef.current
     if (down) held.add(control)
     else held.delete(control)
-    const input = gameRef.current?.input
-    if (!input) return
-    input.throttle = Number(held.has('go')) - Number(held.has('back'))
-    input.steer = Number(held.has('left')) - Number(held.has('right'))
-    input.handbrake = held.has('stop')
-    input.run = held.has('run')
+    gameRef.current?.press(held)
   }
 
   // The buttons change when you get in or out, so let go of everything that was held.
   useEffect(() => {
     heldRef.current.clear()
-    const input = gameRef.current?.input
-    if (input) Object.assign(input, { throttle: 0, steer: 0, handbrake: false, run: false })
+    gameRef.current?.press(heldRef.current)
   }, [status.mode])
 
   useEffect(() => {
@@ -69,6 +67,9 @@ export default function CityScreen() {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return // Typing, not driving.
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
+      if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
+      if (event.code === 'Escape') setMapOpen(false)
+      if (event.code === 'KeyR' && event.type === 'keydown' && !event.ctrlKey) gameRef.current?.backToStart()
       const control = KEYS[event.code]
       if (!control || event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
@@ -155,13 +156,29 @@ export default function CityScreen() {
           Back to start
         </button>
       </div>
+      {/* A new key restarts the animation each time you enter another area. */}
+      <p key={area.id} className="city-area" aria-live="polite">
+        <strong lang="kn">{area.kannada}</strong>
+        <span>{area.english}</span>
+      </p>
+      <MiniMap getPlayer={getPlayer} onOpen={() => setMapOpen(true)} />
+      {mapOpen && (
+        <FullMap
+          getPlayer={getPlayer}
+          onClose={() => setMapOpen(false)}
+          onJump={(id) => {
+            gameRef.current?.jumpTo(id)
+            setMapOpen(false)
+          }}
+        />
+      )}
       <p className="city-speed" hidden={walking}>
         <span ref={speedRef}>0</span> km/h
       </p>
       <p className="city-help">
         {walking
-          ? 'W A S D to walk, Shift to run, drag to look around'
-          : 'W A S D or arrows to drive, Space for the handbrake, F to get out'}
+          ? 'W A S D to walk, Shift to run, drag to look around, M for the map'
+          : 'W A S D or arrows to drive, Space for the handbrake, F to get out, M for the map'}
       </p>
       {walking && status.canSwitch && (
         <p className="city-prompt">
