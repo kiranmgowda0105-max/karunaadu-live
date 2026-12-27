@@ -56,6 +56,18 @@ class SarvamClientTests {
 	}
 
 	@Test
+	void chatAsksForAFixedShape() {
+		server.expect(requestTo("https://api.sarvam.ai/v2/chat/completions"))
+			.andExpect(header("api-subscription-key", "test-key"))
+			.andExpect(jsonPath("$.model").value("sarvam-105b-conversations"))
+			.andExpect(jsonPath("$.messages[0].content").value("Hi"))
+			.andExpect(jsonPath("$.response_format.json_schema.schema.required[0]").value("kannada"))
+			.andRespond(withSuccess("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"{}\"}}]}",
+					MediaType.APPLICATION_JSON));
+		assertEquals("{}", sarvam.chat(java.util.List.of(java.util.Map.of("role", "user", "content", "Hi"))));
+	}
+
+	@Test
 	void busyServiceGivesAFriendlyMessage() {
 		server.expect(requestTo("https://api.sarvam.ai/translate"))
 			.andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));

@@ -466,3 +466,174 @@
     bottom: 11.6rem;
   }
 }
+
+/* --- Talking with AI people, and the phrase list --- */
+.city .ai-talk {
+  width: 23rem;
+  max-height: calc(100% - 9rem);
+  overflow-y: auto;
+}
+
+.ai-topic {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.ai-topic select {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  color: #2b2118;
+  font: inherit;
+  background: #fff8ee;
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+.ai-goal,
+.ai-problem,
+.ai-mine,
+.ai-thinking,
+.phrase p,
+.phrase-book p {
+  margin: 0;
+}
+
+.ai-goal {
+  font-size: 0.85rem;
+}
+
+.ai-lines {
+  display: grid;
+  gap: 0.45rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.ai-mine {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.4rem 0.65rem;
+  background: rgb(127 217 141 / 26%);
+  border-radius: 0.7rem;
+}
+
+.ai-thinking {
+  font-size: 0.85rem;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.ai-problem {
+  padding: 0.4rem 0.6rem;
+  color: #2b2118;
+  font-size: 0.85rem;
+  background: #ffd98a;
+  border-radius: 0.6rem;
+}
+
+.ai-note {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.phrase {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  background: rgb(255 246 230 / 12%);
+  border-radius: 0.7rem;
+}
+
+.phrase p {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.phrase strong {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.phrase em {
+  color: #ffd98a;
+}
+
+.phrase-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.city .phrase-buttons button {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  background: rgb(255 246 230 / 15%);
+}
+
+.city .phrase-buttons button[aria-pressed='true'] {
+  color: #2b2118;
+  background: #ffd98a;
+}
+
+.ai-ideas,
+.phrase-book details {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ai-ideas summary,
+.phrase-book summary {
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+
+.ai-ideas .phrase,
+.phrase-book .phrase {
+  margin-top: 0.4rem;
+}
+
+.ai-ideas b {
+  color: #ffd98a;
+}
+
+.phrase-book {
+  position: absolute;
+  z-index: 2;
+  top: 4rem;
+  bottom: 4rem;
+  left: 0.75rem;
+  width: min(23rem, calc(100% - 1.5rem));
+  box-sizing: border-box;
+  padding: 0.8rem;
+  overflow-y: auto;
+  background: rgb(43 28 38 / 94%);
+  border-radius: 1rem;
+}
+
+.phrase-book header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.phrase-book h3 {
+  margin: 0.8rem 0 0;
+  font-size: 0.95rem;
+}
+
+@media (pointer: coarse), (max-width: 560px) {
+  .city .ai-talk {
+    width: auto;
+    max-height: 52%;
+  }
+
+  .ai-lines {
+    max-height: 9rem;
+  }
+
+  .ai-note {
+    display: none;
+  }
+}

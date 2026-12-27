@@ -3,7 +3,7 @@ import type { Language } from '../../live/messages.ts'
 
 /** The Kannada lines come from the server file kannada-lines.json, the only place where they are written. */
 export type Line = { kannada: string; say: string; english: string; hindi: string }
-export type LineBook = { lines: Record<string, Line>; lessons: Record<string, string[]> }
+export type LineBook = { lines: Record<string, Line> }
 
 let loading: Promise<LineBook | null> | null = null
 
@@ -20,12 +20,13 @@ export function useLines() {
 }
 
 export const meaningOf = (line: Line, language: Language) => (language === 'hi-IN' ? line.hindi : line.english)
+export const voiceOf = (id: string) => `/api/lines/${id}/voice`
 
 const voice = new Audio()
 
-/** Plays a line. Resolves to false if the voice is not available, so the page can ask people to read it. */
-export async function sayLine(id: string, slowly = false) {
-  voice.src = `/api/lines/${id}/voice`
+/** Plays a voice. Resolves to false if it is not available, so the page can ask people to read it. */
+export async function playVoice(address: string, slowly = false) {
+  voice.src = address
   voice.playbackRate = slowly ? 0.65 : 1
   try {
     await voice.play()
@@ -35,6 +36,11 @@ export async function sayLine(id: string, slowly = false) {
     return (problem as Error).name === 'AbortError'
   }
 }
+
+export const sayLine = (id: string, slowly = false) => playVoice(voiceOf(id), slowly)
+
+/** Is an important voice playing now? The street keeps quiet then. */
+export const isSpeaking = () => !voice.paused && !voice.ended
 
 export function stopLine() {
   voice.pause()

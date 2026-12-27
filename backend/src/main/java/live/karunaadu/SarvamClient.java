@@ -3,6 +3,7 @@ package live.karunaadu;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +33,14 @@ public class SarvamClient {
 	private record Translation(String translated_text) {
 	}
 
+	private record Chat(List<Choice> choices) {
+		private record Choice(Message message) {
+		}
+
+		private record Message(String content) {
+		}
+	}
+
 	private record Speech(List<String> audios) {
 	}
 
@@ -41,6 +50,12 @@ public class SarvamClient {
 			"kn-IN", "chaitra_kn_conversation",
 			"hi-IN", "simran_hi_conversation",
 			"en-IN", "simran_en_conversation");
+
+	private static final String KANNADA_MAN = "chetan_kn_conversation";
+
+	/** The parts of an AI person's answer. Sarvam makes sure that every answer has exactly these. */
+	private static final List<String> ANSWER = List.of("kannada", "say", "meaning", "next_kannada", "next_say",
+			"next_meaning");
 
 	private final RestClient http;
 
@@ -85,11 +100,39 @@ public class SarvamClient {
 		return result.translated_text().strip();
 	}
 
+	/** The next answer in a conversation, as JSON text with the parts named in ANSWER. */
+	public String chat(List<Map<String, String>> messages) {
+		// The order matters: the model writes the Kannada first, then the other parts to match it.
+		Map<String, Object> parts = new LinkedHashMap<>();
+		ANSWER.forEach(name -> parts.put(name, Map.of("type", "string")));
+		Map<String, Object> shape = Map.of("type", "object", "properties", parts, "required", ANSWER,
+				"additionalProperties", false);
+		Chat result = post("/v2/chat/completions", MediaType.APPLICATION_JSON,
+				Map.of("model", "sarvam-105b-conversations", "messages", messages, "max_tokens", 900, "response_format",
+						Map.of("type", "json_schema", "json_schema",
+								Map.of("name", "answer", "strict", true, "schema", shape))),
+				Chat.class);
+		if (result.choices() == null || result.choices().isEmpty() || result.choices().getFirst().message() == null
+				|| result.choices().getFirst().message().content() == null) {
+			throw new VoiceException("The AI's answer came back empty.");
+		}
+		return result.choices().getFirst().message().content();
+	}
+
 	/** Text to speech, as an MP3. */
 	public AudioClip speak(String text, String language) {
+		return speak(text, language, VOICES.get(language));
+	}
+
+	/** The people of the city are men and women, so they need two voices. */
+	public AudioClip speakKannada(String text, boolean woman) {
+		return speak(text, "kn-IN", woman ? VOICES.get("kn-IN") : KANNADA_MAN);
+	}
+
+	private AudioClip speak(String text, String language, String speaker) {
 		Speech result = post("/text-to-speech", MediaType.APPLICATION_JSON,
 				Map.of("text", text, "language_code", language, "model", "bulbul:v4-flash",
-						"speaker", VOICES.get(language), "output_audio_codec", "mp3"),
+						"speaker", speaker, "output_audio_codec", "mp3"),
 				Speech.class);
 		if (result.audios() == null || result.audios().isEmpty()) {
 			throw new VoiceException("The translated voice came back empty. Please try again.");

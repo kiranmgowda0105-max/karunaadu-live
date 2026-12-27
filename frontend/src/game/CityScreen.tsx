@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
 import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
-import LessonPanel from './fun/LessonPanel.tsx'
+import AiTalkPanel from './fun/AiTalkPanel.tsx'
 import { meaningOf, sayLine, useLines } from './fun/lines.ts'
+import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
@@ -69,6 +70,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
   const [muted, setMuted] = useState(false)
   const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
+  const [phrasesOpen, setPhrasesOpen] = useState(false)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
   const getRoute = useCallback(() => gameRef.current?.ride.route ?? [], [])
   const book = useLines()
@@ -105,7 +107,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
     session.follow(() => gameRef.current?.player ?? null)
     const wakeSound = () => gameRef.current?.sound.wake()
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return // Typing, not driving.
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return // Typing, not driving.
       wakeSound()
       if (event.code === 'KeyH' && event.type === 'keydown' && !event.repeat) gameRef.current?.horn()
       if (event.code === 'KeyE' && event.type === 'keydown' && !event.repeat) gameRef.current?.askNearest()
@@ -233,6 +235,9 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         <button type="button" onClick={(e) => { gameRef.current?.backToStart(); e.currentTarget.blur() }}>
           Back to start
         </button>
+        <button type="button" aria-pressed={phrasesOpen} onClick={(e) => { setPhrasesOpen(!phrasesOpen); e.currentTarget.blur() }}>
+          My Kannada
+        </button>
         <button
           type="button"
           aria-pressed={muted}
@@ -280,7 +285,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         {talking
           ? 'Hold V to talk. You can keep moving.'
           : walking
-          ? 'W A S D to walk, Shift to run, E to talk or learn, drag to look around, M for the map'
+          ? 'W A S D to walk, Shift to run, E to talk, drag to look around, M for the map'
           : 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map'}
       </p>
       {live.stage === 'in' ? (
@@ -310,12 +315,15 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
       )}
-      {lesson && book && !live.partner && (
-        <LessonPanel
+      {phrasesOpen && book && !lesson && !live.partner && (
+        <PhraseBook book={book} language={language} onClose={() => setPhrasesOpen(false)} />
+      )}
+      {lesson && !live.partner && (
+        <AiTalkPanel
           key={lesson.id}
-          lesson={lesson}
-          book={book}
+          local={lesson}
           language={language}
+          shop={lesson.job === 'shopkeeper'}
           onSay={(line) => gameRef.current?.sayAbove(line)}
           onClose={() => gameRef.current?.endLesson()}
         />

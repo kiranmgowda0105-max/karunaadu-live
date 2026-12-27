@@ -39,6 +39,20 @@ class FakeSarvamClient extends SarvamClient {
 		return "[test " + to.substring(0, 2) + "] " + text;
 	}
 
+	@Override
+	public String chat(java.util.List<java.util.Map<String, String>> messages) {
+		pause(500);
+		return """
+				{"kannada":"ಹೌದು, ಬನ್ನಿ","say":"Haudu, banni","meaning":"[test] You said: %s",
+				"next_kannada":"ಧನ್ಯವಾದಗಳು","next_say":"Dhanyavaadagalu","next_meaning":"Thank you"}
+				""".formatted(messages.getLast().get("content").replaceAll("[\"\\\\\\s]+", " "));
+	}
+
+	@Override
+	public AudioClip speakKannada(String text, boolean woman) {
+		return speak(text, "kn-IN");
+	}
+
 	/** A half-second beep instead of a voice. */
 	@Override
 	public AudioClip speak(String text, String language) {

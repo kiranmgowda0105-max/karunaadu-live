@@ -32,7 +32,8 @@ function secret() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 }
 
-function deviceId() {
+/** Stays the same for this browser. The server uses it for the daily limits. */
+export function deviceId() {
   try {
     const old = localStorage.getItem('karunaadu-device')
     if (old) return old

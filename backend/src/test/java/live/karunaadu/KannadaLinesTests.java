@@ -15,7 +15,7 @@ class KannadaLinesTests {
 
 	private final SarvamClient sarvam = new SarvamClient("not-a-real-key") {
 		@Override
-		public AudioClip speak(String text, String language) {
+		public AudioClip speakKannada(String text, boolean woman) {
 			calls.incrementAndGet();
 			if (broken) {
 				throw new VoiceException("no");
@@ -25,19 +25,13 @@ class KannadaLinesTests {
 	};
 
 	private KannadaLines lines() throws Exception {
-		return new KannadaLines(JsonMapper.builder().build(), sarvam);
+		return new KannadaLines(JsonMapper.builder().build(), sarvam, "");
 	}
 
 	@Test
-	void everyLessonUsesLinesThatExistAndAreComplete() throws Exception {
+	void everyLineIsComplete() throws Exception {
 		var file = lines().all();
 		assertThat(file.path("status").asString()).contains("NEEDS CHECKING");
-		for (var lesson : file.path("lessons")) {
-			assertThat(lesson.size()).isEqualTo(3);
-			for (var id : lesson) {
-				assertThat(file.path("lines").has(id.asString())).as(id.asString()).isTrue();
-			}
-		}
 		for (var line : file.path("lines")) {
 			for (String part : new String[] { "kannada", "say", "english", "hindi" }) {
 				assertThat(line.path(part).asString("")).isNotBlank();

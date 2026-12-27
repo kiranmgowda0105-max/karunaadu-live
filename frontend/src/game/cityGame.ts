@@ -3,8 +3,7 @@ import type { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
-import type { Lesson } from './fun/LessonPanel.tsx'
-import type { Line } from './fun/lines.ts'
+import type { Local, Phrase } from './fun/aiTalk.ts'
 import { Ride, type RideStatus } from './fun/ride.ts'
 import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
 import { Garage, placeToStepOut } from './garage.ts'
@@ -46,6 +45,8 @@ const LEARN_DISTANCE = 3.2
 const JOBS: Record<Member['character']['role'], string> = {
   boy: 'student', girl: 'student', uncle: 'neighbour', aunty: 'neighbour', student: 'student', office: 'office worker', elder: 'elder', shop: 'shopkeeper',
 }
+/** What people like to talk about first. Shopkeepers talk about their shop. */
+const TOPICS: Partial<Record<Member['character']['role'], string>> = { student: 'college', office: 'office', uncle: 'room', elder: 'way' }
 const DRY = new THREE.Color(FOG_COLOR)
 const WET = new THREE.Color(0x9c9298)
 
@@ -54,7 +55,7 @@ type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Place[] }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Lesson | null; ride: RideStatus | null; event: EventKind | null }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null }
 
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
@@ -75,8 +76,8 @@ export class CityGame {
   private readonly signals = new SignalPosts()
   /** Sits in the back of the auto during a trip. */
   private readonly passenger = seatedPerson(0.62, 0.5, 0x8c1f4a)
-  private lesson: Lesson | null = null
-  private lessonLine: Line | null = null
+  private lesson: Local | null = null
+  private lessonLine: Phrase | null = null
   private readonly backdrop = makeBackdrop()
   private readonly others: OtherPlayers
   private readonly overhead: Overhead
@@ -294,8 +295,8 @@ export class CityGame {
 
   private startLesson(member: Member) {
     const { id, character, trade } = member
-    const number = (Number(id.slice(3)) % 4) + 1
-    this.lesson = { id, name: character.name, job: JOBS[character.role], topic: trade ?? (number === 1 ? 'street' : `street-${number}`) }
+    const situation = trade ?? TOPICS[character.role] ?? 'chat'
+    this.lesson = { id, name: character.name, job: JOBS[character.role], woman: character.look.female === true, situation }
     this.crowd.held = id
     this.sound.setQuiet(true)
     const { walker } = this
@@ -312,13 +313,13 @@ export class CityGame {
   }
 
   /** Shows a phrase above the head of the person who teaches it. */
-  sayAbove(line: Line | null) {
+  sayAbove(line: Phrase | null) {
     this.lessonLine = line
   }
 
   private guests(): Guest[] {
     const list: Guest[] = []
-    const tag = (id: string, me: Member, button: string | null, line: Line | null = null) => list.push({
+    const tag = (id: string, me: Member, button: string | null, line: Phrase | null = null) => list.push({
       id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : JOBS[me.character.role]}`, button,
       place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '',
     })
@@ -326,7 +327,7 @@ export class CityGame {
     if (person && (stage === 'waiting' || stage === 'close')) tag('passenger', person, stage === 'close' ? '🛺 Pick up' : null)
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
     if (teacher) tag('local', teacher, null, this.lessonLine)
-    else if (this.student) tag('local', this.student, '🗣 Learn Kannada')
+    else if (this.student) tag('local', this.student, `🗣 Talk to ${this.student.character.name}`)
     return list
   }
 

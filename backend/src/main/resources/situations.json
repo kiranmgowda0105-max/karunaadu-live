@@ -1,0 +1,206 @@
+{
+  "bakery": {
+    "title": "Buy something at the bakery",
+    "who": "everyone",
+    "goal": "Buy a bun and ask the price",
+    "scene": "You run a small bakery counter selling buns, puffs, biscuits and khara bun.",
+    "opening": "open-shop",
+    "tips": [
+      "bun",
+      "how-much",
+      "thanks"
+    ]
+  },
+  "tea": {
+    "title": "Order tea",
+    "who": "everyone",
+    "goal": "Order a tea with less sugar",
+    "scene": "You run a roadside tea stall with tea, coffee and biscuits.",
+    "opening": "open-tea",
+    "tips": [
+      "tea",
+      "less-sugar",
+      "how-much"
+    ]
+  },
+  "darshini": {
+    "title": "Order breakfast",
+    "who": "everyone",
+    "goal": "Order a dosa and say how it tastes",
+    "scene": "You take orders at a darshini, a quick standing restaurant with idli, vade, dosa and filter coffee.",
+    "opening": "open-darshini",
+    "tips": [
+      "dosa",
+      "how-much",
+      "tasty"
+    ]
+  },
+  "medical": {
+    "title": "Ask at the medical shop",
+    "who": "everyone",
+    "goal": "Say what hurts and ask the price",
+    "scene": "You work in a medical shop. For anything serious, tell the person to see a doctor. Never name a dose.",
+    "opening": "open-medical",
+    "tips": [
+      "headache",
+      "fever",
+      "how-much"
+    ]
+  },
+  "mobile": {
+    "title": "Get your phone fixed",
+    "who": "everyone",
+    "goal": "Explain the problem and ask when it will be ready",
+    "scene": "You repair phones in a small shop.",
+    "opening": "open-mobile",
+    "tips": [
+      "phone-broken",
+      "when",
+      "how-much"
+    ]
+  },
+  "flowers": {
+    "title": "Buy flowers",
+    "who": "everyone",
+    "goal": "Buy jasmine and ask for a lower price",
+    "scene": "You sell jasmine, roses and marigold on the footpath.",
+    "opening": "open-shop",
+    "tips": [
+      "jasmine",
+      "how-much",
+      "reduce"
+    ]
+  },
+  "tailor": {
+    "title": "Talk to the tailor",
+    "who": "everyone",
+    "goal": "Get something fixed and ask when it is ready",
+    "scene": "You are a tailor with a small shop.",
+    "opening": "open-tailor",
+    "tips": [
+      "fix-this",
+      "when",
+      "how-much"
+    ]
+  },
+  "books": {
+    "title": "Buy a book",
+    "who": "student",
+    "goal": "Ask for a Kannada book",
+    "scene": "You own a small book shop with Kannada and English books.",
+    "opening": "open-books",
+    "tips": [
+      "book",
+      "how-much",
+      "thanks"
+    ]
+  },
+  "salon": {
+    "title": "Get a haircut",
+    "who": "everyone",
+    "goal": "Say how much to cut",
+    "scene": "You are a barber in a small salon.",
+    "opening": "open-salon",
+    "tips": [
+      "cut-little",
+      "how-much",
+      "thanks"
+    ]
+  },
+  "fruit": {
+    "title": "Buy fruit",
+    "who": "everyone",
+    "goal": "Buy a kilo of fruit and bargain",
+    "scene": "You sell mangoes, bananas, papaya and guava from a cart.",
+    "opening": "open-shop",
+    "tips": [
+      "mango",
+      "how-much",
+      "reduce"
+    ]
+  },
+  "provisions": {
+    "title": "Buy groceries",
+    "who": "everyone",
+    "goal": "Buy sugar and ask the price",
+    "scene": "You own a provision store selling rice, sugar, oil, soap and milk.",
+    "opening": "open-shop",
+    "tips": [
+      "sugar",
+      "how-much",
+      "thanks"
+    ]
+  },
+  "chat": {
+    "title": "Make a friend",
+    "who": "everyone",
+    "goal": "Say hello and tell them about yourself",
+    "scene": "You are a friendly local taking a walk. Make small talk about food, weather, films and the city.",
+    "opening": "open-chat",
+    "tips": [
+      "hello",
+      "just-came",
+      "how-are-you"
+    ]
+  },
+  "way": {
+    "title": "Ask the way",
+    "who": "newcomer",
+    "goal": "Find out where the bus stop is and how far",
+    "scene": "You live in this area and know the roads and buses. Give simple directions: straight, left, right, near. Never invent a bus number.",
+    "opening": "open-way",
+    "tips": [
+      "bus-stop",
+      "this-bus",
+      "how-far"
+    ]
+  },
+  "room": {
+    "title": "Rent a room",
+    "who": "newcomer",
+    "goal": "Ask the rent, the advance and the water timing",
+    "scene": "You are the owner of a small one-room house for rent nearby. The rent is 9000 rupees and the advance is 40000. You can lower the rent a little if asked politely.",
+    "opening": "open-room",
+    "tips": [
+      "rent",
+      "advance",
+      "water-when"
+    ]
+  },
+  "office": {
+    "title": "Talk to a colleague",
+    "who": "office worker",
+    "goal": "Talk about work and invite them for lunch",
+    "scene": "You are a colleague at an office in Bengaluru, on a break outside.",
+    "opening": "open-office",
+    "tips": [
+      "late",
+      "lunch",
+      "tasty"
+    ]
+  },
+  "college": {
+    "title": "Talk to a classmate",
+    "who": "student",
+    "goal": "Ask about the class and the library",
+    "scene": "You are a student at the same college, friendly and a little funny.",
+    "opening": "open-college",
+    "tips": [
+      "class-when",
+      "library",
+      "your-name"
+    ]
+  },
+  "doctor": {
+    "title": "Ask for help when ill",
+    "who": "everyone",
+    "goal": "Say you are ill and find the hospital",
+    "scene": "You are a kind local helping someone who feels ill. Ask simple questions and tell them the hospital is near. For an emergency tell them to call 112. Never give medical advice or name a dose.",
+    "opening": "open-doctor",
+    "tips": [
+      "fever",
+      "hospital",
+      "help"
+    ]
+  }
+}
