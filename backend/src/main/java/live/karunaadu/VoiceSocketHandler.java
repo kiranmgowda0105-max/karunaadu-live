@@ -53,15 +53,18 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 	private final JsonMapper json;
 	private final VoiceTranslator translator;
 	private final TextSafety safety;
+	private final VoiceLimiter limiter;
 
 	// Translating takes seconds, so each clip gets its own light thread.
 	private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
 
-	public VoiceSocketHandler(RoomRegistry rooms, JsonMapper json, VoiceTranslator translator, TextSafety safety) {
+	public VoiceSocketHandler(RoomRegistry rooms, JsonMapper json, VoiceTranslator translator, TextSafety safety,
+			VoiceLimiter limiter) {
 		this.rooms = rooms;
 		this.json = json;
 		this.translator = translator;
 		this.safety = safety;
+		this.limiter = limiter;
 	}
 
 	@PreDestroy
@@ -95,6 +98,9 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 		switch (incoming.type()) {
 			case "join" -> join(player, incoming);
 			case "text" -> passOnText(player, incoming);
+			case "ping" -> {
+				// Nothing to do: the page sends this only to keep the connection open.
+			}
 			default -> sendError(player, "Unknown message type.");
 		}
 	}
@@ -118,6 +124,14 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 			sendError(player, "Your last message is still being translated.");
 			return;
 		}
+		try {
+			limiter.use(player.getId());
+		}
+		catch (VoiceException e) {
+			translating.set(false);
+			sendVoiceFailed(player, e.getMessage());
+			return;
+		}
 
 		byte[] bytes = new byte[message.getPayload().remaining()];
 		message.getPayload().get(bytes);
@@ -136,6 +150,7 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
 		WebSocketSession player = player(session);
 		String room = detail(player, ROOM);
+		limiter.forget(player.getId());
 		if (room == null) {
 			return;
 		}

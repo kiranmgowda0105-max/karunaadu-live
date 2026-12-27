@@ -10,3 +10,5 @@ Every library, font, sound and model used in Karunaadu Live.
 | TypeScript | Frontend language | Apache 2.0 | https://www.typescriptlang.org |
 | Oxlint | Code checks | MIT | https://oxc.rs |
 | Sarvam AI APIs | Speech and translation | Commercial service | https://docs.sarvam.ai |
+| Eclipse Temurin | Java on the live server | GPLv2 with Classpath Exception | https://adoptium.net |
+| Render | Hosting | Commercial service | https://render.com |

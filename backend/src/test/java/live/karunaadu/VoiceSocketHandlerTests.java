@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Starts the real server and talks to it over real WebSocket connections. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "voice.limit.per-player-per-minute=3")
 class VoiceSocketHandlerTests {
 
 	@LocalServerPort
@@ -248,6 +248,27 @@ class VoiceSocketHandlerTests {
 		pair[0].expect("partner-left");
 		release.countDown();
 		pair[0].expect("voice-failed");
+	}
+
+	@Test
+	void tooManyVoiceMessagesAreRefusedWithoutCallingSarvam() throws Exception {
+		when(sarvam.transcribe(any(), any())).thenReturn("नमस्ते");
+		Client[] pair = pair("limit", "hi-IN");
+		for (int i = 0; i < 3; i++) {
+			pair[0].sendVoice(WEBM);
+			pair[1].expect("partner-translating");
+			pair[1].expect("voice");
+			pair[0].expect("voice-sent");
+			// The flag clears just after the reply is sent, so give it a moment.
+			Thread.sleep(50);
+		}
+		pair[0].sendVoice(WEBM);
+		pair[0].expect("voice-failed");
+		verify(sarvam, org.mockito.Mockito.times(3)).transcribe(any(), any());
+
+		pair[0].send("{\"type\":\"ping\"}");
+		pair[0].send("{\"type\":\"text\",\"text\":\"typing still works\"}");
+		pair[1].expect("text");
 	}
 
 	@Test

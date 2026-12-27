@@ -1,0 +1,13 @@
+# Tells Render how to run this app. The key is typed into Render, never stored here.
+services:
+  - type: web
+    name: karunaadu-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: VOICE_DAILY_LIMIT
+        value: "200"

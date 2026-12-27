@@ -14,6 +14,8 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
 	private static final int MAX_CLIP_BYTES = 1024 * 1024;
 	private static final int MAX_TEXT_BYTES = 16 * 1024;
+	// The page sends a ping every 25 seconds. Silence for this long means the phone is gone.
+	private static final long MAX_SILENCE_MS = 150_000;
 
 	private final VoiceSocketHandler voiceSocketHandler;
 
@@ -32,6 +34,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
 		ServletServerContainerFactoryBean limits = new ServletServerContainerFactoryBean();
 		limits.setMaxBinaryMessageBufferSize(MAX_CLIP_BYTES);
 		limits.setMaxTextMessageBufferSize(MAX_TEXT_BYTES);
+		limits.setMaxSessionIdleTimeout(MAX_SILENCE_MS);
 		return limits;
 	}
 }

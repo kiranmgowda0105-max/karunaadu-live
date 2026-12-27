@@ -5,6 +5,9 @@ import { useRecorder } from './useRecorder.ts'
 const LANGUAGES = { 'hi-IN': 'Hindi', 'kn-IN': 'Kannada', 'en-IN': 'English' } as const
 type Language = keyof typeof LANGUAGES
 
+// Hosting services close connections that stay silent, so say something now and then.
+const PING_MS = 25_000
+
 type ServerMessage =
   | { type: 'joined'; room: string }
   | { type: 'partner'; name: string; language: Language }
@@ -131,7 +134,11 @@ export default function TalkRoom() {
       // Ignore a connection we have already replaced or left.
       if (socketRef.current === socket) receive(JSON.parse(event.data) as ServerMessage)
     }
+    const ping = setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }))
+    }, PING_MS)
     socket.onclose = () => {
+      clearInterval(ping)
       if (socketRef.current !== socket) return
       socketRef.current = null
       reset()
