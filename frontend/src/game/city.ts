@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Obstacle } from './driving.ts'
+import type { Obstacle } from './collisions.ts'
 import { makeSign } from './signs.ts'
 import { ToyBatch } from './toyBatch.ts'
 
@@ -44,8 +44,8 @@ export function buildCity() {
   const ground = new ToyBatch(new THREE.MeshLambertMaterial(), false)
   const lights = new ToyBatch(new THREE.MeshBasicMaterial(), false)
 
-  const block = (x: number, z: number, w: number, d: number) =>
-    obstacles.push({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 })
+  const block = (x: number, z: number, w: number, d: number, height?: number) =>
+    obstacles.push({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height })
   const post = (x: number, z: number, r: number) => obstacles.push({ kind: 'circle', x, z, r })
 
   // --- Ground and roads ---
@@ -239,7 +239,7 @@ export function buildCity() {
 
     // Front porch: wide steps, tall pillars and a heavy top.
     for (let i = 0; i < 8; i++) solid.add('box', 0, 0, z + 21 - i * 0.6, 26, 0.25 * (i + 1), 10, COLORS.granite)
-    block(0, z + 18, 26, 14)
+    block(0, z + 18, 26, 14, 16)
     for (let x = -11.5; x <= 11.6; x += 23 / 7) solid.add('cylinder', x, 2, z + 16.5, 1.2, 12, 1.2, COLORS.granite)
     lights.add('box', 0, 2, z + 11.1, 5, 7, 0.3, COLORS.glow)
     solid.add('box', 0, 14, z + 14, 27, 1.5, 9, COLORS.graniteDark)
@@ -323,7 +323,7 @@ export function buildCity() {
       [EDGE.maxX, midZ, 2, depth],
     ]) {
       solid.add('box', x, 0, z, w, 2, d, 0x5b8447)
-      block(x, z, w, d)
+      block(x, z, w, d, 2)
     }
   }
 

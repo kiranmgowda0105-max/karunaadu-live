@@ -106,7 +106,14 @@ export default function CityScreen() {
 
   return (
     <div className="city">
-      <div ref={worldRef} className="city-world" />
+      <div
+        ref={worldRef}
+        className="city-world"
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) gameRef.current?.look(e.movementX, e.movementY)
+        }}
+      />
       <div className="city-vehicles" role="group" aria-label="Choose a vehicle">
         {CHOICES.map(({ kind, kannada, english }) => (
           <button

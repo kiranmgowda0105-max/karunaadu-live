@@ -1,35 +1,38 @@
 import * as THREE from 'three'
 import { buildCity } from './city.ts'
-import { drive, VEHICLES, type Car, type DriveInput, type VehicleKind } from './driving.ts'
-import { makeVehicle, type VehicleModel } from './vehicles.ts'
+import { ObstacleGrid } from './collisions.ts'
+import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
+import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
+import { FollowCamera, type View } from './followCamera.ts'
+import { Vehicle } from './vehicles/index.ts'
 
 const FOG_COLOR = 0xf3b98d
 const SUN_DIRECTION = new THREE.Vector3(-0.8, 0.42, 0.5).normalize()
 const STEP = 1 / 60
 // India drives on the left. This looks up the main road towards the landmark.
-const START: Car = { x: -3.4, z: 142, heading: 0, speed: 0, steer: 0 }
-const CAMERA: Record<VehicleKind, { back: number; up: number }> = {
-  auto: { back: 7.5, up: 3.6 },
-  scooter: { back: 6, up: 3 },
-  bus: { back: 15, up: 6.8 },
+const START = { x: -3.4, z: 142, heading: 0 }
+const VIEWS: Record<VehicleKind, View> = {
+  auto: { back: 6.4, up: 3, lookUp: 1.3 },
+  scooter: { back: 5.2, up: 2.5, lookUp: 1.2 },
+  bus: { back: 13.5, up: 6, lookUp: 2.4 },
 }
 
 /** Runs the 3D world: draws it, moves the vehicle and follows it with the camera. */
 export class CityGame {
   /** The page writes the player's buttons here. */
   readonly input: DriveInput = { throttle: 0, steer: 0, handbrake: false }
-  readonly car: Car = { ...START }
 
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(58, 1, 0.3, 900)
+  private readonly follow = new FollowCamera()
   private readonly sun = new THREE.DirectionalLight(0xffbd80, 3.6)
-  private readonly obstacles
+  private readonly obstacles: ObstacleGrid
   private readonly container: HTMLElement
   private readonly onSpeed: (kmh: number) => void
   private readonly resizeWatcher: ResizeObserver
-  private kind: VehicleKind = 'auto'
-  private model: VehicleModel
+  private vehicle = new Vehicle('auto', START.x, START.z, START.heading)
+  /** Where the vehicle was one step ago, to draw smoothly between steps. */
+  private before = { ...START }
   private lastTime = 0
   private unusedTime = 0
 
@@ -48,31 +51,36 @@ export class CityGame {
     this.addLight()
     this.scene.add(makeSky())
     const city = buildCity()
-    this.obstacles = city.obstacles
+    this.obstacles = new ObstacleGrid(city.obstacles)
     this.scene.add(city.group)
-    this.model = makeVehicle(this.kind)
-    this.scene.add(this.model.root)
+    this.scene.add(this.vehicle.model.root)
 
     this.resizeWatcher = new ResizeObserver(() => this.resize())
     this.resizeWatcher.observe(container)
     this.resize()
-    this.followWithCamera(1)
     this.renderer.setAnimationLoop((time) => this.frame(time))
+    // Lets us test from the browser console. Not included in the published game.
+    if (import.meta.env.DEV) Object.assign(window, { cityGame: this })
   }
 
   setVehicle(kind: VehicleKind) {
-    if (kind === this.kind) return
-    this.scene.remove(this.model.root)
-    freeMemory(this.model.root)
-    this.kind = kind
-    this.model = makeVehicle(kind)
-    this.scene.add(this.model.root)
-    this.car.speed = 0
+    if (kind === this.vehicle.kind) return
+    const { x, z, heading } = this.vehicle.car
+    this.scene.remove(this.vehicle.model.root)
+    freeMemory(this.vehicle.model.root)
+    this.vehicle = new Vehicle(kind, x, z, heading)
+    this.scene.add(this.vehicle.model.root)
   }
 
   backToStart() {
-    Object.assign(this.car, START)
-    this.followWithCamera(1)
+    Object.assign(this.vehicle.car, START, { speed: 0, steer: 0 })
+    this.before = { ...START }
+    this.follow.snap(START.heading)
+  }
+
+  /** Dragging with the mouse or a finger looks around. */
+  look(dx: number, dy: number) {
+    this.follow.drag(dx, dy)
   }
 
   dispose() {
@@ -88,36 +96,35 @@ export class CityGame {
     const dt = Math.min(0.1, (time - this.lastTime) / 1000)
     this.lastTime = time
 
-    // Drive in equal small steps, so slow phones and fast laptops behave the same.
+    // Physics always moves in equal steps, so slow phones and fast laptops behave the same.
     this.unusedTime += dt
     while (this.unusedTime >= STEP) {
-      drive(this.car, this.input, VEHICLES[this.kind], this.obstacles, STEP)
+      this.step()
       this.unusedTime -= STEP
     }
-    this.moveModel(dt)
-    this.followWithCamera(1 - Math.exp(-5 * dt))
-    this.moveSun()
-    this.onSpeed(Math.round(Math.abs(this.car.speed) * 3.6))
-    this.renderer.render(this.scene, this.camera)
+    this.draw(dt, this.unusedTime / STEP)
   }
 
-  private moveModel(dt: number) {
-    const { car, model } = this
-    model.root.position.set(car.x, 0, car.z)
-    model.root.rotation.y = car.heading
-    for (const wheel of model.wheels) wheel.rotation.x -= (car.speed * dt) / 0.3
-    for (const holder of model.front) holder.rotation.y = car.steer * 0.45
-    // A scooter leans into a turn. An auto and a bus roll the other way a little.
-    const lean = car.steer * (car.speed / VEHICLES[this.kind].topSpeed)
-    model.body.rotation.z = lean * (this.kind === 'scooter' ? 0.42 : -0.05)
+  private step() {
+    const { car, kind } = this.vehicle
+    this.before = { x: car.x, z: car.z, heading: car.heading }
+    drive(car, this.input, VEHICLES[kind], this.obstacles.near(car.x, car.z), STEP)
   }
 
-  private followWithCamera(amount: number) {
-    const { back, up } = CAMERA[this.kind]
-    const { x, z, heading } = this.car
-    const behind = new THREE.Vector3(x + Math.sin(heading) * back, up, z + Math.cos(heading) * back)
-    this.camera.position.lerp(behind, amount)
-    this.camera.lookAt(x - Math.sin(heading) * 5, up * 0.45, z - Math.cos(heading) * 5)
+  /** share is how far we are between the last step and the next one, from 0 to 1. */
+  private draw(dt: number, share: number) {
+    const { car, kind, model } = this.vehicle
+    const at = {
+      x: THREE.MathUtils.lerp(this.before.x, car.x, share),
+      z: THREE.MathUtils.lerp(this.before.z, car.z, share),
+      heading: THREE.MathUtils.lerp(this.before.heading, car.heading, share),
+    }
+    this.vehicle.draw(at, 0, dt)
+    const speedShare = Math.abs(car.speed) / VEHICLES[kind].topSpeed
+    this.follow.update(model.root.position, at.heading, VIEWS[kind], speedShare, true, this.obstacles.near(car.x, car.z), dt)
+    this.moveSun(at)
+    this.onSpeed(Math.round(Math.abs(car.speed) * 3.6))
+    this.renderer.render(this.scene, this.follow.camera)
   }
 
   private addLight() {
@@ -134,9 +141,9 @@ export class CityGame {
   }
 
   /** Shadows are only drawn near the player, so the sun moves along. Whole steps stop them flickering. */
-  private moveSun() {
-    const x = Math.round((this.car.x - Math.sin(this.car.heading) * 30) / 5) * 5
-    const z = Math.round((this.car.z - Math.cos(this.car.heading) * 30) / 5) * 5
+  private moveSun(at: { x: number; z: number; heading: number }) {
+    const x = Math.round((at.x - Math.sin(at.heading) * 30) / 5) * 5
+    const z = Math.round((at.z - Math.cos(at.heading) * 30) / 5) * 5
     this.sun.target.position.set(x, 0, z)
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(160).add(this.sun.target.position)
   }
@@ -145,9 +152,9 @@ export class CityGame {
     const { clientWidth: width, clientHeight: height } = this.container
     if (!width || !height) return
     this.renderer.setSize(width, height)
-    this.camera.aspect = width / height
-    this.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
-    this.camera.updateProjectionMatrix()
+    this.follow.camera.aspect = width / height
+    this.follow.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
+    this.follow.camera.updateProjectionMatrix()
   }
 }
 
@@ -184,6 +191,8 @@ function makeSky() {
   return sky
 }
 
+const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS])
+
 /** The graphics card doesn't clean up by itself. */
 function freeMemory(root: THREE.Object3D) {
   root.traverse((part) => {
@@ -193,7 +202,7 @@ function freeMemory(root: THREE.Object3D) {
     const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material]
     for (const material of materials) {
       if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose()
-      material.dispose()
+      if (!SHARED.has(material)) material.dispose()
     }
   })
 }
