@@ -5,6 +5,7 @@ import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
 import { AREAS } from './world/plan.ts'
+import { lastDetails } from '../live/joinDetails.ts'
 import JoinScreen from '../live/JoinScreen.tsx'
 import { LiveSession } from '../live/liveSession.ts'
 import { LANGUAGES, type JoinDetails } from '../live/messages.ts'
@@ -88,6 +89,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
     gameRef.current = new CityGame(worldRef.current, quality, savedRef.current, session.roster, (kmh) => {
       if (speedRef.current) speedRef.current.textContent = String(kmh)
     }, setStatus, (id) => session.ask(id))
+    gameRef.current.setLook(lastDetails().look)
     session.follow(() => gameRef.current?.player ?? null)
     const wakeSound = () => gameRef.current?.sound.wake()
     const onKey = (event: KeyboardEvent) => {
@@ -270,6 +272,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           onJoin={join}
           onAlone={() => setAlone(true)}
           onVoiceTest={onVoiceTest}
+          onLook={(look) => gameRef.current?.setLook(look)}
         />
       )}
       {live.notice && <p className="live-notice" role="status">{live.notice}</p>}

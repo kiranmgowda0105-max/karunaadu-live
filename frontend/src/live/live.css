@@ -345,3 +345,41 @@
     max-height: 3.2rem;
   }
 }
+
+.join-looks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.join-looks label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 0.2rem 0;
+  font-size: 0.75rem;
+  cursor: pointer;
+  background: #f3e6d2;
+  border: 2px solid transparent;
+  border-radius: 0.6rem;
+}
+
+.join-looks label:has(:checked) {
+  background: #fdf0c8;
+  border-color: #c8402f;
+}
+
+.join-looks label:has(:focus-visible) {
+  outline: 2px solid #23527a;
+}
+
+.join-looks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.join-looks img {
+  width: 100%;
+  max-width: 4.2rem;
+  height: auto;
+}

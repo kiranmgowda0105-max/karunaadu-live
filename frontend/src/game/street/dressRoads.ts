@@ -33,29 +33,31 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
   const mood = MOOD[id]
   const hangouts: Hangout[] = []
   const free = (x: number, z: number, r: number) => roadGap(x, z) > 0.25 && !kit.blocked(x, z, r)
-  const edges = edgesOf(id)
+  const { arrive } = AREAS.find((area) => area.id === id)!
+  const middleOf = (edge: Edge) => edge.points[Math.floor(edge.points.length / 2)]
+  const farFrom = (edge: Edge) => Math.hypot(middleOf(edge)[0] - arrive.x, middleOf(edge)[1] - arrive.z)
+  // Starting where people arrive, so there is always a bus stop and a tea stall close by.
+  const edges = edgesOf(id).sort((a, b) => farFrom(a) - farFrom(b))
   const named = new Map<string, number>()
-  let stops = 0
-  let stalls = 0
+  const count = (kind: Hangout['kind']) => hangouts.filter((each) => each.kind === kind).length
+  const alone = (kind: Hangout['kind'], x: number, z: number, gap: number) => hangouts.every((each) => each.kind !== kind || Math.hypot(each.x - x, each.z - z) > gap)
 
   // The big things first, so that small ones move out of their way.
   boards(kit, id)
   for (const edge of edges) {
-    const middle = edge.length / 2
-    walkLine(edge.points, middle, edge.length, (x, z, dx, dz) => {
+    walkLine(edge.points, Math.min(edge.length / 2, 18), 26, (x, z, dx, dz, along) => {
+      if (along > edge.length - 14) return
       // The left side of the road. turn makes the front look at the road.
       for (const side of [1, -1]) {
         const at = (out: number, along = 0): [number, number] => [x + dz * side * (edge.half + out) + dx * along, z - dx * side * (edge.half + out) + dz * along]
         const turn = Math.atan2(-dz * side, dx * side)
-        if (edge.half >= 4.5 && edge.length > 60 && stops < 6 && [-3.5, 0, 3.5].every((a) => free(...at(1.7, a), 0.8))) {
+        if (edge.half >= 4.5 && edge.length > 45 && count('bus') < 6 && alone('bus', x, z, 110) && [-3.5, 0, 3.5].every((a) => free(...at(1.7, a), 0.8))) {
           busStop(kit, ...at(1.75), turn)
           hangouts.push({ kind: 'bus', x: at(1.2)[0], z: at(1.2)[1], turn })
-          stops++
-        } else if (stalls < mood.tea && edge.length > 45 && kit.random() < 0.3 && [-1.5, 0, 2.6].every((a) => free(...at(1.1, a), 0.75))) {
+        } else if (count('tea') < mood.tea + 1 && alone('tea', x, z, 70) && [-1.5, 0, 2.6].every((a) => free(...at(1.1, a), 0.75))) {
           // The stall backs onto the road, so people drink on the footpath.
           teaStall(kit, ...at(0.85), turn + Math.PI)
           hangouts.push({ kind: 'tea', x: at(2)[0], z: at(2)[1], turn })
-          stalls++
         }
       }
     })

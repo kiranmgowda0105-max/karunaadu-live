@@ -5,12 +5,17 @@ import { awning, board, flowerBox, shutter } from './parts.ts'
 /** Where a shopkeeper stands, and what they sell. The people of the city use this. */
 export type Counter = { x: number; z: number; turn: number; trade: Trade }
 
+const recent: Trade[] = []
 const hex = (paint: string) => Number.parseInt(paint.slice(1), 16)
 
 /** One shop, w metres wide, on the ground floor of any building. */
 export function shopFront(site: Site, across: number, w: number, counters: Counter[]) {
   const { kit } = site
-  const shop = kit.pick(SHOPS)
+  let shop = kit.pick(SHOPS)
+  // Not the same as the last few shops.
+  while (recent.includes(shop.trade)) shop = kit.pick(SHOPS)
+  recent.push(shop.trade)
+  if (recent.length > 4) recent.shift()
   const text = kit.pick(shop.signs)
   board(site, text, across, 3.5, Math.min(w - 0.3, 5.4))
   if (kit.random() < 0.16) {

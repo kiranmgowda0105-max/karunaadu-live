@@ -4,6 +4,9 @@ import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import { Garage, placeToStepOut } from './garage.ts'
+import { Animals } from './people/animals.ts'
+import { CLOTH, isBodyShape } from './people/body.ts'
+import { Crowd } from './people/crowd.ts'
 import { Person } from './person.ts'
 import { round, tidyAngle, type PlayerState } from './playerState.ts'
 import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
@@ -53,6 +56,8 @@ export class CityGame {
   private readonly quality: QualitySettings
   private readonly city: City
   private readonly traffic: Traffic
+  readonly crowd: Crowd
+  private readonly animals: Animals
   private readonly backdrop = makeBackdrop()
   private readonly others: OtherPlayers
   private readonly overhead: Overhead
@@ -71,7 +76,8 @@ export class CityGame {
   /** The vehicle being driven, or the last one used. */
   private vehicle = this.garage.find('auto')
   private mode: Status['mode'] = 'driving'
-  private readonly person = new Person()
+  private person = new Person()
+  private character = 0
   private readonly walker: Walker = { x: 0, z: 0, heading: 0, speed: 0 }
   /** Where the player was one step ago, to draw smoothly between steps. */
   private before = { ...START }
@@ -90,6 +96,8 @@ export class CityGame {
     this.quality = QUALITY[quality]
     this.city = new City(quality === 'high')
     this.traffic = new Traffic(this.quality.traffic)
+    this.crowd = new Crowd(this.quality.people, this.city.counters, this.city.hangouts)
+    this.animals = new Animals(this.quality.dogs, this.quality.cows)
     this.container = container
     this.onSpeed = onSpeed
     this.onStatus = onStatus
@@ -104,7 +112,7 @@ export class CityGame {
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.16, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.others.group)
+    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group)
     this.obstacles = this.city.obstacles
     if (saved) this.restore(saved)
     this.city.load(this.place.x, this.place.z, 0)
@@ -141,7 +149,7 @@ export class CityGame {
     if (this.mode === 'driving') {
       const { car } = this.vehicle
       if (Math.abs(car.speed) > GET_OUT_SPEED) return
-      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z)])
+      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z)])
       if (!spot) return
       this.vehicle.moveTo(placeOf(this.vehicle)) // Stops it completely.
       Object.assign(this.walker, spot, { heading: car.heading, speed: 0 })
@@ -191,6 +199,17 @@ export class CityGame {
     this.before = { x: place.x, z: place.z, heading: place.heading }
     this.follow.snap(place.heading)
     this.city.load(place.x, place.z, 0)
+    this.crowd.restart()
+  }
+
+  /** Changes the player's character. */
+  setLook(look: number) {
+    if (look === this.character) return
+    this.character = look
+    this.scene.remove(this.person.root)
+    this.person = new Person(look)
+    this.scene.add(this.person.root)
+    this.showRiders()
   }
 
   /** Buttons and keys being held right now. */
@@ -291,19 +310,29 @@ export class CityGame {
     const { x, z, heading } = this.place
     const things: Thing[] = this.garage.obstacles().filter((o) => o.kind === 'circle')
     if (this.mode === 'walking') things.push({ x, z, r: 0.5 })
+    things.push(...this.crowd.onRoad(), ...this.animals.things())
     this.traffic.update(dt, things, x, z, heading)
+    const heavies = this.traffic.heavies()
+    if (this.mode === 'driving') {
+      const { car, kind } = this.vehicle
+      const { halfWidth, bumpers } = VEHICLES[kind]
+      heavies.push({ x, z, heading, speed: car.speed, halfWidth, nose: bumpers[0] + halfWidth })
+    }
+    const player = { x, z, heading, walking: this.mode === 'walking' }
+    this.crowd.update(dt, player, heavies, this.obstacles, this.quality.view)
+    this.animals.update(dt, player, heavies)
   }
 
   private step() {
     if (this.mode === 'driving') {
       const { car, kind } = this.vehicle
       this.before = placeOf(this.vehicle)
-      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z)]
+      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z), ...this.animals.obstaclesNear(car.x, car.z)]
       drive(car, this.input, VEHICLES[kind], solid, STEP)
     } else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
-      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles(), ...this.traffic.obstaclesNear(walker.x, walker.z)]
+      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles(), ...this.traffic.obstaclesNear(walker.x, walker.z), ...this.animals.obstaclesNear(walker.x, walker.z)]
       const wish = { forward: input.throttle, right: -input.steer, run: input.run }
       walk(walker, wish, this.follow.yaw, solid, STEP)
     }
@@ -414,13 +443,14 @@ function placeOf({ car }: Pick<Vehicle, 'car'> | { car: Walker }): Place {
   return { x: car.x, z: car.z, heading: car.heading }
 }
 
-const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS])
+const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS, CLOTH])
 
 /** The graphics card doesn't clean up by itself. */
 function freeMemory(root: THREE.Object3D) {
   root.traverse((part) => {
     if (!(part instanceof THREE.Mesh)) return
-    part.geometry.dispose()
+    if (!isBodyShape(part.geometry)) part.geometry.dispose()
+    if (part instanceof THREE.SkinnedMesh) part.skeleton.dispose()
     if (part instanceof THREE.InstancedMesh) part.dispose()
     const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material]
     for (const material of materials) {

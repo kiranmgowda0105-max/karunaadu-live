@@ -1,19 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { PLAYER_LOOKS } from '../game/people/looks.ts'
+import { portraits } from '../game/people/portraits.ts'
+import { lastDetails, remember } from './joinDetails.ts'
 import { LANGUAGES, type JoinDetails, type Language } from './messages.ts'
-
-const STORED = 'karunaadu-join'
-
-function lastDetails(): JoinDetails {
-  const start: JoinDetails = { name: '', language: 'kn-IN', room: 'bengaluru', look: 0 }
-  try {
-    Object.assign(start, JSON.parse(localStorage.getItem(STORED) ?? '{}'))
-  } catch {
-    // Nothing saved yet, or storage is turned off.
-  }
-  // A link like ?room=team7 fills in the room for a friend.
-  const room = new URLSearchParams(location.search).get('room')
-  return room ? { ...start, room } : start
-}
 
 type Props = {
   joining: boolean
@@ -21,21 +10,20 @@ type Props = {
   onJoin: (details: JoinDetails) => void
   onAlone: () => void
   onVoiceTest: () => void
+  /** Shows the chosen character in the city behind the card. */
+  onLook: (look: number) => void
 }
 
 /** The first tap here also unlocks sound and asks for the mic, because phones demand a tap for both. */
-export default function JoinScreen({ joining, problem, onJoin, onAlone, onVoiceTest }: Props) {
+export default function JoinScreen({ joining, problem, onJoin, onAlone, onVoiceTest, onLook }: Props) {
   const [details, setDetails] = useState(lastDetails)
+  const [pictures] = useState(portraits)
   const change = (part: Partial<JoinDetails>) => setDetails({ ...details, ...part })
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const clean = { ...details, name: details.name.trim(), room: details.room.trim().toLowerCase() }
-    try {
-      localStorage.setItem(STORED, JSON.stringify(clean))
-    } catch {
-      // It will simply not be remembered.
-    }
+    remember(clean)
     onJoin(clean)
   }
 
@@ -62,6 +50,24 @@ export default function JoinScreen({ joining, problem, onJoin, onAlone, onVoiceT
                 onChange={() => change({ language: code as Language })}
               />
               {label}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="join-looks">
+          <legend>My character</legend>
+          {PLAYER_LOOKS.map(({ name }, look) => (
+            <label key={name}>
+              <input
+                type="radio"
+                name="look"
+                checked={details.look === look}
+                onChange={() => {
+                  change({ look })
+                  onLook(look)
+                }}
+              />
+              <img src={pictures[look]} alt="" width={75} height={130} />
+              <span>{name}</span>
             </label>
           ))}
         </fieldset>

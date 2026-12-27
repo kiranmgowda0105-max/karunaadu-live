@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Obstacle } from './collisions.ts'
 import { gapAhead, laneOf, Trail, type Spot, type Thing } from './route.ts'
+import type { Heavy } from './people/crowd.ts'
 import { makeAuto } from './vehicles/auto.ts'
 import type { VehicleModel } from './vehicles/model.ts'
 import { makeScooter } from './vehicles/scooter.ts'
@@ -91,6 +92,11 @@ export class Traffic {
       me.body.rotation.y = me.spot.heading
       for (const wheel of me.wheels) wheel.rotation.x -= (me.speed * dt) / 0.25
     })
+  }
+
+  /** Everything people should step away from. */
+  heavies(): Heavy[] {
+    return this.movers.map(({ spot, speed, halfWidth, nose }) => ({ ...spot, speed, halfWidth, nose }))
   }
 
   /** So the player can't drive or walk through traffic. */

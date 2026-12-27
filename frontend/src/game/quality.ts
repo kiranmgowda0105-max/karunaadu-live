@@ -7,12 +7,16 @@ export type QualitySettings = {
   shadowSize: number
   /** Shadows are drawn this far around the player. */
   shadowReach: number
+  /** How many vehicles, people and animals live around the player. */
   traffic: number
+  people: number
+  dogs: number
+  cows: number
 }
 
 export const QUALITY: Record<Quality, QualitySettings> = {
-  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 20 },
-  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 8 },
+  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 20, people: 40, dogs: 3, cows: 2 },
+  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 8, people: 15, dogs: 1, cows: 1 },
 }
 
 const KEY = 'karunaadu-quality'
