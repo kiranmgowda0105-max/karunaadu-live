@@ -16,15 +16,16 @@ export function MiniMap({ getPlayer, onOpen }: Props & { onOpen: () => void }) {
     const sharp = Math.min(2, devicePixelRatio)
     canvas.width = canvas.height = SIZE * sharp
     const pen = canvas.getContext('2d')!
-    const map = drawMap(ZOOM * sharp)
+    const map = drawMap()
     // Ten times a second is plenty for a map, and it costs almost nothing.
     const timer = setInterval(() => {
       const player = getPlayer()
       if (!player) return
       const middle = (SIZE * sharp) / 2
-      pen.fillStyle = '#b98f7e'
+      pen.fillStyle = '#a5b57c'
       pen.fillRect(0, 0, canvas.width, canvas.height)
-      pen.drawImage(map, middle - (player.x - MAP.minX) * ZOOM * sharp, middle - (player.z - MAP.minZ) * ZOOM * sharp)
+      const zoom = ZOOM * sharp
+      pen.drawImage(map, middle - (player.x - MAP.minX) * zoom, middle - (player.z - MAP.minZ) * zoom, map.width * zoom, map.height * zoom)
       drawPlayer(pen, middle, middle, player.heading, 9 * sharp)
     }, 100)
     return () => clearInterval(timer)
@@ -43,14 +44,14 @@ export function FullMap({ getPlayer, onJump, onClose }: Props & { onJump: (area:
 
   useEffect(() => {
     const canvas = canvasRef.current!
-    const map = drawMap(1.2)
+    const map = drawMap()
     canvas.width = map.width
     canvas.height = map.height
     const pen = canvas.getContext('2d')!
     const draw = () => {
       pen.drawImage(map, 0, 0)
       const player = getPlayer()
-      if (player) drawPlayer(pen, (player.x - MAP.minX) * 1.2, (player.z - MAP.minZ) * 1.2, player.heading, 20)
+      if (player) drawPlayer(pen, player.x - MAP.minX, player.z - MAP.minZ, player.heading, 36)
     }
     draw()
     const timer = setInterval(draw, 200)

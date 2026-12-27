@@ -11,8 +11,8 @@ export type QualitySettings = {
 }
 
 export const QUALITY: Record<Quality, QualitySettings> = {
-  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 1 },
-  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 0.5 },
+  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 20 },
+  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 8 },
 }
 
 const KEY = 'karunaadu-quality'

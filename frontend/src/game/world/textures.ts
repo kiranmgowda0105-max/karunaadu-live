@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 // Every picture in the game is drawn here in code. Nothing is downloaded.
 
-export type FacadeStyle = 'flats' | 'old' | 'office' | 'apartment'
+export type FacadeStyle = 'flats' | 'old' | 'office' | 'apartment' | 'stone'
 
 const CELL = 256
 const CELLS = 4
@@ -102,6 +102,39 @@ function pane(pen: Pen, glow: Pen, x: number, y: number, w: number, h: number, l
 }
 
 const DRAW: Record<FacadeStyle, DrawWindow> = {
+  // Tall arched windows between half pillars, for grand public buildings.
+  stone(pen, glow, x, y, lit, random) {
+    pen.fillStyle = '#dcd0bc'
+    pen.fillRect(x, y + 232, CELL, 24)
+    pen.fillStyle = '#fffaf0'
+    pen.fillRect(x, y, CELL, 12)
+    for (const side of [0, CELL - 34]) {
+      pen.fillStyle = '#fff8ea'
+      pen.fillRect(x + side, y + 12, 34, 220)
+      pen.fillStyle = 'rgba(120,95,70,.25)'
+      pen.fillRect(x + side + 26, y + 12, 8, 220)
+    }
+    pen.fillStyle = '#c3b49b'
+    pen.beginPath()
+    pen.arc(x + 128, y + 92, 62, Math.PI, 0)
+    pen.fill()
+    pen.fillRect(x + 66, y + 92, 124, 132)
+    pen.save()
+    glow.save()
+    for (const p of [pen, glow]) {
+      p.beginPath()
+      p.arc(x + 128, y + 94, 50, Math.PI, 0)
+      p.lineTo(x + 178, y + 222)
+      p.lineTo(x + 78, y + 222)
+      p.clip()
+    }
+    pane(pen, glow, x + 78, y + 44, 100, 178, lit, random)
+    pen.restore()
+    glow.restore()
+    pen.fillStyle = '#6b5240'
+    pen.fillRect(x + 125, y + 44, 6, 178)
+    pen.fillRect(x + 78, y + 128, 100, 6)
+  },
   flats(pen, glow, x, y, lit, random) {
     pen.fillStyle = '#d8cfc0' // Floor line
     pen.fillRect(x, y + 236, CELL, 20)

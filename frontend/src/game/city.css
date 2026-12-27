@@ -299,3 +299,19 @@
     padding-top: 4rem;
   }
 }
+
+.map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 1px 6px;
+  z-index: 2;
+  font-size: 10px;
+  background: rgb(255 250 240 / 72%);
+}
+
+.map-credit a {
+  color: #3b2433;
+  text-decoration: none;
+}

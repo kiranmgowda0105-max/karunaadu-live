@@ -19,3 +19,6 @@ target/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Downloaded map data. The small files made from it are in frontend/src/game/map.
+scripts/map/raw/

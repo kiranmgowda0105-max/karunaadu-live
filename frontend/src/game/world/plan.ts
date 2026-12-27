@@ -1,154 +1,78 @@
-// The map as plain data: roads, blocks and areas. No graphics, so tests and the minimap can use it too.
-// x grows to the east and z grows to the south. 1 unit is 1 metre, but distances are squeezed.
+// Areas, places to start from, and how high the ground is. No graphics, so tests can use it too.
+// x grows to the east and z grows to the south. 1 unit is 1 metre.
+import { EDGES, nearestRoad, roadGap, walkLine } from './network.ts'
 
-export type AreaId = 'centre' | 'indiranagar' | 'koramangala' | 'hsr' | 'majestic'
-export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number }
+export type AreaId = 'centre' | 'mgroad' | 'indiranagar' | 'koramangala' | 'hsr' | 'majestic'
 export type Place = { x: number; z: number; heading: number }
+export type Area = {
+  id: AreaId; kannada: string; english: string; color: string
+  /** The middle of the area. Each area is about 530 metres wide. */
+  x: number; z: number
+  arrive: Place
+  landmark: { x: number; z: number; name: string }
+}
 
-export type Area = Rect & { id: AreaId; kannada: string; english: string; color: string; arrive: Place; landmark: { x: number; z: number; name: string } }
+export const AREA_HALF = 275
 
-const WEST = Math.PI / 2
-const EAST = -Math.PI / 2
+/** A place in the left lane of the closest road. hint is the direction you would like to face. */
+export function stopOnRoad(x: number, z: number, hint: number, side = 0.5): Place {
+  const road = nearestRoad(x, z)
+  if (!road) return { x, z, heading: hint }
+  let heading = Math.atan2(-road.dx, -road.dz)
+  if (!road.edge.oneway && Math.cos(heading - hint) < 0) heading += Math.PI
+  // India drives on the left.
+  const left = road.edge.oneway ? road.edge.half * (side - 0.5) * 2 : road.edge.half * side
+  return { x: road.x - Math.cos(heading) * left, z: road.z + Math.sin(heading) * left, heading }
+}
 
+const area = (
+  id: AreaId, kannada: string, english: string, color: string, x: number, z: number,
+  arrive: [number, number, number], landmark: [number, number, string],
+): Area => ({ id, kannada, english, color, x, z, arrive: stopOnRoad(...arrive), landmark: { x: landmark[0], z: landmark[1], name: landmark[2] } })
+
+const [NORTH, SOUTH, EAST] = [0, Math.PI, -Math.PI / 2]
 export const AREAS: Area[] = [
-  {
-    id: 'centre', kannada: 'ಬೆಂಗಳೂರು ಕೇಂದ್ರ', english: 'City Centre', color: '#c9a36a',
-    minX: -125, maxX: 125, minZ: -115, maxZ: 205,
-    arrive: { x: -3.4, z: 142, heading: 0 }, landmark: { x: 0, z: -46, name: 'Karunaadu Soudha' },
-  },
-  {
-    id: 'indiranagar', kannada: 'ಇಂದಿರಾನಗರ', english: 'Indiranagar', color: '#d9775f',
-    minX: 125, maxX: 455, minZ: -115, maxZ: 205,
-    arrive: { x: 190, z: 76.5, heading: EAST }, landmark: { x: 305, z: 80, name: 'Metro station' },
-  },
-  {
-    id: 'koramangala', kannada: 'ಕೋರಮಂಗಲ', english: 'Koramangala', color: '#6f9a5b',
-    minX: -45, maxX: 455, minZ: 205, maxZ: 450,
-    arrive: { x: 185, z: 326.5, heading: EAST }, landmark: { x: 305, z: 290, name: 'The old banyan' },
-  },
-  {
-    id: 'hsr', kannada: 'ಎಚ್‌ಎಸ್‌ಆರ್ ಲೇಔಟ್', english: 'HSR Layout', color: '#5b94a8',
-    minX: 135, maxX: 455, minZ: 450, maxZ: 725,
-    arrive: { x: 173.5, z: 470, heading: Math.PI }, landmark: { x: 345, z: 630, name: 'The lake' },
-  },
-  {
-    id: 'majestic', kannada: 'ಮೆಜೆಸ್ಟಿಕ್', english: 'Majestic', color: '#a9688f',
-    minX: -435, maxX: -125, minZ: -115, maxZ: 205,
-    arrive: { x: -185, z: 83.5, heading: WEST }, landmark: { x: -290, z: 40, name: 'Bus stand' },
-  },
+  area('centre', 'ಬೆಂಗಳೂರು ಕೇಂದ್ರ', 'City Centre', '#c9a36a', 0, 0, [60, 12, EAST], [-22, -141, 'Vidhana Soudha']),
+  area('mgroad', 'ಎಂ.ಜಿ. ರಸ್ತೆ', 'MG Road', '#c98d4a', 690, 90, [640, 100, EAST], [735, 26, 'Metro station']),
+  area('indiranagar', 'ಇಂದಿರಾನಗರ', 'Indiranagar', '#d9775f', 1380, -20, [1412, 76, NORTH], [1250, -66, 'Metro line']),
+  area('koramangala', 'ಕೋರಮಂಗಲ', 'Koramangala', '#a58a5b', 1040, 760, [984, 674, SOUTH], [1090, 800, '80 Feet Road']),
+  area('hsr', 'ಎಚ್‌ಎಸ್‌ಆರ್ ಲೇಔಟ್', 'HSR Layout', '#7f9fa8', 1380, 1460, [1278, 1454, NORTH], [1480, 1460, 'Agara Lake']),
+  area('majestic', 'ಮೆಜೆಸ್ಟಿಕ್', 'Majestic', '#a9688f', -690, 0, [-796, 22, NORTH], [-640, -90, 'Bus station']),
 ]
 
-/** A straight road. "x" roads run north to south at one x. "z" roads run west to east at one z. */
-export type Road = { axis: 'x' | 'z'; at: number; from: number; to: number; half: number }
-
-const MAIN = 7
-const SIDE = 5.5
-const road = (axis: Road['axis'], at: number, from: number, to: number, half: number): Road => ({ axis, at, from, to, half })
-
-export const ROADS: Road[] = [
-  road('z', 0, -410, 430, MAIN), road('z', 80, -410, 430, MAIN), road('z', 160, -410, 430, MAIN),
-  // Majestic
-  road('x', -410, 0, 160, SIDE), road('x', -330, 0, 160, SIDE), road('x', -250, 0, 160, SIDE), road('x', -170, 0, 160, SIDE),
-  // Centre. The middle road carries on south towards Koramangala.
-  road('x', -80, 0, 160, MAIN), road('x', 0, 0, 330, MAIN), road('x', 80, 0, 160, MAIN),
-  // The eastern roads join Indiranagar, Koramangala and HSR.
-  road('x', 170, 0, 700, MAIN), road('x', 350, 0, 560, MAIN), road('x', 430, 0, 700, SIDE),
-  road('x', 260, 0, 160, SIDE), road('x', 260, 250, 700, SIDE),
-  road('z', 250, 170, 430, SIDE), road('z', 330, 0, 430, MAIN), road('z', 410, 170, 430, SIDE),
-  road('z', 490, 170, 430, MAIN), road('z', 560, 170, 430, SIDE), road('z', 630, 170, 260, SIDE), road('z', 700, 170, 430, SIDE),
-]
-
-export type Side = 'north' | 'east' | 'south' | 'west'
-/** Land between roads. streets says which sides have a road to face. */
-export type Block = Rect & { area: AreaId; key: string; streets: Side[] }
-
-/** The road along this line that covers the whole stretch, if there is one. */
-function roadAlong(axis: Road['axis'], at: number, from: number, to: number) {
-  return ROADS.find((r) => r.axis === axis && r.at === at && r.from <= from && r.to >= to)
-}
-
-function makeBlock(area: AreaId, x0: number, x1: number, z0: number, z1: number): Block {
-  const north = roadAlong('z', z0, x0, x1)
-  const south = roadAlong('z', z1, x0, x1)
-  const west = roadAlong('x', x0, z0, z1)
-  const east = roadAlong('x', x1, z0, z1)
-  const streets: Side[] = []
-  if (north) streets.push('north')
-  if (south) streets.push('south')
-  if (west) streets.push('west')
-  if (east) streets.push('east')
-  return {
-    area, key: `${x0},${z0}`, streets,
-    minX: x0 + (west?.half ?? 0), maxX: x1 - (east?.half ?? 0),
-    minZ: z0 + (north?.half ?? 0), maxZ: z1 - (south?.half ?? 0),
+export function areaAt(x: number, z: number): Area {
+  let best = AREAS[0]
+  let distance = Infinity
+  for (const each of AREAS) {
+    const far = Math.max(Math.abs(x - each.x), Math.abs(z - each.z))
+    if (far < distance) [best, distance] = [each, far]
   }
+  return best
 }
-
-function makeBlocks() {
-  const blocks: Block[] = []
-  const add = (area: AreaId, xs: number[], zs: number[]) => {
-    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) blocks.push(makeBlock(area, xs[i], xs[i + 1], zs[j], zs[j + 1]))
-  }
-  add('majestic', [-410, -330, -250, -170], [-52, 0, 80, 160, 200])
-  add('majestic', [-170, -80], [-52, 0, 80, 160, 200])
-  add('centre', [-80, 0, 80], [0, 80, 160])
-  add('centre', [-80, 0], [160, 200])
-  add('indiranagar', [80, 170, 260, 350, 430], [-52, 0, 80, 160])
-  add('koramangala', [0, 170], [160, 330])
-  add('koramangala', [170, 350], [160, 250])
-  add('koramangala', [350, 430], [160, 250])
-  add('koramangala', [170, 260, 350, 430], [250, 330, 410, 490])
-  add('hsr', [170, 260, 350, 430], [490, 560])
-  add('hsr', [170, 260], [560, 630, 700])
-  add('hsr', [260, 430], [560, 700])
-  return blocks
-}
-
-export const BLOCKS = makeBlocks()
-
-/** The edge of the world, as corners joined by hedges. */
-export const EDGE: [number, number][] = [
-  [-435, -115], [455, -115], [455, 725], [135, 725], [135, 365], [-45, 365], [-45, 210], [-435, 210],
-]
 
 export const KERB = 0.16
 export const ROAD_TOP = 0.05
+export const FOOTPATH = 2.6
 
-export type SpeedBreaker = { x: number; z: number; axis: Road['axis'] }
-/** Small humps across quiet roads. */
-export const SPEED_BREAKERS: SpeedBreaker[] = [
-  { x: 0, z: 118, axis: 'x' }, { x: 170, z: 215, axis: 'x' }, { x: 260, z: 290, axis: 'x' }, { x: 260, z: 370, axis: 'x' },
-  { x: 215, z: 560, axis: 'z' }, { x: 260, z: 525, axis: 'x' }, { x: 350, z: 525, axis: 'x' }, { x: -330, z: 120, axis: 'x' },
-  { x: 215, z: 250, axis: 'z' }, { x: 260, z: 120, axis: 'x' },
-]
-const BREAKER_HALF = 1.1
+export type SpeedBreaker = { x: number; z: number; dx: number; dz: number; half: number }
+export const BREAKER_HALF = 1.1
 export const BREAKER_HEIGHT = 0.11
-
-/** Roads reach a little past their last crossing, so corners are filled in. */
-export const ROAD_END = SIDE
-
-export function onRoad(x: number, z: number) {
-  return ROADS.some((r) => {
-    const [across, along] = r.axis === 'x' ? [x, z] : [z, x]
-    return Math.abs(across - r.at) < r.half && along > r.from - ROAD_END && along < r.to + ROAD_END
-  })
+/** Small humps in the middle of longer quiet roads. */
+export const SPEED_BREAKERS: SpeedBreaker[] = []
+for (const edge of EDGES) {
+  if (edge.half > 4 || edge.length < 75 || edge.id % 2) continue
+  walkLine(edge.points, edge.length / 2, edge.length, (x, z, dx, dz) => SPEED_BREAKERS.push({ x, z, dx, dz, half: edge.half }))
 }
 
-/** How high the ground is: road, raised footpath, speed breaker or grass. */
+/** How high the ground is: road, speed breaker or raised footpath. */
 export function groundHeight(x: number, z: number) {
-  if (onRoad(x, z)) {
-    for (const b of SPEED_BREAKERS) {
-      const along = b.axis === 'x' ? z - b.z : x - b.x
-      const across = b.axis === 'x' ? x - b.x : z - b.z
-      if (Math.abs(across) < MAIN && Math.abs(along) < BREAKER_HALF) {
-        return ROAD_TOP + BREAKER_HEIGHT * Math.cos((along / BREAKER_HALF) * (Math.PI / 2))
-      }
+  if (roadGap(x, z) >= 0) return KERB
+  for (const b of SPEED_BREAKERS) {
+    const [ox, oz] = [x - b.x, z - b.z]
+    const along = ox * b.dx + oz * b.dz
+    if (Math.abs(along) < BREAKER_HALF && Math.abs(ox * b.dz - oz * b.dx) < b.half) {
+      return ROAD_TOP + BREAKER_HEIGHT * Math.cos((along / BREAKER_HALF) * (Math.PI / 2))
     }
-    return ROAD_TOP
   }
-  return BLOCKS.some((b) => x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ) ? KERB : 0
-}
-
-export function areaAt(x: number, z: number): Area {
-  return AREAS.find((a) => x >= a.minX && x < a.maxX && z >= a.minZ && z < a.maxZ) ?? AREAS[0]
+  return ROAD_TOP
 }

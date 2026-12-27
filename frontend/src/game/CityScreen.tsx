@@ -230,6 +230,9 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         <strong lang="kn">{area.kannada}</strong>
         <span>{area.english}</span>
       </p>
+      <p className="map-credit">
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+      </p>
       <MiniMap getPlayer={getPlayer} onOpen={() => setMapOpen(true)} />
       {mapOpen && (
         <FullMap

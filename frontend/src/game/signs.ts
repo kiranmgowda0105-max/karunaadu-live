@@ -40,7 +40,7 @@ export function makeSign(kannada: string, english: string, width: number, height
 }
 
 const COLUMNS = 4
-const ROWS = 16
+const ROWS = 32
 const SLOT_W = 512
 const SLOT_H = 128
 
@@ -53,10 +53,12 @@ export class SignSheet {
   private readonly pen: CanvasRenderingContext2D
   private readonly slots = new Map<string, number>()
 
-  constructor() {
-    this.canvas.width = COLUMNS * SLOT_W
-    this.canvas.height = ROWS * SLOT_H
+  /** scale makes the picture smaller, for phones. */
+  constructor(scale = 1) {
+    this.canvas.width = COLUMNS * SLOT_W * scale
+    this.canvas.height = ROWS * SLOT_H * scale
     this.pen = this.canvas.getContext('2d')!
+    this.pen.scale(scale, scale)
   }
 
   /** Returns where the sign is on the sheet, painting it the first time. */
@@ -68,6 +70,11 @@ export class SignSheet {
       pen.scale(SLOT_W / realWidth, 1)
       paintSign(pen, text, realWidth, SLOT_H)
     })
+  }
+
+  /** How many more different signs fit. */
+  get room() {
+    return COLUMNS * ROWS - this.slots.size
   }
 
   slot(key: string, paint: (pen: CanvasRenderingContext2D, w: number, h: number) => void) {

@@ -1,8 +1,11 @@
 import * as THREE from 'three'
-import { overlap, type Obstacle } from '../collisions.ts'
+import { boundsOf, overlap, type Obstacle } from '../collisions.ts'
 import { parkedScooter } from '../street/parkedScooter.ts'
 import { SignSheet, type SignText } from '../signs.ts'
-import { CASTS_SHADOW, makeMaterials, type MaterialName } from './materials.ts'
+import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
+import type { Point } from './network.ts'
+import { inside } from './patches.ts'
+import { trianglesOf } from './flat.ts'
 import { seededRandom } from './textures.ts'
 
 // Every simple shape stands on y = 0 and is 1 metre in size, so it can be stretched to fit.
@@ -22,9 +25,17 @@ export type Shape = keyof typeof SHAPES
 
 type Piece = { matrix: THREE.Matrix4; color: THREE.Color }
 type Quads = { position: number[]; uv: number[] }
-type Chunk = { x: number; z: number; pieces: Map<string, Piece[]>; signs: Quads; extras: THREE.Object3D[] }
+type Surface = { position: number[]; normal: number[]; uv: number[]; color: number[]; index: number[] }
+type Chunk = { x: number; z: number; pieces: Map<string, Piece[]>; surfaces: Map<SurfaceName, Surface>; signs: Quads; extras: THREE.Object3D[] }
+/** A part of the city that is hidden when the player is further than reach (plus the view). */
+export type Section = { x: number; z: number; group: THREE.Object3D; small?: THREE.Object3D }
+
+/** Paint and signs that all areas use together. */
+export type Shared = { high: boolean; paints: ReturnType<typeof makeMaterials>; signs: SignSheet }
 
 const CHUNK = 90
+/** Things smaller than this are only drawn close by. */
+const SMALL = 1.5
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
@@ -34,13 +45,20 @@ const UP = new THREE.Vector3(0, 1, 0)
  */
 export class CityKit {
   readonly obstacles: Obstacle[] = []
-  readonly random = seededRandom(20261227)
-  readonly signs = new SignSheet()
+  readonly random: () => number
+  readonly signs: SignSheet
+  private readonly covers: { outline: Point[]; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
+  private readonly solid = new Map<string, Obstacle[]>()
   private readonly chunks = new Map<string, Chunk>()
   private readonly high: boolean
 
-  constructor(high: boolean) {
+  private readonly paints: Shared['paints']
+
+  constructor({ high, paints, signs }: Shared, seed: number) {
     this.high = high
+    this.paints = paints
+    this.signs = signs
+    this.random = seededRandom(seed)
   }
 
   pick<T>(list: readonly T[]) {
@@ -96,17 +114,80 @@ export class CityKit {
 
   /** A box you can't walk or drive through. */
   wall(x: number, z: number, w: number, d: number, height?: number) {
-    this.obstacles.push({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height })
+    this.solidThing({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height })
+  }
+
+  /** Straight walls around a shape. The corners go round so that the outside is on the right. */
+  fence(corners: Point[], height?: number, closed = true) {
+    for (let i = 0; i + (closed ? 0 : 1) < corners.length; i++) {
+      const [[x1, z1], [x2, z2]] = [corners[i], corners[(i + 1) % corners.length]]
+      this.solidThing({ kind: 'wall', x1, z1, x2, z2, height })
+    }
+  }
+
+  /** One upright wall of a building, with cells windows across and up. */
+  face(style: SurfaceName, [x1, z1]: Point, [x2, z2]: Point, bottom: number, top: number, cells: [number, number], color: THREE.Color) {
+    const s = this.surface(style, (x1 + x2) / 2, (z1 + z2) / 2)
+    const length = Math.hypot(x2 - x1, z2 - z1)
+    const [nx, nz] = [(z2 - z1) / length, -(x2 - x1) / length]
+    // A different starting window for each wall, so neighbours don't look the same.
+    const [u, v] = [Math.floor(this.random() * 4) / 4, Math.floor(this.random() * 4) / 4]
+    const [w, h] = [cells[0] / 4, cells[1] / 4]
+    const start = s.position.length / 3
+    s.position.push(x1, bottom, z1, x2, bottom, z2, x2, top, z2, x1, top, z1)
+    s.uv.push(u + w, v, u, v, u, v + h, u + w, v + h)
+    for (let i = 0; i < 4; i++) {
+      s.normal.push(nx, 0, nz)
+      s.color.push(color.r, color.g, color.b)
+    }
+    s.index.push(start, start + 2, start + 1, start, start + 3, start + 2)
+  }
+
+  /** A flat roof in the shape of the building. */
+  roof(outline: Point[], y: number, color: THREE.Color) {
+    const s = this.surface('plain', outline[0][0], outline[0][1])
+    const start = s.position.length / 3
+    for (const [x, z] of outline) {
+      s.position.push(x, y, z)
+      s.normal.push(0, 1, 0)
+      s.uv.push(0, 0)
+      s.color.push(color.r, color.g, color.b)
+    }
+    for (const i of trianglesOf([outline]).index) s.index.push(start + i)
   }
 
   /** A round thing you can't go through, such as a tree trunk. */
   post(x: number, z: number, r: number) {
-    this.obstacles.push({ kind: 'circle', x, z, r })
+    this.solidThing({ kind: 'circle', x, z, r })
   }
 
   /** Is something solid already here? */
   blocked(x: number, z: number, r: number) {
-    return this.obstacles.some((o) => overlap(x, z, r, o))
+    return (this.solid.get(`${Math.floor(x / 10)},${Math.floor(z / 10)}`) ?? []).some((o) => overlap(x, z, r, o))
+  }
+
+  /** Remembers the inside of a building, so nothing grows there. */
+  cover(outline: Point[]) {
+    const xs = outline.map(([x]) => x)
+    const zs = outline.map(([, z]) => z)
+    this.covers.push({ outline, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) })
+  }
+
+  covered(x: number, z: number) {
+    return this.covers.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && inside([c.outline], x, z))
+  }
+
+  private solidThing(o: Obstacle) {
+    this.obstacles.push(o)
+    const [minX, maxX, minZ, maxZ] = boundsOf(o)
+    for (let cx = Math.floor((minX - 3) / 10); cx <= Math.floor((maxX + 3) / 10); cx++) {
+      for (let cz = Math.floor((minZ - 3) / 10); cz <= Math.floor((maxZ + 3) / 10); cz++) {
+        const key = `${cx},${cz}`
+        const list = this.solid.get(key)
+        if (list) list.push(o)
+        else this.solid.set(key, [o])
+      }
+    }
   }
 
   /** Something made another way that should also be hidden when far. */
@@ -114,20 +195,19 @@ export class CityKit {
     this.chunkAt(x, z).extras.push(object)
   }
 
-  build() {
-    const materials = makeMaterials(this.high)
-    const signMaterial = this.signs.material()
+  /** Turns the sorted parts into meshes, one square at a time. */
+  *build(signMaterial: THREE.Material): Generator<Section> {
+    const { materials, surfaces: paints } = this.paints
     const shapes = new Map<Shape, THREE.BufferGeometry>()
     const shapeOf = (name: Shape) => {
       if (!shapes.has(name)) shapes.set(name, SHAPES[name]())
       return shapes.get(name)!
     }
-    const group = new THREE.Group()
-    const chunks: { x: number; z: number; group: THREE.Group }[] = []
-    for (const { x, z, pieces, signs, extras } of this.chunks.values()) {
+    for (const { x, z, pieces, surfaces, signs, extras } of this.chunks.values()) {
       const chunk = new THREE.Group()
+      const small = new THREE.Group()
       for (const [key, list] of pieces) {
-        const [material, shape] = key.split(' ') as [MaterialName, Shape]
+        const [material, shape, size] = key.split(' ') as [MaterialName, Shape, string]
         const mesh = new THREE.InstancedMesh(shapeOf(shape), materials[material], list.length)
         list.forEach((piece, i) => {
           mesh.setMatrixAt(i, piece.matrix)
@@ -135,6 +215,17 @@ export class CityKit {
         })
         mesh.castShadow = CASTS_SHADOW[material]
         mesh.receiveShadow = !['glow', 'wire', 'leaves'].includes(material)
+        ;(size === 'small' ? small : chunk).add(mesh)
+      }
+      for (const [name, s] of surfaces) {
+        const walls = new THREE.BufferGeometry()
+        walls.setAttribute('position', new THREE.Float32BufferAttribute(s.position, 3))
+        walls.setAttribute('normal', new THREE.Float32BufferAttribute(s.normal, 3))
+        walls.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2))
+        walls.setAttribute('color', new THREE.Float32BufferAttribute(s.color, 3))
+        walls.setIndex(s.index)
+        const mesh = new THREE.Mesh(walls, paints[name])
+        mesh.castShadow = mesh.receiveShadow = true
         chunk.add(mesh)
       }
       if (signs.position.length) {
@@ -144,20 +235,30 @@ export class CityKit {
         chunk.add(new THREE.Mesh(quads, signMaterial))
       }
       if (extras.length) chunk.add(...extras)
-      chunk.matrixAutoUpdate = false
-      group.add(chunk)
-      chunks.push({ x, z, group: chunk })
+      chunk.add(small)
+      yield { x, z, group: chunk, small }
     }
-    return { group, chunks }
   }
 
   private addMatrix(material: MaterialName, shape: Shape, matrix: THREE.Matrix4, color: number) {
     const { pieces } = this.chunkAt(matrix.elements[12], matrix.elements[14])
-    const key = `${material} ${shape}`
+    const e = matrix.elements
+    const size = shape.startsWith('scooter') ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))
+    const key = `${material} ${shape} ${size < SMALL ? 'small' : 'big'}`
     const list = pieces.get(key)
     const piece = { matrix, color: new THREE.Color(color) }
     if (list) list.push(piece)
     else pieces.set(key, [piece])
+  }
+
+  private surface(name: SurfaceName, x: number, z: number) {
+    const { surfaces } = this.chunkAt(x, z)
+    let surface = surfaces.get(name)
+    if (!surface) {
+      surface = { position: [], normal: [], uv: [], color: [], index: [] }
+      surfaces.set(name, surface)
+    }
+    return surface
   }
 
   private chunkAt(x: number, z: number) {
@@ -166,7 +267,7 @@ export class CityKit {
     const key = `${cx},${cz}`
     let chunk = this.chunks.get(key)
     if (!chunk) {
-      chunk = { x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, pieces: new Map(), signs: { position: [], uv: [] }, extras: [] }
+      chunk = { x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, pieces: new Map(), surfaces: new Map(), signs: { position: [], uv: [] }, extras: [] }
       this.chunks.set(key, chunk)
     }
     return chunk

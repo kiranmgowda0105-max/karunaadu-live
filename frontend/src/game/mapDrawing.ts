@@ -1,67 +1,71 @@
-import { AREAS, BLOCKS, EDGE, ROADS } from './world/plan.ts'
+import { EDGES, LAND, type Point } from './world/network.ts'
+import { PATCHES, type Kind, type Region } from './world/patches.ts'
+import { AREAS } from './world/plan.ts'
 
+const xs = LAND.map(([x]) => x)
+const zs = LAND.map(([, z]) => z)
 /** The part of the world shown on the map, in metres. */
-export const MAP = { minX: -460, maxX: 480, minZ: -140, maxZ: 750 }
+export const MAP = { minX: Math.min(...xs) - 30, maxX: Math.max(...xs) + 30, minZ: Math.min(...zs) - 30, maxZ: Math.max(...zs) + 30 }
 export const MAP_WIDTH = MAP.maxX - MAP.minX
 export const MAP_HEIGHT = MAP.maxZ - MAP.minZ
 
-/** Draws the whole city from above, using the same plan the 3D city is built from. */
-export function drawMap(scale: number) {
+const COLORS: Partial<Record<Kind, string>> = {
+  government: '#8c5a3c', station: '#6a4a93', hindu: '#c8402f', christian: '#c8402f', muslim: '#c8402f', jain: '#c8402f', sikh: '#c8402f', buddhist: '#c8402f',
+  shops: '#d9a27a', cafe: '#d9a27a', market: '#d9a27a', hotel: '#d9a27a',
+}
+
+let picture: HTMLCanvasElement | null = null
+
+/** Draws the whole city from above, once, at one pixel per metre. It uses the same map as the 3D city. */
+export function drawMap() {
+  if (picture) return picture
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(MAP_WIDTH * scale)
-  canvas.height = Math.round(MAP_HEIGHT * scale)
+  canvas.width = Math.round(MAP_WIDTH)
+  canvas.height = Math.round(MAP_HEIGHT)
   const pen = canvas.getContext('2d')!
-  pen.scale(scale, scale)
   pen.translate(-MAP.minX, -MAP.minZ)
-  pen.fillStyle = '#b98f7e'
-  pen.fillRect(MAP.minX, MAP.minZ, MAP_WIDTH, MAP_HEIGHT)
   pen.fillStyle = '#a5b57c'
-  pen.beginPath()
-  EDGE.forEach(([x, z], i) => (i ? pen.lineTo(x, z) : pen.moveTo(x, z)))
-  pen.closePath()
-  pen.fill()
-
-  for (const block of BLOCKS) {
-    pen.fillStyle = AREAS.find((a) => a.id === block.area)!.color
-    pen.fillRect(block.minX, block.minZ, block.maxX - block.minX, block.maxZ - block.minZ)
+  pen.fillRect(MAP.minX, MAP.minZ, MAP_WIDTH, MAP_HEIGHT)
+  const shape = (region: Region, color: string) => {
+    pen.fillStyle = color
+    pen.beginPath()
+    for (const ring of region) {
+      ring.forEach(([x, z], i) => (i ? pen.lineTo(x, z) : pen.moveTo(x, z)))
+      pen.closePath()
+    }
+    pen.fill('evenodd')
   }
-  pen.fillStyle = '#7fa85a' // Parks and the playground
-  pen.fillRect(-69, 11, 58, 58)
-  pen.fillRect(272, 262, 66, 56)
-  pen.fillRect(29, 189, 112, 112)
-  pen.fillStyle = '#7fa85a'
-  pen.fillRect(270, 570, 150, 120)
-  pen.fillStyle = '#6fb3c9' // The lake
-  pen.beginPath()
-  pen.roundRect(275, 588, 140, 84, 42)
-  pen.fill()
-
-  pen.fillStyle = '#4c4250'
-  for (const r of ROADS) {
-    const [from, length, across] = [r.from - r.half, r.to - r.from + r.half * 2, r.at - r.half]
-    if (r.axis === 'x') pen.fillRect(across, from, r.half * 2, length)
-    else pen.fillRect(from, across, length, r.half * 2)
+  const line = (points: Point[], width: number, color: string) => {
+    pen.strokeStyle = color
+    pen.lineWidth = width
+    pen.lineJoin = pen.lineCap = 'round'
+    pen.beginPath()
+    points.forEach(([x, z], i) => (i ? pen.lineTo(x, z) : pen.moveTo(x, z)))
+    pen.stroke()
   }
-  pen.strokeStyle = '#b17fd0' // The metro line
-  pen.lineWidth = 4
-  pen.setLineDash([12, 6])
-  pen.beginPath()
-  pen.moveTo(118, 80)
-  pen.lineTo(452, 80)
-  pen.stroke()
-  pen.setLineDash([])
-  pen.fillStyle = '#e6d3b8'
-  pen.fillRect(-46, -58, 92, 26)
+  shape([LAND], '#eadcc2')
+  for (const patch of PATCHES) {
+    for (const region of patch.green) shape(region, '#8fb768')
+    for (const region of patch.water) shape(region, '#6fb3c9')
+    for (const { kind, outline } of patch.buildings) shape([outline], COLORS[kind] ?? '#cdb795')
+  }
+  for (const { points, half } of EDGES) line(points, half * 2 + 3, '#fff6e2')
+  for (const { points, half } of EDGES) line(points, half * 2, half > 4.5 ? '#6a5b66' : '#85747e')
+  for (const patch of PATCHES) {
+    pen.setLineDash([10, 7])
+    for (const { raised, points } of patch.rails) line(points, 4, raised ? '#8a3fb5' : '#3a343c')
+    pen.setLineDash([])
+  }
   for (const { landmark } of AREAS) {
     pen.fillStyle = '#ffd24a'
     pen.strokeStyle = '#3b2433'
-    pen.lineWidth = 3
+    pen.lineWidth = 4
     pen.beginPath()
-    pen.arc(landmark.x, landmark.z, 9, 0, 7)
+    pen.arc(landmark.x, landmark.z, 15, 0, 7)
     pen.fill()
     pen.stroke()
   }
-  return canvas
+  return (picture = canvas)
 }
 
 /** The player's arrow, pointing the way they face. */

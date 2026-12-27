@@ -13,7 +13,7 @@ import { Traffic } from './traffic.ts'
 import type { Vehicle } from './vehicles/index.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
-import { AREAS, areaAt, groundHeight, type AreaId, type Place } from './world/plan.ts'
+import { AREAS, areaAt, groundHeight, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
 import type { Roster } from '../live/roster.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
 import { Overhead } from '../live/overhead.ts'
@@ -22,6 +22,9 @@ import { FOG_COLOR, makeBackdrop, makeSky, SUN_DIRECTION } from './world/sky.ts'
 const STEP = 1 / 60
 // India drives on the left. This looks up the main road towards the landmark.
 const START: Place = AREAS[0].arrive
+/** Parked at the kerb, this many metres behind the start. */
+const behind = (metres: number, side: number) =>
+  stopOnRoad(START.x + Math.sin(START.heading) * metres, START.z + Math.cos(START.heading) * metres, START.heading, side)
 const VIEWS: Record<VehicleKind, View> = {
   auto: { back: 6.4, up: 3, lookUp: 1.3 },
   scooter: { back: 5.2, up: 2.5, lookUp: 1.2 },
@@ -62,8 +65,8 @@ export class CityGame {
   private readonly resizeWatcher: ResizeObserver
   private readonly garage = new Garage([
     { kind: 'auto', ...START },
-    { kind: 'scooter', x: -8.9, z: 137, heading: 0.15 },
-    { kind: 'bus', x: 5.2, z: 110, heading: Math.PI },
+    { kind: 'scooter', ...behind(9, 0.82) },
+    { kind: 'bus', ...behind(22, 0.62) },
   ])
   /** The vehicle being driven, or the last one used. */
   private vehicle = this.garage.find('auto')
@@ -104,6 +107,7 @@ export class CityGame {
     this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.others.group)
     this.obstacles = this.city.obstacles
     if (saved) this.restore(saved)
+    this.city.load(this.place.x, this.place.z, 0)
     for (const { car, model } of this.garage.vehicles) {
       model.root.position.set(car.x, groundHeight(car.x, car.z), car.z)
       model.root.rotation.y = car.heading
@@ -186,6 +190,7 @@ export class CityGame {
     else Object.assign(this.walker, place, { speed: 0 })
     this.before = { x: place.x, z: place.z, heading: place.heading }
     this.follow.snap(place.heading)
+    this.city.load(place.x, place.z, 0)
   }
 
   /** Buttons and keys being held right now. */
@@ -283,10 +288,10 @@ export class CityGame {
 
   /** Traffic sees the player and all three of their vehicles, and stops for them. */
   private moveTraffic(dt: number) {
-    const { x, z } = this.place
+    const { x, z, heading } = this.place
     const things: Thing[] = this.garage.obstacles().filter((o) => o.kind === 'circle')
     if (this.mode === 'walking') things.push({ x, z, r: 0.5 })
-    this.traffic.update(dt, things, x, z)
+    this.traffic.update(dt, things, x, z, heading)
   }
 
   private step() {
@@ -325,6 +330,7 @@ export class CityGame {
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.near(at.x, at.z), dt)
     this.moveSun(at)
     this.backdrop.position.set(at.x, 0, at.z)
+    this.city.load(at.x, at.z, 4)
     this.city.showNear(at.x, at.z, this.quality.view)
     this.others.update(dt, groundHeight, this.quality.view, at)
     const top = !driving ? 2.05 : kind === 'bus' ? 3.6 : 2.3

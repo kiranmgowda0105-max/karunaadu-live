@@ -1,78 +1,188 @@
-// The loops that traffic drives around. No graphics, so it can be tested alone.
+// How vehicles find their way along the real roads. No graphics, so it can be tested alone.
+import { EDGES, EXITS, NODE_SIZE, nearestRoad, type Point, type Way } from './world/network.ts'
 
-/** India drives on the left, so this is how far left of the middle of the road traffic keeps. */
-export const LANE = 3.1
-const CORNER = 5
-
-export type Loop = { west: number; east: number; north: number; south: number; clockwise: boolean }
 export type Spot = { x: number; z: number; heading: number }
+export type Thing = { x: number; z: number; r: number }
 
-/** Blocks of roads that vehicles go around. The numbers are road positions from the plan. */
-export const LOOPS: Loop[] = [
-  { west: -80, east: 80, north: 0, south: 160, clockwise: true },
-  { west: 170, east: 350, north: 0, south: 160, clockwise: true },
-  { west: 80, east: 430, north: 80, south: 160, clockwise: false },
-  { west: -410, east: -170, north: 0, south: 160, clockwise: true },
-  { west: -330, east: -80, north: 80, south: 160, clockwise: false },
-  { west: 170, east: 430, north: 250, south: 410, clockwise: true },
-  { west: 170, east: 350, north: 330, south: 490, clockwise: false },
-  { west: 170, east: 430, north: 490, south: 700, clockwise: true },
-  { west: 0, east: 170, north: 160, south: 330, clockwise: false },
-]
+export const endOf = ({ edge, forward }: Way) => (forward ? edge.b : edge.a)
+export const startOf = ({ edge, forward }: Way) => (forward ? edge.a : edge.b)
 
-/** A closed path, walked one metre at a time, with rounded corners. */
-export class Route {
-  readonly length: number
-  private readonly spots: Spot[] = []
+/** How far left of the middle to drive. India drives on the left. Roads with one direction may use any lane. */
+function keepLeft({ edge }: Way, lane: number) {
+  return edge.oneway ? edge.half * 0.45 * lane : edge.half * 0.5
+}
 
-  constructor({ west, east, north, south, clockwise }: Loop) {
-    // Keeping left puts clockwise traffic on the outer lane, and the other way on the inner lane.
-    const shift = clockwise ? LANE : -LANE
-    const [w, e, n, s] = [west - shift, east + shift, north - shift, south + shift]
-    const corners = [[w, s], [w, n], [e, n], [e, s]]
-    if (!clockwise) corners.reverse()
+const lanes = new Map<string, Spot[]>()
 
-    const points: [number, number][] = []
-    corners.forEach(([x, z], i) => {
-      const [px, pz] = corners[(i + 3) % 4]
-      const [qx, qz] = corners[(i + 1) % 4]
-      const [inX, inZ] = [Math.sign(x - px), Math.sign(z - pz)]
-      const [outX, outZ] = [Math.sign(qx - x), Math.sign(qz - z)]
-      const straight = Math.abs(x - px) + Math.abs(z - pz) - CORNER * 2
-      for (let a = 0; a < straight; a++) points.push([px + inX * (CORNER + a), pz + inZ * (CORNER + a)])
-      for (let a = 0; a <= 8; a++) {
-        // A smooth curve from the end of one side to the start of the next.
-        const t = a / 8
-        const [back, on] = [(1 - t) ** 2 * CORNER, t ** 2 * CORNER]
-        points.push([x - inX * back + outX * on, z - inZ * back + outZ * on])
-      }
-    })
-
-    // Re-space the points evenly, so speed stays the same around corners.
-    let carried = 0
-    for (let i = 0; i < points.length; i++) {
-      const [x0, z0] = points[i]
-      const [x1, z1] = points[(i + 1) % points.length]
-      const gap = Math.hypot(x1 - x0, z1 - z0)
-      if (gap === 0) continue
-      const heading = Math.atan2(-(x1 - x0), -(z1 - z0))
-      for (; carried < gap; carried += 1) this.spots.push({ x: x0 + ((x1 - x0) * carried) / gap, z: z0 + ((z1 - z0) * carried) / gap, heading })
-      carried -= gap
+/** The left lane of a road, with a spot every metre. It stops short of the corner at both ends. */
+export function laneOf(way: Way, lane = 1): Spot[] {
+  const key = `${way.edge.id} ${way.forward} ${way.edge.oneway ? lane : 1}`
+  const known = lanes.get(key)
+  if (known) return known
+  const points = way.forward ? way.edge.points : way.edge.points.toReversed()
+  const shift = keepLeft(way, lane)
+  // Move every corner of the line to the left, along the middle direction of its two sides.
+  const moved = points.map(([x, z], i): Point => {
+    const before = points[Math.max(0, i - 1)]
+    const after = points[Math.min(points.length - 1, i + 1)]
+    const one = unit(i ? before : points[0], i ? points[i] : points[1])
+    const two = unit(i < points.length - 1 ? points[i] : before, i < points.length - 1 ? after : points[i])
+    const [dx, dz] = [one[0] + two[0], one[1] + two[1]]
+    const length = Math.hypot(dx, dz) || 1
+    const stretch = Math.min(1.6, 2 / length)
+    return [x + (dz / length) * shift * stretch, z - (dx / length) * shift * stretch]
+  })
+  const spots: Spot[] = []
+  let total = 0
+  for (let i = 1; i < moved.length; i++) total += distance(moved[i - 1], moved[i])
+  const room = total * 0.36
+  const [from, to] = [Math.min(room, NODE_SIZE[startOf(way)] + 1.5), total - Math.min(room, NODE_SIZE[endOf(way)] + 1.5)]
+  let before = 0
+  let next = from
+  for (let i = 1; i < moved.length; i++) {
+    const length = distance(moved[i - 1], moved[i])
+    const [dx, dz] = unit(moved[i - 1], moved[i])
+    for (; next <= before + length && next <= to; next += 1) {
+      const t = next - before
+      spots.push({ x: moved[i - 1][0] + dx * t, z: moved[i - 1][1] + dz * t, heading: Math.atan2(-dx, -dz) })
     }
-    this.length = this.spots.length
+    before += length
+  }
+  // A real bend on the map is one sharp corner, so turn the front wheels a little before it.
+  const smooth = spots.map((_, i) => {
+    let [sx, sz] = [0, 0]
+    for (let j = Math.max(0, i - 3); j <= Math.min(spots.length - 1, i + 3); j++) {
+      sx += Math.sin(spots[j].heading)
+      sz += Math.cos(spots[j].heading)
+    }
+    return { ...spots[i], heading: Math.atan2(sx, sz) }
+  })
+  lanes.set(key, smooth)
+  return smooth
+}
+
+function distance(a: Point, b: Point) {
+  return Math.hypot(b[0] - a[0], b[1] - a[1])
+}
+
+function unit(a: Point, b: Point): Point {
+  const length = distance(a, b) || 1
+  return [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+}
+
+/** A smooth curve through a corner, from one lane to the next. */
+export function turnBetween(from: Spot, to: Spot): Spot[] {
+  const far = Math.hypot(to.x - from.x, to.z - from.z)
+  const pull = far * 0.38
+  const [ax, az] = [from.x - Math.sin(from.heading) * pull, from.z - Math.cos(from.heading) * pull]
+  const [bx, bz] = [to.x + Math.sin(to.heading) * pull, to.z + Math.cos(to.heading) * pull]
+  const spots: Spot[] = []
+  const steps = Math.max(1, Math.round(far * 1.1))
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps
+    const u = 1 - t
+    const mix = (a: number, b: number, c: number, d: number) => a * u * u * u + 3 * b * u * u * t + 3 * c * u * t * t + d * t * t * t
+    const slope = (a: number, b: number, c: number, d: number) => (b - a) * u * u + 2 * (c - b) * u * t + (d - c) * t * t
+    const [dx, dz] = [slope(from.x, ax, bx, to.x), slope(from.z, az, bz, to.z)]
+    spots.push({ x: mix(from.x, ax, bx, to.x), z: mix(from.z, az, bz, to.z), heading: Math.atan2(-dx, -dz) })
+  }
+  return spots
+}
+
+/** Roads you may take next. Never straight back, unless there is no other way. */
+export function choices(way: Way): Way[] {
+  const all = EXITS[endOf(way)]
+  const onward = all.filter((next) => next.edge !== way.edge)
+  return onward.length ? onward : all
+}
+
+/** A vehicle's own path: the lane it is in, then a curve, then the next lane, for ever. */
+export class Trail {
+  private spots: Spot[]
+  private place = 0
+  way: Way
+  private readonly lane: number
+  private readonly pick: (options: Way[]) => Way
+
+  constructor(way: Way, along: number, lane = 1, pick = (options: Way[]) => options[Math.floor(Math.random() * options.length)]) {
+    this.way = way
+    this.lane = lane
+    this.pick = pick
+    this.spots = [...laneOf(way, lane)]
+    this.place = Math.min(along, Math.max(0, this.spots.length - 2))
+    this.extend()
   }
 
-  at(distance: number): Spot {
-    const place = ((distance % this.length) + this.length) % this.length
-    const a = this.spots[Math.floor(place)]
-    const b = this.spots[(Math.floor(place) + 1) % this.length]
-    const t = place % 1
+  move(metres: number) {
+    this.place += metres
+    // Forget the road behind, so the list stays short.
+    if (this.place > 40) {
+      const past = Math.floor(this.place) - 5
+      this.spots.splice(0, past)
+      this.place -= past
+    }
+    this.extend()
+  }
+
+  /** The spot this many metres ahead. */
+  at(ahead = 0): Spot {
+    const place = this.place + ahead
+    const i = Math.min(this.spots.length - 2, Math.floor(place))
+    const [a, b] = [this.spots[i], this.spots[i + 1]]
+    const t = Math.min(1, place - i)
     const turn = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading))
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, heading: a.heading + turn * t }
   }
+
+  private extend() {
+    while (this.spots.length - this.place < 45) {
+      this.way = this.pick(choices(this.way))
+      const lane = laneOf(this.way, this.lane)
+      if (!lane.length) continue
+      const last = this.spots.at(-1)
+      if (last) this.spots.push(...turnBetween(last, lane[0]))
+      this.spots.push(...lane)
+    }
+  }
 }
 
-export type Thing = { x: number; z: number; r: number }
+/** The shortest legal drive from one place to another, as a list of roads. */
+export function findWay(from: { x: number; z: number }, to: { x: number; z: number }): Way[] {
+  const start = nearestRoad(from.x, from.z)
+  const goal = nearestRoad(to.x, to.z)
+  if (!start || !goal) return []
+  const cost = new Map<number, number>()
+  const cameBy = new Map<number, Way>()
+  const open = new Set<number>()
+  const reach = (node: number, total: number, way: Way) => {
+    if (total >= (cost.get(node) ?? Infinity)) return
+    cost.set(node, total)
+    cameBy.set(node, way)
+    open.add(node)
+  }
+  reach(start.edge.b, start.edge.length - start.along, { edge: start.edge, forward: true })
+  if (!start.edge.oneway) reach(start.edge.a, start.along, { edge: start.edge, forward: false })
+  while (open.size) {
+    let node = -1
+    for (const each of open) if (node < 0 || cost.get(each)! < cost.get(node)!) node = each
+    open.delete(node)
+    for (const way of EXITS[node]) reach(endOf(way), cost.get(node)! + way.edge.length, way)
+  }
+  const ends: { node: number; extra: number; way: Way }[] = [{ node: goal.edge.a, extra: goal.along, way: { edge: goal.edge, forward: true } }]
+  if (!goal.edge.oneway) ends.push({ node: goal.edge.b, extra: goal.edge.length - goal.along, way: { edge: goal.edge, forward: false } })
+  const total = (end: (typeof ends)[0]) => (cost.get(end.node) ?? Infinity) + end.extra
+  const best = ends.reduce((a, b) => (total(b) < total(a) ? b : a))
+  if (total(best) === Infinity) return []
+  const ways = [best.way]
+  let node = best.node
+  for (let i = 0; i < EDGES.length; i++) {
+    const way = cameBy.get(node)!
+    ways.unshift(way)
+    if (way.edge === start.edge) break
+    node = startOf(way)
+  }
+  return ways
+}
 
 /** How many metres are free in front, looking along a narrow strip. */
 export function gapAhead(me: Spot, halfWidth: number, things: Thing[], reach: number) {
