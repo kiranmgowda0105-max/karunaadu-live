@@ -65,6 +65,8 @@
 
 .city-help {
   right: 1rem;
+  max-width: calc(100% - 11rem);
+  text-align: right;
 }
 
 .city-pads {
