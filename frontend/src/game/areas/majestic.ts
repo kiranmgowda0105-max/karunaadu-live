@@ -2,6 +2,7 @@ import { hotel } from '../buildings/hotel.ts'
 import { oldBuilding } from '../buildings/oldBuilding.ts'
 import { shop } from '../buildings/shop.ts'
 import { areaBoard, lamp } from '../street/furniture.ts'
+import { teaStall } from '../street/teaStall.ts'
 import { GREEN, tree } from '../street/trees.ts'
 import { fillBlock, lineStreet } from '../world/fillBlock.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -27,13 +28,15 @@ export const buildMajestic: AreaBuilder = (kit) => {
       street, every: 9, gap: 0.3,
     })
   }
+  teaStall(kit, -312, 69, 0)
+  teaStall(kit, -200, 90, Math.PI)
   areaBoard(kit, 'majestic', -132, 89.6, Math.PI / 2)
   areaBoard(kit, 'majestic', -132, 9.6, Math.PI / 2)
 }
 
 function busStand(kit: CityKit) {
   const [x, z] = [-290, 40]
-  kit.add('road', 'box', x, 0.02, z, 62, KERB, 58, 0x57505b)
+  kit.add('road', 'box', x, 0.02, z, 62, KERB, 58, 0xffffff)
   // Three long platforms with curved-looking roofs
   for (const dz of [-18, 0, 18]) {
     kit.add('paving', 'box', x - 4, 0.02, z + dz, 44, 0.34, 4, 0xe3cfae)

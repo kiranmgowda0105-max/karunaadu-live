@@ -3,6 +3,7 @@ import { flats } from '../buildings/flats.ts'
 import { office } from '../buildings/office.ts'
 import { shop } from '../buildings/shop.ts'
 import { areaBoard, busStop, lamp } from '../street/furniture.ts'
+import { teaStall } from '../street/teaStall.ts'
 import { FLAME, GREEN, PINK, tree } from '../street/trees.ts'
 import { fillBlock } from '../world/fillBlock.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -25,6 +26,8 @@ export const buildIndiranagar: AreaBuilder = (kit) => {
       every: 11, gap: 1.4,
     })
   }
+  teaStall(kit, 240, 89.8, 0)
+  teaStall(kit, 180, 122, -Math.PI / 2)
   metro(kit)
   busStop(kit, 220, 89.6, Math.PI)
   areaBoard(kit, 'indiranagar', 128, 70.5, -Math.PI / 2)

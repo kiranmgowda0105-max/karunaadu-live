@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import type { Obstacle } from '../collisions.ts'
+import { overlap, type Obstacle } from '../collisions.ts'
+import { parkedScooter } from '../street/parkedScooter.ts'
 import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName } from './materials.ts'
 import { seededRandom } from './textures.ts'
@@ -13,6 +14,9 @@ const SHAPES = {
   roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
   dome: () => new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
   ball: () => new THREE.IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0),
+  scooterRed: () => parkedScooter(0xb8402f),
+  scooterBlue: () => parkedScooter(0x35608f),
+  scooterCream: () => parkedScooter(0xe6dcc6),
 }
 export type Shape = keyof typeof SHAPES
 
@@ -33,6 +37,11 @@ export class CityKit {
   readonly random = seededRandom(20261227)
   readonly signs = new SignSheet()
   private readonly chunks = new Map<string, Chunk>()
+  private readonly high: boolean
+
+  constructor(high: boolean) {
+    this.high = high
+  }
 
   pick<T>(list: readonly T[]) {
     return list[Math.floor(this.random() * list.length)]
@@ -49,6 +58,8 @@ export class CityKit {
       new THREE.Quaternion().setFromAxisAngle(UP, turn),
       new THREE.Vector3(w, h, d),
     )
+    // Low quality leaves out the smallest things, such as fruit and railing posts.
+    if (!this.high && material !== 'painted' && Math.max(w, h, d) < 0.95) return
     this.addMatrix(material, shape, matrix, color)
   }
 
@@ -93,13 +104,18 @@ export class CityKit {
     this.obstacles.push({ kind: 'circle', x, z, r })
   }
 
+  /** Is something solid already here? */
+  blocked(x: number, z: number, r: number) {
+    return this.obstacles.some((o) => overlap(x, z, r, o))
+  }
+
   /** Something made another way that should also be hidden when far. */
   extra(object: THREE.Object3D, x: number, z: number) {
     this.chunkAt(x, z).extras.push(object)
   }
 
   build() {
-    const materials = makeMaterials()
+    const materials = makeMaterials(this.high)
     const signMaterial = this.signs.material()
     const shapes = new Map<Shape, THREE.BufferGeometry>()
     const shapeOf = (name: Shape) => {
@@ -118,7 +134,7 @@ export class CityKit {
           mesh.setColorAt(i, piece.color)
         })
         mesh.castShadow = CASTS_SHADOW[material]
-        mesh.receiveShadow = material !== 'glow'
+        mesh.receiveShadow = !['glow', 'wire', 'leaves'].includes(material)
         chunk.add(mesh)
       }
       if (signs.position.length) {

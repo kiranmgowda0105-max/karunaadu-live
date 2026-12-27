@@ -5,16 +5,19 @@ import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import { Garage, placeToStepOut } from './garage.ts'
 import { Person } from './person.ts'
+import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
+import type { Thing } from './route.ts'
+import { Sound } from './sound.ts'
+import { Traffic } from './traffic.ts'
 import type { Vehicle } from './vehicles/index.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { AREAS, areaAt, groundHeight, type AreaId, type Place } from './world/plan.ts'
-import { FOG_COLOR, makeBackdrop, SUN_DIRECTION } from './world/sky.ts'
+import { FOG_COLOR, makeBackdrop, makeSky, SUN_DIRECTION } from './world/sky.ts'
 
 const STEP = 1 / 60
 // India drives on the left. This looks up the main road towards the landmark.
 const START: Place = AREAS[0].arrive
-const VIEW_DISTANCE = 330
 const VIEWS: Record<VehicleKind, View> = {
   auto: { back: 6.4, up: 3, lookUp: 1.3 },
   scooter: { back: 5.2, up: 2.5, lookUp: 1.2 },
@@ -26,6 +29,8 @@ const GET_OUT_SPEED = 1.5
 
 export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 type Controls = DriveInput & { run: boolean }
+/** Everything needed to carry on from the same spot after changing the quality. */
+export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Place[] }
 /** What the page needs to know to show the right buttons. */
 export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId }
 
@@ -37,7 +42,10 @@ export class CityGame {
   private readonly scene = new THREE.Scene()
   private readonly follow = new FollowCamera()
   private readonly sun = new THREE.DirectionalLight(0xffbd80, 3.6)
-  private readonly city = new City()
+  readonly sound = new Sound()
+  private readonly quality: QualitySettings
+  private readonly city: City
+  private readonly traffic: Traffic
   private readonly backdrop = makeBackdrop()
   private readonly obstacles: ObstacleGrid
   private height = 0
@@ -59,24 +67,30 @@ export class CityGame {
   /** Where the player was one step ago, to draw smoothly between steps. */
   private before = { ...START }
   private lastTime = 0
+  private sharpness: number
+  private slowness = 0
   private unusedTime = 0
 
-  constructor(container: HTMLElement, onSpeed: (kmh: number) => void, onStatus: (status: Status) => void) {
+  constructor(container: HTMLElement, quality: Quality, saved: Saved | null, onSpeed: (kmh: number) => void, onStatus: (status: Status) => void) {
+    this.quality = QUALITY[quality]
+    this.city = new City(quality === 'high')
+    this.traffic = new Traffic(this.quality.traffic)
     this.container = container
     this.onSpeed = onSpeed
     this.onStatus = onStatus
     this.renderer = new THREE.WebGLRenderer({ antialias: true })
-    // More than 1.75 looks the same on a phone but is much slower.
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
+    this.sharpness = Math.min(devicePixelRatio, this.quality.pixelRatio)
+    this.renderer.setPixelRatio(this.sharpness)
     this.renderer.shadowMap.enabled = true
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.1
     container.append(this.renderer.domElement)
 
-    this.scene.fog = new THREE.Fog(FOG_COLOR, 60, VIEW_DISTANCE)
+    this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.16, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop, this.city.group)
+    this.scene.add(this.backdrop, this.city.group, this.traffic.group)
     this.obstacles = this.city.obstacles
+    if (saved) this.restore(saved)
     for (const { car, model } of this.garage.vehicles) {
       model.root.position.set(car.x, groundHeight(car.x, car.z), car.z)
       model.root.rotation.y = car.heading
@@ -110,7 +124,7 @@ export class CityGame {
     if (this.mode === 'driving') {
       const { car } = this.vehicle
       if (Math.abs(car.speed) > GET_OUT_SPEED) return
-      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle)])
+      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z)])
       if (!spot) return
       this.vehicle.moveTo(placeOf(this.vehicle)) // Stops it completely.
       Object.assign(this.walker, spot, { heading: car.heading, speed: 0 })
@@ -167,11 +181,30 @@ export class CityGame {
     this.follow.drag(dx, dy)
   }
 
+  horn() {
+    if (this.mode === 'driving') this.sound.horn(this.vehicle.kind)
+  }
+
+  save(): Saved {
+    return { mode: this.mode, vehicle: this.vehicle.kind, walker: { ...this.walker }, places: this.garage.vehicles.map(placeOf) }
+  }
+
+  private restore(saved: Saved) {
+    this.garage.vehicles.forEach((vehicle, i) => vehicle.moveTo(saved.places[i]))
+    this.vehicle = this.garage.find(saved.vehicle)
+    this.mode = saved.mode
+    Object.assign(this.walker, saved.walker)
+    this.before = this.place
+    this.follow.snap(this.before.heading)
+  }
+
   dispose() {
+    this.sound.close()
     this.renderer.setAnimationLoop(null)
     this.resizeWatcher.disconnect()
     freeMemory(this.scene)
     this.renderer.dispose()
+    this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
   }
 
@@ -179,6 +212,7 @@ export class CityGame {
     // After switching tabs a lot of time has passed. Never catch up more than 0.1 seconds.
     const dt = Math.min(0.1, (time - this.lastTime) / 1000)
     this.lastTime = time
+    this.keepSmooth(dt)
 
     // Physics always moves in equal steps, so slow phones and fast laptops behave the same.
     this.unusedTime += dt
@@ -186,19 +220,38 @@ export class CityGame {
       this.step()
       this.unusedTime -= STEP
     }
+    this.moveTraffic(dt)
     this.draw(dt, this.unusedTime / STEP)
+  }
+
+  /** If frames stay slow for about two seconds, draw fewer pixels. Smooth matters more than sharp. */
+  private keepSmooth(dt: number) {
+    if (dt >= 0.1) return // The tab was hidden or the city was loading.
+    this.slowness = Math.max(0, this.slowness + (dt > 1 / 45 ? dt : -dt * 2))
+    if (this.slowness < 2 || this.sharpness <= 0.7) return
+    this.slowness = 0
+    this.sharpness = Math.max(0.7, this.sharpness * 0.85)
+    this.renderer.setPixelRatio(this.sharpness)
+  }
+
+  /** Traffic sees the player and all three of their vehicles, and stops for them. */
+  private moveTraffic(dt: number) {
+    const { x, z } = this.place
+    const things: Thing[] = this.garage.obstacles().filter((o) => o.kind === 'circle')
+    if (this.mode === 'walking') things.push({ x, z, r: 0.5 })
+    this.traffic.update(dt, things, x, z)
   }
 
   private step() {
     if (this.mode === 'driving') {
       const { car, kind } = this.vehicle
       this.before = placeOf(this.vehicle)
-      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle)]
+      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle), ...this.traffic.obstaclesNear(car.x, car.z)]
       drive(car, this.input, VEHICLES[kind], solid, STEP)
     } else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
-      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles()]
+      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles(), ...this.traffic.obstaclesNear(walker.x, walker.z)]
       const wish = { forward: input.throttle, right: -input.steer, run: input.run }
       walk(walker, wish, this.follow.yaw, solid, STEP)
     }
@@ -225,9 +278,12 @@ export class CityGame {
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.near(at.x, at.z), dt)
     this.moveSun(at)
     this.backdrop.position.set(at.x, 0, at.z)
-    this.city.showNear(at.x, at.z, VIEW_DISTANCE)
+    this.city.showNear(at.x, at.z, this.quality.view)
     this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
+    const { car } = this.vehicle
+    this.sound.drive(kind, Math.abs(car.speed) / VEHICLES[kind].topSpeed, driving ? car.pedal : 0, driving)
+    if (!driving) this.sound.footsteps(now.speed * dt)
     this.renderer.render(this.scene, this.follow.camera)
   }
 
@@ -255,22 +311,30 @@ export class CityGame {
   }
 
   private addLight() {
-    this.scene.add(new THREE.HemisphereLight(0xe6d6ff, 0xc79a72, 2.6))
+    this.scene.add(new THREE.HemisphereLight(0xe2d0f5, 0xc08f6a, 2.1))
+    // Take a picture of our own sky once. Glass, paint, water and the road reflect it.
+    const camera = new THREE.PMREMGenerator(this.renderer)
+    const skyOnly = new THREE.Scene()
+    skyOnly.add(makeSky())
+    this.scene.environment = camera.fromScene(skyOnly, 0.02, 1, 1000).texture
+    this.scene.environmentIntensity = 0.7
+    camera.dispose()
+    freeMemory(skyOnly)
     this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.mapSize.setScalar(this.quality.shadowSize)
     this.sun.shadow.normalBias = 0.12
     this.sun.shadow.bias = -0.0015
     const view = this.sun.shadow.camera
-    view.left = view.bottom = -75
-    view.right = view.top = 75
+    view.left = view.bottom = -this.quality.shadowReach
+    view.right = view.top = this.quality.shadowReach
     view.far = 320
     this.scene.add(this.sun, this.sun.target)
   }
 
   /** Shadows are only drawn near the player, so the sun moves along. Whole steps stop them flickering. */
   private moveSun(at: { x: number; z: number; heading: number }) {
-    const x = Math.round((at.x - Math.sin(at.heading) * 30) / 5) * 5
-    const z = Math.round((at.z - Math.cos(at.heading) * 30) / 5) * 5
+    const x = Math.round((at.x - Math.sin(at.heading) * this.quality.shadowReach * 0.5) / 5) * 5
+    const z = Math.round((at.z - Math.cos(at.heading) * this.quality.shadowReach * 0.5) / 5) * 5
     this.sun.target.position.set(x, 0, z)
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(160).add(this.sun.target.position)
   }
@@ -299,7 +363,7 @@ function freeMemory(root: THREE.Object3D) {
     if (part instanceof THREE.InstancedMesh) part.dispose()
     const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material]
     for (const material of materials) {
-      if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose()
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
       if (!SHARED.has(material)) material.dispose()
     }
   })

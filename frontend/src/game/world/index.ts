@@ -4,6 +4,7 @@ import { buildHsr } from '../areas/hsr.ts'
 import { buildIndiranagar } from '../areas/indiranagar.ts'
 import { buildKoramangala } from '../areas/koramangala.ts'
 import { buildMajestic } from '../areas/majestic.ts'
+import { buildStreetLife } from '../street/streetLife.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { buildGround } from './ground.ts'
 import { CityKit } from './kit.ts'
@@ -16,14 +17,15 @@ export class City {
   readonly obstacles: ObstacleGrid
   private readonly chunks: { x: number; z: number; group: THREE.Group }[]
 
-  constructor() {
-    const kit = new CityKit()
+  constructor(high: boolean) {
+    const kit = new CityKit(high)
     buildGround(kit)
     buildCentre(kit)
     buildIndiranagar(kit)
     buildKoramangala(kit)
     buildHsr(kit)
     buildMajestic(kit)
+    buildStreetLife(kit)
     const built = kit.build()
     this.chunks = built.chunks
     this.obstacles = new ObstacleGrid(kit.obstacles)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
-import { CityGame, type Control, type Status } from './cityGame.ts'
+import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
+import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
 import { AREAS } from './world/plan.ts'
@@ -40,6 +41,9 @@ export default function CityScreen() {
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
   const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre' })
+  const [quality, setQuality] = useState(startingQuality)
+  const [muted, setMuted] = useState(false)
+  const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
   const area = AREAS.find(({ id }) => id === status.area)!
@@ -61,11 +65,14 @@ export default function CityScreen() {
   useEffect(() => {
     if (!worldRef.current) return
     // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
-    gameRef.current = new CityGame(worldRef.current, (kmh) => {
+    gameRef.current = new CityGame(worldRef.current, quality, savedRef.current, (kmh) => {
       if (speedRef.current) speedRef.current.textContent = String(kmh)
     }, setStatus)
+    const wakeSound = () => gameRef.current?.sound.wake()
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return // Typing, not driving.
+      wakeSound()
+      if (event.code === 'KeyH' && event.type === 'keydown' && !event.repeat) gameRef.current?.horn()
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
       if (event.code === 'Escape') setMapOpen(false)
@@ -80,14 +87,22 @@ export default function CityScreen() {
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
     window.addEventListener('blur', releaseAll)
+    window.addEventListener('pointerdown', wakeSound)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', releaseAll)
+      window.removeEventListener('pointerdown', wakeSound)
+      // Changing the quality builds a new game, which carries on from the same place.
+      savedRef.current = gameRef.current?.save() ?? null
       gameRef.current?.dispose()
       gameRef.current = null
     }
-  }, [])
+  }, [quality])
+
+  useEffect(() => {
+    gameRef.current?.sound.setMuted(muted)
+  }, [muted, quality])
 
   const walking = status.mode === 'walking'
   const vehicleName = CHOICES.find(({ kind }) => kind === status.vehicle)!.english.toLowerCase()
@@ -155,6 +170,27 @@ export default function CityScreen() {
         <button type="button" onClick={(e) => { gameRef.current?.backToStart(); e.currentTarget.blur() }}>
           Back to start
         </button>
+        <button
+          type="button"
+          aria-pressed={muted}
+          onClick={(e) => {
+            setMuted(!muted)
+            e.currentTarget.blur()
+          }}
+        >
+          {muted ? 'Sound off' : 'Sound on'}
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            const next = quality === 'high' ? 'low' : 'high'
+            rememberQuality(next)
+            setQuality(next)
+            e.currentTarget.blur()
+          }}
+        >
+          Quality: {quality === 'high' ? 'High' : 'Low'}
+        </button>
       </div>
       {/* A new key restarts the animation each time you enter another area. */}
       <p key={area.id} className="city-area" aria-live="polite">
@@ -178,7 +214,7 @@ export default function CityScreen() {
       <p className="city-help">
         {walking
           ? 'W A S D to walk, Shift to run, drag to look around, M for the map'
-          : 'W A S D or arrows to drive, Space for the handbrake, F to get out, M for the map'}
+          : 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map'}
       </p>
       {walking && status.canSwitch && (
         <p className="city-prompt">
@@ -204,6 +240,9 @@ export default function CityScreen() {
             {holdButton('right', '▶', 'Steer right')}
           </div>
           <div className="city-pads city-pads-pedals">
+            <button type="button" className="pad pad-horn" onPointerDown={() => gameRef.current?.horn()}>
+              Horn
+            </button>
             {status.canSwitch && switchButton('Get out')}
             {holdButton('back', 'Brake', 'Brake or reverse')}
             {holdButton('go', 'Go', 'Go')}

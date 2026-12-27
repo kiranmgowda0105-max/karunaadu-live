@@ -52,7 +52,23 @@ export function makeFacade(style: FacadeStyle) {
     DRAW[style](pen, glow, x, y, lit, random)
   }
   stainWalls(pen, size, random, style === 'old' ? 1 : 0.5)
-  return { map: toTexture(canvas), glow: toTexture(glowCanvas) }
+  return { map: toTexture(canvas), glow: toTexture(glowCanvas), shine: shineOf(canvas) }
+}
+
+/** Dark parts of a wall picture are glass, so they are made smooth and reflect the sky. Walls stay rough. */
+function shineOf(source: HTMLCanvasElement) {
+  const { canvas, pen } = makeCanvas(512, 512)
+  pen.drawImage(source, 0, 0, 512, 512)
+  const picture = pen.getImageData(0, 0, 512, 512)
+  for (let i = 0; i < picture.data.length; i += 4) {
+    const brightness = (picture.data[i] + picture.data[i + 1] + picture.data[i + 2]) / 3
+    // The green channel is roughness: low is shiny.
+    picture.data[i] = picture.data[i + 1] = picture.data[i + 2] = brightness < 110 ? 35 : 235
+  }
+  pen.putImageData(picture, 0, 0)
+  const texture = toTexture(canvas)
+  texture.colorSpace = THREE.NoColorSpace
+  return texture
 }
 
 type Pen = CanvasRenderingContext2D
@@ -175,4 +191,106 @@ function stainWalls(pen: Pen, size: number, random: () => number, amount: number
     pen.ellipse(random() * size, random() * size, 20 + random() * 60, 12 + random() * 40, random() * 3, 0, 7)
     pen.fill()
   }
+}
+
+/** Worn asphalt: speckled stones, faded tyre tracks, cracks and old patches. Covers 12 x 12 metres. */
+export function makeAsphalt() {
+  const size = 1024
+  const { canvas, pen } = makeCanvas(size, size)
+  const random = seededRandom(4242)
+  pen.fillStyle = '#625c5e'
+  pen.fillRect(0, 0, size, size)
+  for (let i = 0; i < 26000; i++) {
+    const shade = random()
+    pen.fillStyle = shade < 0.5 ? 'rgba(30,26,36,.35)' : shade < 0.93 ? 'rgba(150,138,140,.28)' : 'rgba(215,200,190,.4)'
+    const s = 1 + random() * 2.4
+    pen.fillRect(random() * size, random() * size, s, s)
+  }
+  // Everything big is repeated on every side, so the picture has no visible edges when tiled.
+  const tiled = (draw: () => void) => {
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        pen.save()
+        pen.translate(dx, dy)
+        draw()
+        pen.restore()
+      }
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const [x, y, r, dark] = [random() * size, random() * size, 60 + random() * 170, random() < 0.55]
+    tiled(() => {
+      const spot = pen.createRadialGradient(x, y, 0, x, y, r)
+      spot.addColorStop(0, dark ? 'rgba(38,32,44,.3)' : 'rgba(170,150,145,.2)')
+      spot.addColorStop(1, 'rgba(0,0,0,0)')
+      pen.fillStyle = spot
+      pen.fillRect(x - r, y - r, r * 2, r * 2)
+    })
+  }
+  for (let i = 0; i < 9; i++) {
+    let [x, y] = [random() * size, random() * size]
+    const points = [[x, y]]
+    for (let step = 0; step < 14; step++) points.push([(x += (random() - 0.45) * 50), (y += (random() - 0.4) * 50)])
+    tiled(() => {
+      pen.strokeStyle = 'rgba(26,22,30,.7)'
+      pen.lineWidth = 2
+      pen.beginPath()
+      points.forEach(([px, py], n) => (n ? pen.lineTo(px, py) : pen.moveTo(px, py)))
+      pen.stroke()
+    })
+  }
+  return toTexture(canvas)
+}
+
+/** Interlocking footpath tiles, some darker and some broken. Covers 3 x 3 metres. */
+export function makeTiles() {
+  const size = 512
+  const { canvas, pen } = makeCanvas(size, size)
+  const random = seededRandom(99)
+  const [columns, rows] = [6, 12]
+  const [w, h] = [size / columns, size / rows]
+  pen.fillStyle = '#8f7f70'
+  pen.fillRect(0, 0, size, size)
+  for (let row = 0; row < rows; row++) {
+    for (let column = -1; column < columns; column++) {
+      const x = column * w + (row % 2 ? w / 2 : 0)
+      const light = 222 + ((row * 7 + ((column + columns) % columns) * 13) % 5) * 7
+      pen.fillStyle = `rgb(${light},${light - 8},${light - 20})`
+      pen.fillRect(x + 2, row * h + 2, w - 4, h - 4)
+      if (column === columns - 1 && row % 2) pen.fillRect(x - size + 2, row * h + 2, w - 4, h - 4)
+    }
+  }
+  for (let i = 0; i < 1800; i++) {
+    pen.fillStyle = `rgba(90,70,60,${random() * 0.2})`
+    const s = 1 + random() * 4
+    pen.fillRect(random() * size, random() * size, s, s)
+  }
+  return toTexture(canvas)
+}
+
+/** Soft light and dark patches, used for grass and to dirty plain walls a little. */
+export function makeBlotches(strength: number, speckles: number) {
+  const size = 512
+  const { canvas, pen } = makeCanvas(size, size)
+  const random = seededRandom(31)
+  pen.fillStyle = '#f0ece6'
+  pen.fillRect(0, 0, size, size)
+  for (let i = 0; i < 70; i++) {
+    const [x, y, r] = [random() * size, random() * size, 20 + random() * 90]
+    const dark = random() < 0.6
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        const spot = pen.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r)
+        spot.addColorStop(0, dark ? `rgba(80,65,60,${strength})` : `rgba(255,255,250,${strength})`)
+        spot.addColorStop(1, 'rgba(0,0,0,0)')
+        pen.fillStyle = spot
+        pen.fillRect(x + dx - r, y + dy - r, r * 2, r * 2)
+      }
+    }
+  }
+  for (let i = 0; i < speckles; i++) {
+    pen.fillStyle = random() < 0.5 ? 'rgba(60,70,30,.16)' : 'rgba(255,255,220,.13)'
+    pen.fillRect(random() * size, random() * size, 1.5, 1.5 + random() * 2)
+  }
+  return toTexture(canvas)
 }

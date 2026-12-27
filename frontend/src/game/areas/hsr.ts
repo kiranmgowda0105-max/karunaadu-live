@@ -2,6 +2,7 @@ import { apartment } from '../buildings/apartment.ts'
 import { flats } from '../buildings/flats.ts'
 import { house } from '../buildings/house.ts'
 import { areaBoard, bench, busStop, lamp } from '../street/furniture.ts'
+import { teaStall } from '../street/teaStall.ts'
 import { GREEN, palm, PINK, tree } from '../street/trees.ts'
 import { fillBlock, lineStreet } from '../world/fillBlock.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -27,6 +28,7 @@ export const buildHsr: AreaBuilder = (kit) => {
   for (let i = 0; i < 30; i++) tree(kit, kit.between(140, 448), kit.between(709, 721), kit.between(1, 1.4))
   // Coconut palms along the open western edge
   for (let z = 380; z < 700; z += 14) palm(kit, 158 - (z % 3), z, 7.5)
+  teaStall(kit, 300, 570.5, Math.PI)
   busStop(kit, 215, 480.4, 0)
   areaBoard(kit, 'hsr', 160.5, 457, Math.PI)
   areaBoard(kit, 'hsr', 340.5, 457, Math.PI)
@@ -42,7 +44,7 @@ function lake(kit: CityKit) {
   kit.add('grass', 'box', x, 0.02, z, 150, KERB, 120, 0x93b765)
   oval('paving', 0.04, KERB, 48, 0xdcc3a2)
   oval('plain', 0.03, 0.35, 43, 0xb9a48c)
-  oval('water', 0.05, 0.36, 42.3, 0x4f8496)
+  oval('water', 0.05, 0.36, 42.3, 0x2c6076)
   kit.wall(x, z, 56, 86, 0.6)
   for (const side of [-28, 28]) kit.post(x + side, z, 43)
 

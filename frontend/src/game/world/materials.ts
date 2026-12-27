@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { makeFacade, type FacadeStyle } from './textures.ts'
+import { makeAsphalt, makeBlotches, makeFacade, makeTiles, type FacadeStyle } from './textures.ts'
 
-export type MaterialName = 'plain' | 'glow' | 'road' | 'paving' | 'grass' | 'water' | 'glass' | FacadeStyle
+export type MaterialName = 'plain' | 'leaves' | 'painted' | 'wire' | 'glow' | 'road' | 'paving' | 'grass' | 'water' | 'glass' | FacadeStyle
 
 /**
  * Every building is one stretched box, so a normal texture would stretch too.
@@ -28,24 +28,55 @@ const FACADE_UV = `
     #endif
   }`
 
-export function makeMaterials(): Record<MaterialName, THREE.Material> {
-  const facade = (style: FacadeStyle) => {
-    const { map, glow } = makeFacade(style)
-    const material = new THREE.MeshLambertMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0.85 })
-    material.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', FACADE_UV)
-    }
-    return material
+/** Pictures for the ground and plain walls are laid out in real metres, so nothing looks stretched. */
+const worldUv = (metres: number) => `
+  #include <uv_vertex>
+  #ifdef USE_MAP
+  {
+    vec4 spot = vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      spot = instanceMatrix * spot;
+    #endif
+    spot = modelMatrix * spot;
+    vMapUv = (abs(normal.y) > 0.5 ? spot.xz : vec2(spot.x + spot.z, spot.y)) / ${metres.toFixed(1)};
   }
-  const flat = () => new THREE.MeshLambertMaterial()
+  #endif`
+
+function patchUv<T extends THREE.Material>(material: T, code: string) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', code)
+  }
+  // Without this, Three.js would reuse one material's shader for another.
+  material.customProgramCacheKey = () => code
+  return material
+}
+
+/** High quality reflects the sky in glass and on the road. Low quality uses cheaper paint. */
+export function makeMaterials(high: boolean): Record<MaterialName, THREE.Material> {
+  const facade = (style: FacadeStyle) => {
+    const { map, glow, shine } = makeFacade(style)
+    const lamp = { map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0.85 }
+    const material = high
+      ? new THREE.MeshStandardMaterial({ ...lamp, roughnessMap: shine, roughness: 1, metalness: 0, envMapIntensity: 0.75 })
+      : new THREE.MeshLambertMaterial(lamp)
+    return patchUv(material, FACADE_UV)
+  }
+  const laid = (map: THREE.Texture, metres: number, options: THREE.MeshLambertMaterialParameters = {}) =>
+    patchUv(new THREE.MeshLambertMaterial({ map, ...options }), worldUv(metres))
+  const asphalt = makeAsphalt()
   return {
-    plain: new THREE.MeshLambertMaterial({ flatShading: true }),
+    plain: laid(makeBlotches(0.07, 0), 7, { flatShading: true }),
+    leaves: new THREE.MeshLambertMaterial({ flatShading: true }),
+    painted: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    wire: new THREE.MeshBasicMaterial(),
     glow: new THREE.MeshBasicMaterial(),
-    road: flat(),
-    paving: flat(),
-    grass: flat(),
-    water: new THREE.MeshStandardMaterial({ roughness: 0.12, metalness: 0.4 }),
-    glass: new THREE.MeshStandardMaterial({ roughness: 0.1, metalness: 0.5 }),
+    road: high
+      ? patchUv(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0.05, envMapIntensity: 0.5 }), worldUv(12))
+      : laid(asphalt, 12),
+    paving: laid(makeTiles(), 3),
+    grass: laid(makeBlotches(0.28, 5000), 14),
+    water: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0, envMapIntensity: 0.3 }),
+    glass: new THREE.MeshStandardMaterial({ roughness: 0.08, metalness: 0.5, envMapIntensity: 1.2 }),
     flats: facade('flats'),
     old: facade('old'),
     office: facade('office'),
@@ -55,6 +86,6 @@ export function makeMaterials(): Record<MaterialName, THREE.Material> {
 
 /** Flat things on the ground, and things that shine, don't throw shadows. */
 export const CASTS_SHADOW: Record<MaterialName, boolean> = {
-  plain: true, glow: false, road: false, paving: false, grass: false, water: false, glass: true,
+  plain: true, leaves: true, painted: true, wire: false, glow: false, road: false, paving: false, grass: false, water: false, glass: true,
   flats: true, old: true, office: true, apartment: true,
 }

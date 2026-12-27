@@ -3,6 +3,7 @@ import { flats } from '../buildings/flats.ts'
 import { house } from '../buildings/house.ts'
 import { office } from '../buildings/office.ts'
 import { areaBoard, bench, busStop, lamp } from '../street/furniture.ts'
+import { teaStall } from '../street/teaStall.ts'
 import { DEEP_GREEN, GREEN, PINK, tree } from '../street/trees.ts'
 import { fillBlock, lineStreet } from '../world/fillBlock.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -36,6 +37,7 @@ export const buildKoramangala: AreaBuilder = (kit) => {
     tree(kit, kit.between(-40, -12), kit.between(214, 358), kit.between(1, 1.5))
     tree(kit, kit.between(12, 130), kit.between(342, 360), kit.between(1, 1.4))
   }
+  teaStall(kit, 291, 320.2, 0)
   busStop(kit, 215, 320.4, 0)
   areaBoard(kit, 'koramangala', 160.5, 340.5, -Math.PI / 2)
   areaBoard(kit, 'koramangala', 160.5, 240, 0)
@@ -56,14 +58,14 @@ function banyanSquare(kit: CityKit) {
     const a = (i / 7) * Math.PI * 2
     kit.stick('plain', [x + Math.cos(a) * 1.5, 0.8, z + Math.sin(a) * 1.5], [x + Math.cos(a) * 0.4, 6, z + Math.sin(a) * 0.4], 1.5, 0x6b4d3a)
     kit.stick('plain', [x, 5, z], [x + Math.cos(a) * 7, 9, z + Math.sin(a) * 7], 0.7, 0x6b4d3a)
-    kit.add('plain', 'ball', x + Math.cos(a) * 7, 7.2, z + Math.sin(a) * 7, 9.5, 6, 9.5, kit.pick(DEEP_GREEN), a)
+    kit.add('leaves', 'ball', x + Math.cos(a) * 7, 7.2, z + Math.sin(a) * 7, 9.5, 6, 9.5, kit.pick(DEEP_GREEN), a)
     // Hanging roots
     for (const r of [4.4, 6.4, 8]) {
       const b = a + r
       kit.add('plain', 'pole', x + Math.cos(b) * r, r === 4.4 ? 0.9 : 3.4, z + Math.sin(b) * r, 0.14, r === 4.4 ? 7 : 5, 0.14, 0x7d5f49)
     }
   }
-  kit.add('plain', 'ball', x, 8.6, z, 13, 7, 13, DEEP_GREEN[1])
+  kit.add('leaves', 'ball', x, 8.6, z, 13, 7, 13, DEEP_GREEN[1])
   const board = { kannada: 'ಆಲದ ಮರ', english: 'The Old Banyan', paint: '#5b4636', ink: '#f6e3bd' }
   kit.sign(board, x, 1.9, z + 13, 3.6, 1, 0)
   kit.add('plain', 'box', x, KERB, z + 12.9, 3.8, 1.1, 0.12, 0x5b4636)

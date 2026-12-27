@@ -101,7 +101,6 @@ function makeBlocks() {
   add('hsr', [170, 260, 350, 430], [490, 560])
   add('hsr', [170, 260], [560, 630, 700])
   add('hsr', [260, 430], [560, 700])
-  blocks[blocks.length - 1].minZ += 1.5 // The wide road from the north ends here and needs a little more room.
   return blocks
 }
 
@@ -125,10 +124,13 @@ export const SPEED_BREAKERS: SpeedBreaker[] = [
 const BREAKER_HALF = 1.1
 export const BREAKER_HEIGHT = 0.11
 
+/** Roads reach a little past their last crossing, so corners are filled in. */
+export const ROAD_END = SIDE
+
 export function onRoad(x: number, z: number) {
   return ROADS.some((r) => {
     const [across, along] = r.axis === 'x' ? [x, z] : [z, x]
-    return Math.abs(across - r.at) < r.half && along > r.from - r.half && along < r.to + r.half
+    return Math.abs(across - r.at) < r.half && along > r.from - ROAD_END && along < r.to + ROAD_END
   })
 }
 

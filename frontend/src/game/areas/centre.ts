@@ -2,6 +2,7 @@ import { flats } from '../buildings/flats.ts'
 import { house } from '../buildings/house.ts'
 import { shop } from '../buildings/shop.ts'
 import { areaBoard, bench, busStop, lamp } from '../street/furniture.ts'
+import { teaStall } from '../street/teaStall.ts'
 import { GREEN, palm, PINK, tree } from '../street/trees.ts'
 import { fillBlock, lineStreet } from '../world/fillBlock.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -31,6 +32,8 @@ export const buildCentre: AreaBuilder = (kit) => {
   }
   landmark(kit)
   busStop(kit, 9.4, 124, -Math.PI / 2)
+  teaStall(kit, -9.9, 101, Math.PI / 2)
+  teaStall(kit, 30, 10, Math.PI)
   areaBoard(kit, 'centre', -95, 9.5, Math.PI / 2)
   areaBoard(kit, 'centre', 10, 171, 0)
   welcomeArch(kit)
@@ -41,7 +44,7 @@ function park(kit: CityKit) {
   kit.add('grass', 'box', cx, 0.02, cz, 58, KERB, 58, 0x9cbf68)
   kit.add('paving', 'box', cx, 0.04, cz, 3.4, KERB, 58, 0xe6c9a0)
   kit.add('paving', 'box', cx, 0.05, cz, 58, KERB, 3.4, 0xe6c9a0)
-  kit.add('water', 'cylinder', -57, 0.06, 56, 20, KERB, 20, 0x6f9fb0)
+  kit.add('water', 'cylinder', -57, 0.06, 56, 20, KERB, 20, 0x2c6076)
   kit.add('plain', 'cylinder', -57, 0, 56, 21.4, KERB + 0.04, 21.4, 0xc7ae90)
   kit.post(-57, 56, 10.6)
   // A bandstand in the middle.
