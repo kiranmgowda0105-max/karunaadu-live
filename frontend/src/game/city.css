@@ -91,13 +91,61 @@
   -webkit-touch-callout: none;
 }
 
+.city-pads-pedals .pad-switch {
+  position: absolute;
+  right: 0;
+  bottom: 5rem;
+  background: #f5c22e;
+  color: #3b2433;
+}
+
+.city-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  background: rgb(59 36 51 / 85%);
+  border-radius: 0.6rem;
+  transform: translateX(-50%);
+}
+
+.city-prompt kbd {
+  padding: 0.1rem 0.45rem;
+  color: #3b2433;
+  background: #f5c22e;
+  border-radius: 0.3rem;
+  font: inherit;
+  font-weight: 700;
+}
+
+.joystick {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  background: rgb(59 36 51 / 45%);
+  border: 2px solid rgb(255 246 230 / 50%);
+  border-radius: 50%;
+  touch-action: none;
+}
+
+.joystick-knob {
+  width: 3.4rem;
+  height: 3.4rem;
+  background: #fff6e6;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 /* Phones and tablets: show the buttons, and move the speed out of their way. */
 @media (pointer: coarse) {
   .city-pads {
     display: flex;
   }
 
-  .city-help {
+  .city-help,
+  .city-prompt {
     display: none;
   }
 

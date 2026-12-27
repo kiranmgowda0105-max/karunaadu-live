@@ -4,7 +4,10 @@ import { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
-import { Vehicle } from './vehicles/index.ts'
+import { Garage, placeToStepOut } from './garage.ts'
+import { Person } from './person.ts'
+import type { Vehicle } from './vehicles/index.ts'
+import { RUN_SPEED, walk, type Walker } from './walking.ts'
 
 const FOG_COLOR = 0xf3b98d
 const SUN_DIRECTION = new THREE.Vector3(-0.8, 0.42, 0.5).normalize()
@@ -17,10 +20,17 @@ const VIEWS: Record<VehicleKind, View> = {
   bus: { back: 13.5, up: 6, lookUp: 2.4 },
 }
 
-/** Runs the 3D world: draws it, moves the vehicle and follows it with the camera. */
+const WALK_VIEW: View = { back: 3.8, up: 2.1, lookUp: 1.45 }
+const GET_OUT_SPEED = 1.5
+
+export type Controls = DriveInput & { run: boolean }
+/** What the page needs to know to show the right buttons. */
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean }
+
+/** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
   /** The page writes the player's buttons here. */
-  readonly input: DriveInput = { throttle: 0, steer: 0, handbrake: false }
+  readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false }
 
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
@@ -29,16 +39,28 @@ export class CityGame {
   private readonly obstacles: ObstacleGrid
   private readonly container: HTMLElement
   private readonly onSpeed: (kmh: number) => void
+  private readonly onStatus: (status: Status) => void
+  private lastStatus = ''
   private readonly resizeWatcher: ResizeObserver
-  private vehicle = new Vehicle('auto', START.x, START.z, START.heading)
-  /** Where the vehicle was one step ago, to draw smoothly between steps. */
+  private readonly garage = new Garage([
+    { kind: 'auto', ...START },
+    { kind: 'scooter', x: -8.8, z: 138, heading: 0.2 },
+    { kind: 'bus', x: 5.2, z: 116, heading: Math.PI },
+  ])
+  /** The vehicle being driven, or the last one used. */
+  private vehicle = this.garage.find('auto')
+  private mode: Status['mode'] = 'driving'
+  private readonly person = new Person()
+  private readonly walker: Walker = { x: 0, z: 0, heading: 0, speed: 0 }
+  /** Where the player was one step ago, to draw smoothly between steps. */
   private before = { ...START }
   private lastTime = 0
   private unusedTime = 0
 
-  constructor(container: HTMLElement, onSpeed: (kmh: number) => void) {
+  constructor(container: HTMLElement, onSpeed: (kmh: number) => void, onStatus: (status: Status) => void) {
     this.container = container
     this.onSpeed = onSpeed
+    this.onStatus = onStatus
     this.renderer = new THREE.WebGLRenderer({ antialias: true })
     // More than 1.75 looks the same on a phone but is much slower.
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75))
@@ -53,7 +75,13 @@ export class CityGame {
     const city = buildCity()
     this.obstacles = new ObstacleGrid(city.obstacles)
     this.scene.add(city.group)
-    this.scene.add(this.vehicle.model.root)
+    for (const { car, model } of this.garage.vehicles) {
+      model.root.position.set(car.x, 0, car.z)
+      model.root.rotation.y = car.heading
+      this.scene.add(model.root)
+    }
+    this.scene.add(this.person.root)
+    this.showRiders()
 
     this.resizeWatcher = new ResizeObserver(() => this.resize())
     this.resizeWatcher.observe(container)
@@ -63,19 +91,55 @@ export class CityGame {
     if (import.meta.env.DEV) Object.assign(window, { cityGame: this })
   }
 
+  /** Swaps places with another of your vehicles, so it arrives where you are. */
   setVehicle(kind: VehicleKind) {
-    if (kind === this.vehicle.kind) return
-    const { x, z, heading } = this.vehicle.car
-    this.scene.remove(this.vehicle.model.root)
-    freeMemory(this.vehicle.model.root)
-    this.vehicle = new Vehicle(kind, x, z, heading)
-    this.scene.add(this.vehicle.model.root)
+    const next = this.garage.find(kind)
+    if (this.mode !== 'driving' || next === this.vehicle) return
+    const here = placeOf(this.vehicle)
+    this.vehicle.moveTo(placeOf(next))
+    next.moveTo(here)
+    this.vehicle = next
+    this.before = here
+    this.showRiders()
+  }
+
+  /** The F key: get out if driving, get in if a vehicle is close. */
+  switchMode() {
+    if (this.mode === 'driving') {
+      const { car } = this.vehicle
+      if (Math.abs(car.speed) > GET_OUT_SPEED) return
+      const spot = placeToStepOut(this.vehicle, [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle)])
+      if (!spot) return
+      this.vehicle.moveTo(placeOf(this.vehicle)) // Stops it completely.
+      Object.assign(this.walker, spot, { heading: car.heading, speed: 0 })
+      this.mode = 'walking'
+      this.before = placeOf({ car: this.walker })
+    } else {
+      const vehicle = this.garage.within(this.walker.x, this.walker.z)
+      if (!vehicle) return
+      this.vehicle = vehicle
+      this.mode = 'driving'
+      this.before = placeOf(vehicle)
+    }
+    this.showRiders()
   }
 
   backToStart() {
-    Object.assign(this.vehicle.car, START, { speed: 0, steer: 0 })
-    this.before = { ...START }
-    this.follow.snap(START.heading)
+    this.teleport(START)
+  }
+
+  /** Moves the player, and the vehicle if they are in one. */
+  teleport(place: Place) {
+    if (this.mode === 'driving') this.vehicle.moveTo(place)
+    else Object.assign(this.walker, place, { speed: 0 })
+    this.before = { x: place.x, z: place.z, heading: place.heading }
+    this.follow.snap(place.heading)
+  }
+
+  /** The phone joystick. Each value is from -1 to 1. */
+  setWalk(right: number, forward: number) {
+    this.input.steer = -right
+    this.input.throttle = forward
   }
 
   /** Dragging with the mouse or a finger looks around. */
@@ -106,25 +170,63 @@ export class CityGame {
   }
 
   private step() {
-    const { car, kind } = this.vehicle
-    this.before = { x: car.x, z: car.z, heading: car.heading }
-    drive(car, this.input, VEHICLES[kind], this.obstacles.near(car.x, car.z), STEP)
+    if (this.mode === 'driving') {
+      const { car, kind } = this.vehicle
+      this.before = placeOf(this.vehicle)
+      const solid = [...this.obstacles.near(car.x, car.z), ...this.garage.obstacles(this.vehicle)]
+      drive(car, this.input, VEHICLES[kind], solid, STEP)
+    } else {
+      const { walker, input } = this
+      this.before = placeOf({ car: walker })
+      const solid = [...this.obstacles.near(walker.x, walker.z), ...this.garage.obstacles()]
+      const wish = { forward: input.throttle, right: -input.steer, run: input.run }
+      walk(walker, wish, this.follow.yaw, solid, STEP)
+    }
   }
 
   /** share is how far we are between the last step and the next one, from 0 to 1. */
   private draw(dt: number, share: number) {
-    const { car, kind, model } = this.vehicle
+    const driving = this.mode === 'driving'
+    const now = driving ? this.vehicle.car : this.walker
     const at = {
-      x: THREE.MathUtils.lerp(this.before.x, car.x, share),
-      z: THREE.MathUtils.lerp(this.before.z, car.z, share),
-      heading: THREE.MathUtils.lerp(this.before.heading, car.heading, share),
+      x: THREE.MathUtils.lerp(this.before.x, now.x, share),
+      z: THREE.MathUtils.lerp(this.before.z, now.z, share),
+      heading: THREE.MathUtils.lerp(this.before.heading, now.heading, share),
     }
-    this.vehicle.draw(at, 0, dt)
-    const speedShare = Math.abs(car.speed) / VEHICLES[kind].topSpeed
-    this.follow.update(model.root.position, at.heading, VIEWS[kind], speedShare, true, this.obstacles.near(car.x, car.z), dt)
+    if (driving) this.vehicle.draw(at, 0, dt)
+    else this.person.draw(at.x, 0, at.z, at.heading, now.speed, dt)
+
+    const { kind } = this.vehicle
+    const view = driving ? VIEWS[kind] : WALK_VIEW
+    const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
+    const target = driving ? this.vehicle.model.root : this.person.root
+    this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.near(at.x, at.z), dt)
     this.moveSun(at)
-    this.onSpeed(Math.round(Math.abs(car.speed) * 3.6))
+    this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
+    this.reportStatus()
     this.renderer.render(this.scene, this.follow.camera)
+  }
+
+  /** Tells the page only when something changed, because re-drawing the page is slow. */
+  private reportStatus() {
+    const { mode, vehicle, walker } = this
+    const near = mode === 'walking' ? this.garage.within(walker.x, walker.z) : vehicle
+    const status: Status = {
+      mode,
+      vehicle: (near ?? vehicle).kind,
+      canSwitch: mode === 'walking' ? near !== null : Math.abs(vehicle.car.speed) <= GET_OUT_SPEED,
+    }
+    const text = JSON.stringify(status)
+    if (text === this.lastStatus) return
+    this.lastStatus = text
+    this.onStatus(status)
+  }
+
+  private showRiders() {
+    for (const vehicle of this.garage.vehicles) {
+      vehicle.model.rider.visible = this.mode === 'driving' && vehicle === this.vehicle
+    }
+    this.person.root.visible = this.mode === 'walking'
   }
 
   private addLight() {
@@ -156,6 +258,12 @@ export class CityGame {
     this.follow.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
     this.follow.camera.updateProjectionMatrix()
   }
+}
+
+type Place = { x: number; z: number; heading: number }
+
+function placeOf({ car }: Pick<Vehicle, 'car'> | { car: Walker }): Place {
+  return { x: car.x, z: car.z, heading: car.heading }
 }
 
 /** A big ball around the city, coloured like a sunset, with a soft sun. */

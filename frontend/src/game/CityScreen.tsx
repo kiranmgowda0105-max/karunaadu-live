@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CityGame } from './cityGame.ts'
+import { CityGame, type Status } from './cityGame.ts'
 import type { VehicleKind } from './driving.ts'
+import Joystick from './Joystick.tsx'
 import './city.css'
 
 const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
@@ -9,7 +10,7 @@ const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
   { kind: 'bus', kannada: 'ಬಸ್', english: 'Bus' },
 ]
 
-type Control = 'go' | 'back' | 'left' | 'right' | 'stop'
+type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 const KEYS: Record<string, Control> = {
   KeyW: 'go',
   ArrowUp: 'go',
@@ -20,6 +21,8 @@ const KEYS: Record<string, Control> = {
   KeyD: 'right',
   ArrowRight: 'right',
   Space: 'stop',
+  ShiftLeft: 'run',
+  ShiftRight: 'run',
 }
 
 /** Very old devices, or browsers with graphics turned off, can't draw 3D. */
@@ -34,7 +37,8 @@ export default function CityScreen() {
   const speedRef = useRef<HTMLSpanElement>(null)
   const gameRef = useRef<CityGame | null>(null)
   const heldRef = useRef(new Set<Control>())
-  const [vehicle, setVehicle] = useState<VehicleKind>('auto')
+  const dragRef = useRef({ x: 0, y: 0 })
+  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true })
   const [supported] = useState(canShow3D)
 
   function hold(control: Control, down: boolean) {
@@ -46,15 +50,25 @@ export default function CityScreen() {
     input.throttle = Number(held.has('go')) - Number(held.has('back'))
     input.steer = Number(held.has('left')) - Number(held.has('right'))
     input.handbrake = held.has('stop')
+    input.run = held.has('run')
   }
+
+  // The buttons change when you get in or out, so let go of everything that was held.
+  useEffect(() => {
+    heldRef.current.clear()
+    const input = gameRef.current?.input
+    if (input) Object.assign(input, { throttle: 0, steer: 0, handbrake: false, run: false })
+  }, [status.mode])
 
   useEffect(() => {
     if (!worldRef.current) return
     // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
     gameRef.current = new CityGame(worldRef.current, (kmh) => {
       if (speedRef.current) speedRef.current.textContent = String(kmh)
-    })
+    }, setStatus)
     const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return // Typing, not driving.
+      if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       const control = KEYS[event.code]
       if (!control || event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
@@ -74,10 +88,8 @@ export default function CityScreen() {
     }
   }, [])
 
-  function choose(kind: VehicleKind) {
-    setVehicle(kind)
-    gameRef.current?.setVehicle(kind)
-  }
+  const walking = status.mode === 'walking'
+  const vehicleName = CHOICES.find(({ kind }) => kind === status.vehicle)!.english.toLowerCase()
 
   const holdButton = (control: Control, label: string, name: string) => (
     <button
@@ -96,6 +108,12 @@ export default function CityScreen() {
     </button>
   )
 
+  const switchButton = (label: string) => (
+    <button type="button" className="pad pad-switch" onClick={() => gameRef.current?.switchMode()}>
+      {label}
+    </button>
+  )
+
   if (!supported) {
     return (
       <p className="city-problem">
@@ -109,19 +127,24 @@ export default function CityScreen() {
       <div
         ref={worldRef}
         className="city-world"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          dragRef.current = { x: e.clientX, y: e.clientY }
+        }}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) gameRef.current?.look(e.movementX, e.movementY)
+          if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+          gameRef.current?.look(e.clientX - dragRef.current.x, e.clientY - dragRef.current.y)
+          dragRef.current = { x: e.clientX, y: e.clientY }
         }}
       />
       <div className="city-vehicles" role="group" aria-label="Choose a vehicle">
-        {CHOICES.map(({ kind, kannada, english }) => (
+        {!walking && CHOICES.map(({ kind, kannada, english }) => (
           <button
             key={kind}
             type="button"
-            aria-pressed={vehicle === kind}
+            aria-pressed={status.vehicle === kind}
             onClick={(e) => {
-              choose(kind)
+              gameRef.current?.setVehicle(kind)
               e.currentTarget.blur() // Otherwise Space would press this button instead of braking.
             }}
           >
@@ -132,18 +155,44 @@ export default function CityScreen() {
           Back to start
         </button>
       </div>
-      <p className="city-speed">
+      <p className="city-speed" hidden={walking}>
         <span ref={speedRef}>0</span> km/h
       </p>
-      <p className="city-help">Drive with W A S D or the arrow keys. Space is the handbrake.</p>
-      <div className="city-pads city-pads-steer">
-        {holdButton('left', '◀', 'Steer left')}
-        {holdButton('right', '▶', 'Steer right')}
-      </div>
-      <div className="city-pads city-pads-pedals">
-        {holdButton('back', 'Brake', 'Brake or reverse')}
-        {holdButton('go', 'Go', 'Go')}
-      </div>
+      <p className="city-help">
+        {walking
+          ? 'W A S D to walk, Shift to run, drag to look around'
+          : 'W A S D or arrows to drive, Space for the handbrake, F to get out'}
+      </p>
+      {walking && status.canSwitch && (
+        <p className="city-prompt">
+          <kbd>F</kbd> Get in the {vehicleName}
+        </p>
+      )}
+      {walking ? (
+        <>
+          <div className="city-pads city-pads-steer">
+            <Joystick
+              onMove={(right, forward) => gameRef.current?.setWalk(right, forward)}
+            />
+          </div>
+          <div className="city-pads city-pads-pedals">
+            {status.canSwitch && switchButton('Get in')}
+            {holdButton('run', 'Run', 'Run')}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="city-pads city-pads-steer">
+            {holdButton('left', '◀', 'Steer left')}
+            {holdButton('right', '▶', 'Steer right')}
+          </div>
+          <div className="city-pads city-pads-pedals">
+            {status.canSwitch && switchButton('Get out')}
+            {holdButton('back', 'Brake', 'Brake or reverse')}
+            {holdButton('go', 'Go', 'Go')}
+          </div>
+        </>
+      )}
     </div>
   )
 }
