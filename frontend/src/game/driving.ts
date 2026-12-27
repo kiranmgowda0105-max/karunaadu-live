@@ -21,7 +21,7 @@ export type VehicleSpec = {
 export const VEHICLES = {
   auto: { topSpeed: 13.9, enginePush: 3, brakePush: 7, weight: 0.6, turnRadius: 5, halfWidth: 0.8, bumpers: [0.8, -0.7] },
   scooter: { topSpeed: 19.4, enginePush: 1.35, brakePush: 2.6, weight: 0.2, turnRadius: 4, halfWidth: 0.45, bumpers: [0.6, -0.5] },
-  bus: { topSpeed: 15.3, enginePush: 26, brakePush: 60, weight: 10, turnRadius: 11, halfWidth: 1.35, bumpers: [3.6, 1.8, 0, -1.8, -3.6] },
+  bus: { topSpeed: 15.3, enginePush: 26, brakePush: 60, weight: 10, turnRadius: 7.5, halfWidth: 1.35, bumpers: [3.6, 1.8, 0, -1.8, -3.6] },
 } satisfies Record<string, VehicleSpec>
 
 export type VehicleKind = keyof typeof VEHICLES

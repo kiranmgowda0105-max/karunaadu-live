@@ -81,7 +81,7 @@ function parkedScooters(kit: CityKit, block: Block, side: Side) {
       if (kit.blocked(x, z, 0.55)) continue
       const slant = 0.35 + kit.between(-0.12, 0.12)
       kit.add('painted', kit.pick(['scooterRed', 'scooterBlue', 'scooterCream'] as const), x, KERB, z, 1, 1, 1, 0xffffff, facing + slant)
-      kit.post(x, z, 0.42)
+      kit.post(x, z, 0.55)
     }
   }
 }

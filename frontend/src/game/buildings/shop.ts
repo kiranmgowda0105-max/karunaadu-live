@@ -12,6 +12,7 @@ export function shopFront(site: Site, across: number, out: number, w: number, op
     site.add('plain', 'box', across, 0, out - 0.9, w - 0.6, 2.9, 0.1, 0x5d4338)
     site.add('glow', 'box', across, 2.6, out - 0.5, w - 1.4, 0.1, 0.3, 0xffe0a0)
     site.add('plain', 'box', across, 0, out + 0.1, w * 0.62, 0.95, 0.7, 0x8a5a3c)
+    site.wall(across, out + 0.1, w * 0.62, 0.8, 1)
     for (let i = 0; i < 6; i++) {
       const a = across - w * 0.27 + (i * w * 0.54) / 5
       site.add('plain', 'ball', a, 0.93, out + 0.12, 0.42, 0.36, 0.42, kit.pick(GOODS))
