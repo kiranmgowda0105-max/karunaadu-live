@@ -7,7 +7,7 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
 
-/** Sends every connection at /ws/talk to VoiceSocketHandler. */
+/** Connects each address to the class that handles it: /ws/city is the game, /ws/talk the voice test. */
 @Configuration
 @EnableWebSocket
 public class WebSocketConfig implements WebSocketConfigurer {
@@ -18,14 +18,17 @@ public class WebSocketConfig implements WebSocketConfigurer {
 	private static final long MAX_SILENCE_MS = 150_000;
 
 	private final VoiceSocketHandler voiceSocketHandler;
+	private final CitySocketHandler citySocketHandler;
 
-	public WebSocketConfig(VoiceSocketHandler voiceSocketHandler) {
+	public WebSocketConfig(VoiceSocketHandler voiceSocketHandler, CitySocketHandler citySocketHandler) {
 		this.voiceSocketHandler = voiceSocketHandler;
+		this.citySocketHandler = citySocketHandler;
 	}
 
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
 		registry.addHandler(voiceSocketHandler, "/ws/talk");
+		registry.addHandler(citySocketHandler, "/ws/city");
 	}
 
 	/** The default limit is 8 KB, which is too small for a voice clip. */

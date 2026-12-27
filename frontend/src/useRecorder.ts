@@ -7,7 +7,18 @@ const MAX_MS = 28_000
 const TYPES = ['audio/webm;codecs=opus', 'audio/mp4']
 
 /** Records one clip at a time from the mic and gives it to onClip. */
-export function useRecorder(onClip: (clip: Blob) => void, onProblem: (message: string) => void) {
+export function useRecorder(
+  giveClip: (clip: Blob) => void,
+  giveProblem: (message: string) => void,
+  maxMs = MAX_MS,
+) {
+  // Always call the newest functions, without turning the mic off and on when they change.
+  const callbacks = useRef({ giveClip, giveProblem })
+  useEffect(() => {
+    callbacks.current = { giveClip, giveProblem }
+  })
+  const onClip = useCallback((clip: Blob) => callbacks.current.giveClip(clip), [])
+  const onProblem = useCallback((message: string) => callbacks.current.giveProblem(message), [])
   const [micReady, setMicReady] = useState(false)
   const [recording, setRecording] = useState(false)
   const streamRef = useRef<MediaStream | null>(null)
@@ -61,7 +72,7 @@ export function useRecorder(onClip: (clip: Blob) => void, onProblem: (message: s
     const recorder = new MediaRecorder(streamRef.current, { mimeType, audioBitsPerSecond: 32_000 })
     const parts: Blob[] = []
     const startedAt = performance.now()
-    const limit = setTimeout(stop, MAX_MS)
+    const limit = setTimeout(stop, maxMs)
 
     recorder.ondataavailable = (event) => parts.push(event.data)
     recorder.onstop = () => {
@@ -76,7 +87,7 @@ export function useRecorder(onClip: (clip: Blob) => void, onProblem: (message: s
     recorderRef.current = recorder
     recorder.start()
     setRecording(true)
-  }, [onClip, onProblem, stop])
+  }, [onClip, onProblem, stop, maxMs])
 
   useEffect(() => closeMic, [closeMic])
 

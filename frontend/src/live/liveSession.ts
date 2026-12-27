@@ -1,0 +1,289 @@
+import type { PlayerState } from '../game/playerState.ts'
+import { Connection } from './connection.ts'
+import type { JoinDetails, Language, ServerMessage } from './messages.ts'
+import { Roster } from './roster.ts'
+import { Speaker } from './speaker.ts'
+import { clipToWav } from './wav.ts'
+
+const MOVES_EVERY_MS = 100
+
+export type Person = { id: string; name: string; language: Language }
+export type Line = { id: string; mine: boolean; original: string; translated?: string; voice?: string; spoken?: string }
+
+/** What the page shows. A new object each time something changes, so React notices. */
+export type LiveState = {
+  stage: 'out' | 'joining' | 'in'
+  online: boolean
+  room: string
+  people: number
+  /** A request on its way: we asked them, or they asked us. */
+  request: { person: Person; iAsked: boolean } | null
+  partner: Person | null
+  lines: Line[]
+  /** Our own last message is still being translated. */
+  sending: boolean
+  notice: string
+}
+
+const START: LiveState = { stage: 'out', online: false, room: '', people: 0, request: null, partner: null, lines: [], sending: false, notice: '' }
+
+/** Random letters that prove who we are to the server. Works without HTTPS too. */
+function secret() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+
+function deviceId() {
+  try {
+    const old = localStorage.getItem('karunaadu-device')
+    if (old) return old
+    const made = secret()
+    localStorage.setItem('karunaadu-device', made)
+    return made
+  } catch {
+    return secret() // Storage is turned off in some private windows.
+  }
+}
+
+/** Our side of the live city: joins the room, keeps the list of players and runs the talk. */
+export class LiveSession {
+  readonly roster = new Roster()
+  state = START
+  private readonly listeners = new Set<() => void>()
+  private readonly speaker = new Speaker((message) => this.notify(message))
+  private readonly ticket = secret()
+  private readonly device = deviceId()
+  private connection: Connection | null = null
+  private me: { id: string; details: JoinDetails } | null = null
+  private getPlayer: () => PlayerState | null = () => null
+  private lastMove = ''
+  private noticeTimer = 0
+
+  constructor() {
+    setInterval(() => this.sendMove(), MOVES_EVERY_MS)
+    // Closing or reloading the page counts as leaving. Going back to it joins again.
+    window.addEventListener('pagehide', () => this.disconnect())
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted && this.me) this.connect(this.me.details)
+    })
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+
+  readonly snapshot = () => this.state
+
+  /** The session outlives the 3D game, which is built again when the quality changes. */
+  follow(getPlayer: () => PlayerState | null) {
+    this.getPlayer = getPlayer
+  }
+
+  /** Call this from a tap: phones only allow sound that starts with one. */
+  join(details: JoinDetails) {
+    this.speaker.unlock()
+    this.set({ ...START, stage: 'joining', room: details.room })
+    this.connect(details)
+  }
+
+  leaveRoom() {
+    this.disconnect()
+    this.me = null
+    this.speaker.stop()
+    this.roster.reset([])
+    this.roster.bubbles.clear()
+    this.set(START)
+  }
+
+  ask(id: string) {
+    this.connection?.send({ type: 'ask', id })
+  }
+
+  answer(yes: boolean) {
+    this.speaker.unlock()
+    this.connection?.send({ type: 'answer', yes })
+    if (!yes) this.set({ request: null })
+  }
+
+  /** Ends a talk, or takes back a request. */
+  end() {
+    this.connection?.send({ type: 'end' })
+  }
+
+  block(id: string, report: boolean) {
+    this.connection?.send({ type: report ? 'report' : 'block', id })
+    this.notify(report ? 'Reported and blocked. Thank you for telling us.' : 'Blocked. They can’t ask you again.')
+  }
+
+  say(text: string) {
+    if (!this.connection || !this.state.online) return false
+    this.connection.send({ type: 'say', text })
+    this.startSending()
+    return true
+  }
+
+  async sendClip(clip: Blob) {
+    this.startSending()
+    // If this browser can't convert it, send the recording as it is.
+    const wav = await clipToWav(clip).catch(() => clip)
+    if (!this.connection?.sendClip(wav)) this.stopSending('No connection. Please say it again in a moment.')
+  }
+
+  replay(source: string) {
+    this.speaker.stop()
+    this.speaker.play(source)
+  }
+
+  notify(notice: string) {
+    clearTimeout(this.noticeTimer)
+    this.set({ notice })
+    if (notice) this.noticeTimer = window.setTimeout(() => this.set({ notice: '' }), 5000)
+  }
+
+  private connect(details: JoinDetails) {
+    this.disconnect()
+    this.connection = new Connection(
+      () => ({ type: 'join', ticket: this.ticket, device: this.device, ...details, ...this.moveNow() }),
+      (message) => this.receive(message, details),
+      () => {
+        this.stopSending()
+        this.set({ online: false })
+      },
+    )
+  }
+
+  private disconnect() {
+    this.connection?.close()
+    this.connection = null
+  }
+
+  private moveNow() {
+    const player = this.getPlayer()
+    if (!player) return { x: 0, z: 0, heading: 0, speed: 0, mode: 'walking' }
+    const { x, z, heading, speed, mode, vehicle } = player
+    return { x, z, heading, speed, mode, vehicle }
+  }
+
+  /** Nothing is sent while standing still. */
+  private sendMove() {
+    if (!this.state.online) return
+    const move = this.moveNow()
+    const text = JSON.stringify(move)
+    if (text === this.lastMove) return
+    this.lastMove = text
+    this.connection?.send({ type: 'move', ...move })
+  }
+
+  private receive(message: ServerMessage, details: JoinDetails) {
+    switch (message.type) {
+      case 'joined': {
+        this.me = { id: message.you, details }
+        this.lastMove = ''
+        this.roster.reset(message.players)
+        const asked = message.asking ?? message.askedBy
+        const person = asked ? this.person(asked) : null
+        const partner = message.talkingTo ? this.person(message.talkingTo) : null
+        this.set({
+          stage: 'in', online: true, partner,
+          request: person && { person, iAsked: message.asking !== undefined },
+          lines: partner ? this.state.lines : [],
+        })
+        break
+      }
+      case 'player':
+        this.roster.put(message.player)
+        break
+      case 'player-left':
+        this.roster.remove(message.id)
+        break
+      case 'moves':
+        this.roster.move(message.spots)
+        return // Too often to re-draw the page.
+      case 'asking':
+      case 'asked': {
+        const person = this.person(message.id)
+        if (person) this.set({ request: { person, iAsked: message.type === 'asking' } })
+        break
+      }
+      case 'ask-ended':
+        this.set({ request: null })
+        if (message.reason) this.notify(message.reason)
+        break
+      case 'talk-started':
+        this.set({ request: null, partner: this.person(message.id), lines: [], sending: false })
+        break
+      case 'talk-ended':
+        this.speaker.stop()
+        this.roster.bubbles.clear()
+        this.set({ partner: null, lines: [], sending: false })
+        if (message.reason) this.notify(message.reason)
+        break
+      case 'translating':
+        if (this.state.partner) this.roster.wait(this.state.partner.id)
+        break
+      case 'idle':
+        if (this.state.partner) this.roster.stopWaiting(this.state.partner.id)
+        break
+      case 'line': {
+        const mine = message.by === this.me?.id
+        const line: Line = { id: message.line, mine, original: message.original, voice: message.voice }
+        this.set({ lines: [...this.state.lines, line].slice(-30) })
+        this.roster.say(mine ? 'me' : message.by, message.original)
+        // The real voice always plays first: hearing a real person is how you learn.
+        if (message.voice) this.speaker.play(message.voice)
+        break
+      }
+      case 'line-translated': {
+        const line = this.change(message.line, { translated: message.translated })
+        if (!line) break
+        // Each reader sees their own language big.
+        if (line.mine) this.roster.say('me', line.original, message.translated)
+        else if (this.state.partner) this.roster.say(this.state.partner.id, message.translated, line.original)
+        break
+      }
+      case 'line-spoken':
+        this.change(message.line, { spoken: message.voice })
+        this.speaker.play(message.voice)
+        break
+      case 'done':
+        this.stopSending()
+        break
+      case 'failed':
+        this.stopSending(message.message)
+        break
+      case 'error':
+        if (this.state.stage === 'joining') this.leaveRoom()
+        this.notify(message.message)
+        break
+    }
+    const people = this.roster.players.size + 1
+    if (this.state.stage === 'in' && people !== this.state.people) this.set({ people })
+  }
+
+  private person(id: string): Person | null {
+    const other = this.roster.players.get(id)
+    return other ? { id, name: other.name, language: other.language } : null
+  }
+
+  private change(id: string, part: Partial<Line>) {
+    const lines = this.state.lines.map((line) => (line.id === id ? { ...line, ...part } : line))
+    this.set({ lines })
+    return lines.find((line) => line.id === id)
+  }
+
+  private startSending() {
+    this.roster.wait('me')
+    this.set({ sending: true })
+  }
+
+  private stopSending(problem = '') {
+    this.roster.stopWaiting('me')
+    if (this.state.sending) this.set({ sending: false })
+    if (problem) this.notify(problem)
+  }
+
+  private set(part: Partial<LiveState>) {
+    this.state = { ...this.state, ...part }
+    this.listeners.forEach((listener) => listener())
+  }
+}

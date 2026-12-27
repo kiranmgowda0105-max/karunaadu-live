@@ -11,6 +11,9 @@ public record AudioClip(byte[] bytes, String mimeType) {
 		if (startsWith(bytes, 4, 'f', 't', 'y', 'p')) {
 			return new AudioClip(bytes, "audio/mp4");
 		}
+		if (startsWith(bytes, 0, 'R', 'I', 'F', 'F') && startsWith(bytes, 8, 'W', 'A', 'V', 'E')) {
+			return new AudioClip(bytes, "audio/wav");
+		}
 		throw new VoiceException("That recording format is not supported.");
 	}
 

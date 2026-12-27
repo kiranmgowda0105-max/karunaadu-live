@@ -10,6 +10,7 @@ const ENGINES: Record<VehicleKind, { idle: number; top: number; throb: number; l
 /** All sound is made here from simple waves. There are no sound files. */
 export class Sound {
   muted = false
+  private quiet = false
   private audio: AudioContext | null = null
   private master!: GainNode
   private low!: OscillatorNode
@@ -28,7 +29,7 @@ export class Sound {
     const audio = new AudioContext()
     this.audio = audio
     this.master = audio.createGain()
-    this.master.gain.value = this.muted ? 0 : 1
+    this.master.gain.value = this.volume
     this.master.connect(audio.destination)
 
     this.filter = audio.createBiquadFilter()
@@ -50,7 +51,21 @@ export class Sound {
 
   setMuted(muted: boolean) {
     this.muted = muted
-    if (this.audio) this.master.gain.setTargetAtTime(muted ? 0 : 1, this.audio.currentTime, 0.03)
+    this.setVolume()
+  }
+
+  /** The game goes quiet during a talk, so voices are easy to hear. */
+  setQuiet(quiet: boolean) {
+    this.quiet = quiet
+    this.setVolume()
+  }
+
+  private get volume() {
+    return this.muted ? 0 : this.quiet ? 0.2 : 1
+  }
+
+  private setVolume() {
+    if (this.audio) this.master.gain.setTargetAtTime(this.volume, this.audio.currentTime, 0.03)
   }
 
   /** speedShare is 0 when still and 1 at top speed. */

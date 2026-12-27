@@ -9,16 +9,14 @@ export default function App() {
 
   return (
     <>
-      <button
-        type="button"
-        className="screen-switch"
-        onClick={() => setScreen(screen === 'city' ? 'voice' : 'city')}
-      >
-        {screen === 'city' ? 'Voice test' : 'Open city'}
-      </button>
+      {screen === 'voice' && (
+        <button type="button" className="screen-switch" onClick={() => setScreen('city')}>
+          Open city
+        </button>
+      )}
       {screen === 'city' ? (
         <Suspense fallback={<main>Opening Bengaluru...</main>}>
-          <CityScreen />
+          <CityScreen onVoiceTest={() => setScreen('voice')} />
         </Suspense>
       ) : (
         <VoiceTest />

@@ -14,6 +14,9 @@ import type { Vehicle } from './vehicles/index.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { AREAS, areaAt, groundHeight, type AreaId, type Place } from './world/plan.ts'
+import type { Roster } from '../live/roster.ts'
+import { OtherPlayers } from '../live/otherPlayers.ts'
+import { Overhead } from '../live/overhead.ts'
 import { FOG_COLOR, makeBackdrop, makeSky, SUN_DIRECTION } from './world/sky.ts'
 
 const STEP = 1 / 60
@@ -33,7 +36,7 @@ type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Place[] }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null }
 
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
@@ -48,6 +51,8 @@ export class CityGame {
   private readonly city: City
   private readonly traffic: Traffic
   private readonly backdrop = makeBackdrop()
+  private readonly others: OtherPlayers
+  private readonly overhead: Overhead
   private readonly obstacles: ObstacleGrid
   private height = 0
   private readonly container: HTMLElement
@@ -68,11 +73,17 @@ export class CityGame {
   /** Where the player was one step ago, to draw smoothly between steps. */
   private before = { ...START }
   private lastTime = 0
+  private talking = false
   private sharpness: number
   private slowness = 0
   private unusedTime = 0
 
-  constructor(container: HTMLElement, quality: Quality, saved: Saved | null, onSpeed: (kmh: number) => void, onStatus: (status: Status) => void) {
+  constructor(
+    container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster,
+    onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
+  ) {
+    this.others = new OtherPlayers(roster)
+    this.overhead = new Overhead(roster, onAsk)
     this.quality = QUALITY[quality]
     this.city = new City(quality === 'high')
     this.traffic = new Traffic(this.quality.traffic)
@@ -86,10 +97,11 @@ export class CityGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.1
     container.append(this.renderer.domElement)
+    container.after(this.overhead.root)
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.16, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop, this.city.group, this.traffic.group)
+    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.others.group)
     this.obstacles = this.city.obstacles
     if (saved) this.restore(saved)
     for (const { car, model } of this.garage.vehicles) {
@@ -196,6 +208,25 @@ export class CityGame {
     this.follow.drag(dx, dy)
   }
 
+  /** The E key: ask the closest person to talk. */
+  askNearest() {
+    if (this.overhead.nearest) this.overhead.ask(this.overhead.nearest)
+  }
+
+  /** A talk started with this person, or ended (null). */
+  setTalk(id: string | null) {
+    this.talking = id !== null
+    this.sound.setQuiet(this.talking)
+    this.resize()
+    const other = id && this.others.places.get(id)
+    if (!other || this.mode !== 'walking') return
+    // Turn to face each other, like people do.
+    const { walker } = this
+    walker.heading = Math.atan2(walker.x - other.x, walker.z - other.z)
+    this.before.heading = walker.heading
+    this.follow.snap(walker.heading + 0.45) // A little to the side, so both people can be seen.
+  }
+
   horn() {
     if (this.mode === 'driving') this.sound.horn(this.vehicle.kind)
   }
@@ -221,6 +252,7 @@ export class CityGame {
     this.renderer.dispose()
     this.renderer.forceContextLoss()
     this.renderer.domElement.remove()
+    this.overhead.root.remove()
   }
 
   private frame(time: number) {
@@ -294,6 +326,10 @@ export class CityGame {
     this.moveSun(at)
     this.backdrop.position.set(at.x, 0, at.z)
     this.city.showNear(at.x, at.z, this.quality.view)
+    this.others.update(dt, groundHeight, this.quality.view, at)
+    const top = !driving ? 2.05 : kind === 'bus' ? 3.6 : 2.3
+    const { clientWidth, clientHeight } = this.container
+    this.overhead.update(this.others.places, { ...at, y: this.height, top }, this.follow.camera, clientWidth, clientHeight)
     this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
     const { car } = this.vehicle
@@ -311,6 +347,7 @@ export class CityGame {
       vehicle: (near ?? vehicle).kind,
       canSwitch: mode === 'walking' ? near !== null : Math.abs(vehicle.car.speed) <= GET_OUT_SPEED,
       area: areaAt(this.place.x, this.place.z).id,
+      near: this.overhead.nearest,
     }
     const text = JSON.stringify(status)
     if (text === this.lastStatus) return
@@ -360,6 +397,9 @@ export class CityGame {
     this.renderer.setSize(width, height)
     this.follow.camera.aspect = width / height
     this.follow.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
+    // On a tall phone the talk panel covers the middle, so move the picture up.
+    if (this.talking && width < height) this.follow.camera.setViewOffset(width, height, 0, height * 0.17, width, height)
+    else this.follow.camera.clearViewOffset()
     this.follow.camera.updateProjectionMatrix()
   }
 }

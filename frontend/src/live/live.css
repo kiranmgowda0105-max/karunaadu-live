@@ -1,0 +1,347 @@
+.overhead {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  max-width: min(17rem, 70vw);
+  will-change: transform;
+}
+
+.tag[hidden],
+.tag [hidden] {
+  display: none;
+}
+
+.tag-name {
+  margin: 0;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: rgb(59 36 51 / 78%);
+  border-radius: 1rem;
+}
+
+/* Kannada speakers can teach, so they get the green mark. */
+.tag-local::before {
+  content: '';
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.35rem;
+  background: #58c26a;
+  border-radius: 50%;
+}
+
+.tag-bubble {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.8rem;
+  color: #2b2118;
+  text-align: center;
+  background: #fff8ee;
+  border-radius: 0.9rem;
+  box-shadow: 0 3px 12px rgb(59 36 51 / 35%);
+}
+
+.tag-bubble strong {
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.tag-bubble span {
+  font-size: 0.85rem;
+  color: #7a5a4a;
+}
+
+.tag-waiting strong {
+  font-weight: 400;
+  font-style: italic;
+}
+
+.city .tag-ask,
+.city .tag-ask:hover {
+  color: #14361c;
+  font-weight: 700;
+  background: #7fd98d;
+  pointer-events: auto;
+}
+
+.join {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 1rem;
+  background: rgb(59 36 51 / 55%);
+}
+
+.city .join-card {
+  width: min(100%, 25rem);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 1.4rem;
+  color: #2b2118;
+  background: #fff8ee;
+  border-radius: 1.1rem;
+  user-select: text;
+}
+
+.join-card h1,
+.join-card p {
+  margin: 0;
+}
+
+.join-card h1 {
+  font-size: 1.5rem;
+}
+
+.join-card fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.join-card legend {
+  padding: 0 0 0.25rem;
+}
+
+.join-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* 16px or more, or iPhones zoom into the page when typing. */
+.join-card input,
+.talk-panel input {
+  font-size: 1rem;
+}
+
+.city .join-go {
+  padding: 0.8rem;
+  color: #3b2433;
+  font-weight: 700;
+  background: #f5c22e;
+}
+
+.join-more {
+  display: flex;
+  justify-content: space-between;
+}
+
+.city .join-more button {
+  padding: 0.3rem 0;
+  color: #7a3b4e;
+  text-decoration: underline;
+  background: none;
+}
+
+.room-info {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: right;
+  text-shadow: 0 1px 4px rgb(59 36 51 / 80%);
+}
+
+.live-notice,
+.talk-request {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  text-align: center;
+  background: rgb(59 36 51 / 93%);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+}
+
+.live-notice {
+  top: 36%;
+}
+
+.talk-request {
+  top: 42%;
+}
+
+.talk-request div {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.city .talk-request .yes {
+  color: #14361c;
+  font-weight: 700;
+  background: #7fd98d;
+}
+
+.talk-panel {
+  position: absolute;
+  z-index: 1;
+  right: 0.75rem;
+  bottom: 3.2rem;
+  display: grid;
+  gap: 0.5rem;
+  width: 20rem;
+  box-sizing: border-box;
+  padding: 0.7rem;
+  background: rgb(59 36 51 / 82%);
+  border-radius: 1rem;
+}
+
+.talk-panel header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.talk-panel header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.talk-panel header span {
+  margin-right: auto;
+  opacity: 0.8;
+}
+
+.city .talk-panel header button,
+.city .talk-replay button,
+.city .talk-confirm button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+  background: rgb(255 246 230 / 15%);
+}
+
+.city .talk-panel header .talk-leave {
+  background: #b23a3a;
+}
+
+.talk-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.talk-panel ul {
+  display: grid;
+  gap: 0.4rem;
+  max-height: 11rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.talk-panel li {
+  display: grid;
+  gap: 0.15rem;
+  justify-self: start;
+  max-width: 90%;
+  padding: 0.4rem 0.6rem;
+  background: rgb(255 246 230 / 14%);
+  border-radius: 0.7rem;
+}
+
+.talk-panel li.mine {
+  justify-self: end;
+  background: rgb(127 217 141 / 24%);
+}
+
+.talk-panel li small {
+  opacity: 0.8;
+}
+
+.talk-replay {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.city .talk-hold {
+  padding: 0.9rem;
+  color: #14361c;
+  font-weight: 700;
+  background: #7fd98d;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.city .talk-hold[aria-pressed='true'] {
+  color: #fff;
+  background: #d2483f;
+}
+
+.city .talk-hold:disabled {
+  opacity: 0.65;
+}
+
+.talk-panel form {
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.talk-panel input {
+  min-width: 0;
+  border: 0;
+  border-radius: 0.6rem;
+}
+
+/* On phones the talk sits above the driving buttons, and only the last lines show. */
+@media (pointer: coarse), (max-width: 560px) {
+  .talk-panel {
+    right: 0.6rem;
+    bottom: 10.6rem;
+    left: 0.6rem;
+    width: auto;
+  }
+
+  .talk-panel ul {
+    max-height: 4.6rem;
+  }
+
+  .room-name {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .talk-panel {
+    right: 11rem;
+    bottom: 0.6rem;
+    left: 10rem;
+  }
+
+  .talk-panel ul {
+    max-height: 3.2rem;
+  }
+}

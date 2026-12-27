@@ -14,8 +14,35 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--strictPort"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--strictPort"
+      ],
       "port": 5173
+    },
+    {
+      "name": "backend-fake",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:PORT='8090'; $env:SPRING_PROFILES_ACTIVE='fake'; $env:VOICE_DAILY_LIMIT='5000'; Set-Location backend; .\\mvnw.cmd spring-boot:run"
+      ],
+      "port": 8090
+    },
+    {
+      "name": "frontend-fake",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$env:BACKEND='localhost:8090'; npm --prefix frontend run dev -- --strictPort --port 5174 --bypass-lock"
+      ],
+      "port": 5174
     }
   ]
 }

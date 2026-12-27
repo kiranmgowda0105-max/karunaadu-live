@@ -47,7 +47,7 @@ class VoiceLimiterTests {
 
 	@Test
 	void onePlayerMustSlowDownButOthersCanTalk() {
-		VoiceLimiter limiter = new VoiceLimiter(2, 100, 100, clock);
+		VoiceLimiter limiter = new VoiceLimiter(2, 100, 100, 100, clock);
 		limiter.use("asha");
 		clock.move(Duration.ofSeconds(30));
 		limiter.use("asha");
@@ -62,7 +62,7 @@ class VoiceLimiterTests {
 
 	@Test
 	void everyoneSharesTheMinuteLimit() {
-		VoiceLimiter limiter = new VoiceLimiter(10, 2, 100, clock);
+		VoiceLimiter limiter = new VoiceLimiter(10, 2, 100, 100, clock);
 		limiter.use("asha");
 		limiter.use("ravi");
 		assertRefused(limiter, "kiran", "Too many people");
@@ -70,7 +70,7 @@ class VoiceLimiterTests {
 
 	@Test
 	void reconnectingDoesNotResetTheDailyLimit() {
-		VoiceLimiter limiter = new VoiceLimiter(10, 100, 2, clock);
+		VoiceLimiter limiter = new VoiceLimiter(10, 100, 2, 100, clock);
 		limiter.use("asha");
 		limiter.forget("asha");
 		limiter.use("asha-again");
@@ -78,5 +78,15 @@ class VoiceLimiterTests {
 		assertRefused(limiter, "asha-again", "Today's");
 		clock.move(Duration.ofDays(1));
 		assertDoesNotThrow(() -> limiter.use("asha-again"));
+	}
+
+	@Test
+	void eachPlayerHasADailyLimitThatReconnectingDoesNotReset() {
+		VoiceLimiter limiter = new VoiceLimiter(10, 100, 100, 2, clock);
+		limiter.use("asha");
+		limiter.forget("asha");
+		limiter.use("asha");
+		assertThrows(VoiceException.class, () -> limiter.use("asha"));
+		limiter.use("ravi");
 	}
 }

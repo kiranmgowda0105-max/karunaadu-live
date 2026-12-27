@@ -1,0 +1,69 @@
+import * as THREE from 'three'
+import { Person } from '../game/person.ts'
+import { Vehicle } from '../game/vehicles/index.ts'
+import type { VehicleKind } from '../game/driving.ts'
+import type { Roster } from './roster.ts'
+
+type Body = { look: number; person: Person; vehicles: Map<VehicleKind, Vehicle>; height: number }
+
+/** Draws the other real people in the room. */
+export class OtherPlayers {
+  readonly group = new THREE.Group()
+  /** Where each one is on screen right now. The name tags and the mic use this. */
+  readonly places = new Map<string, { x: number; y: number; z: number; top: number }>()
+  private readonly bodies = new Map<string, Body>()
+  private readonly roster: Roster
+
+  constructor(roster: Roster) {
+    this.roster = roster
+  }
+
+  update(dt: number, groundHeight: (x: number, z: number) => number, view: number, from: { x: number; z: number }) {
+    for (const [id, body] of this.bodies) {
+      if (this.roster.players.has(id)) continue
+      this.group.remove(body.person.root, ...[...body.vehicles.values()].map((v) => v.model.root))
+      this.bodies.delete(id)
+      this.places.delete(id)
+    }
+    const now = performance.now()
+    for (const other of this.roster.players.values()) {
+      const body = this.bodies.get(other.id) ?? this.make(other.id, other.look)
+      const spot = other.track.at(now)
+      const ground = groundHeight(spot.x, spot.z)
+      body.height += (ground - body.height) * Math.min(1, 14 * dt)
+      const near = Math.hypot(spot.x - from.x, spot.z - from.z) < view
+      const driving = other.mode === 'driving' && other.vehicle !== ''
+
+      body.person.root.visible = near && !driving
+      for (const vehicle of body.vehicles.values()) vehicle.model.root.visible = false
+      if (driving && other.vehicle) {
+        const vehicle = this.vehicle(body, other.vehicle)
+        vehicle.model.root.visible = near
+        vehicle.car.speed = spot.speed
+        vehicle.draw(spot, body.height, dt)
+      } else {
+        body.person.draw(spot.x, body.height, spot.z, spot.heading, Math.abs(spot.speed), dt)
+      }
+      const top = !driving ? 2.05 : other.vehicle === 'bus' ? 3.6 : 2.3
+      this.places.set(other.id, { x: spot.x, y: body.height, z: spot.z, top })
+    }
+  }
+
+  private make(id: string, look: number): Body {
+    const body: Body = { look, person: new Person(look), vehicles: new Map(), height: 0 }
+    this.group.add(body.person.root)
+    this.bodies.set(id, body)
+    return body
+  }
+
+  /** Built the first time someone drives that vehicle. */
+  private vehicle(body: Body, kind: VehicleKind) {
+    let vehicle = body.vehicles.get(kind)
+    if (!vehicle) {
+      vehicle = new Vehicle(kind, 0, 0, 0)
+      body.vehicles.set(kind, vehicle)
+      this.group.add(vehicle.model.root)
+    }
+    return vehicle
+  }
+}

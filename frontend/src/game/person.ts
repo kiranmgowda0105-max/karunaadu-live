@@ -3,7 +3,7 @@ import { ModelBuilder } from './modelBuilder.ts'
 import { RUN_SPEED, WALK_SPEED } from './walking.ts'
 
 const SKIN = 0x8d5a3b
-const SHIRT = 0xe8a33d
+const SHIRTS = [0xe8a33d, 0x3f8f8a, 0xc8553d, 0x6b5ca5]
 const JEANS = 0x36476b
 const SHOES = 0xece6da
 
@@ -18,7 +18,9 @@ export class Person {
   private stride = 0
   private clock = 0
 
-  constructor() {
+  /** look will choose the clothes. For now it only changes the shirt colour. */
+  constructor(look = 0) {
+    const SHIRT = SHIRTS[look % SHIRTS.length]
     const torso = new ModelBuilder()
       .rounded(0, 0.3, 0, 0.42, 0.56, 0.24, SHIRT, 0.1)
       .rounded(0, 0.02, 0, 0.36, 0.16, 0.23, JEANS, 0.06)

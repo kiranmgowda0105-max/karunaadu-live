@@ -1,0 +1,310 @@
+package live.karunaadu;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Starts the real server and plays in the live city over real WebSocket connections. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+		properties = { "city.away-ms=900", "city.answer-ms=900", "voice.limit.per-player-per-day=2" })
+class CitySocketHandlerTests {
+
+	private static final byte[] WAV = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 1, 2 };
+
+	@LocalServerPort
+	private int port;
+
+	@Autowired
+	private JsonMapper json;
+
+	@MockitoBean
+	private SarvamClient sarvam;
+
+	private final List<Client> clients = new ArrayList<>();
+
+	private class Client extends TextWebSocketHandler {
+
+		private final BlockingQueue<String> inbox = new LinkedBlockingQueue<>();
+		private final String ticket;
+		private final String device = UUID.randomUUID().toString();
+		private WebSocketSession session;
+		private String id;
+
+		Client() throws Exception {
+			ticket = UUID.randomUUID().toString();
+			connect();
+			clients.add(this);
+		}
+
+		void connect() throws Exception {
+			session = new StandardWebSocketClient().execute(this, "ws://localhost:" + port + "/ws/city")
+				.get(5, TimeUnit.SECONDS);
+			session.setTextMessageSizeLimit(4 * 1024 * 1024);
+		}
+
+		@Override
+		protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+			inbox.add(message.getPayload());
+		}
+
+		void send(String message) throws Exception {
+			session.sendMessage(new TextMessage(message));
+		}
+
+		JsonNode join(String room, String name, String language, double x) throws Exception {
+			send("""
+					{"type":"join","ticket":"%s","device":"%s","room":"%s","name":"%s","language":"%s","look":1,
+					"x":%s,"z":0,"heading":0,"speed":0,"mode":"walking"}"""
+				.formatted(ticket, device, room, name, language, x));
+			JsonNode joined = expect("joined");
+			id = joined.path("you").asString();
+			return joined;
+		}
+
+		void move(double x) throws Exception {
+			send("{\"type\":\"move\",\"x\":" + x
+					+ ",\"z\":0,\"heading\":1,\"speed\":2,\"mode\":\"driving\",\"vehicle\":\"auto\"}");
+		}
+
+		void act(String type, String otherId) throws Exception {
+			send("{\"type\":\"" + type + "\",\"id\":\"" + otherId + "\"}");
+		}
+
+		/** Waits for one kind of message. Other kinds arrive in between, so they are skipped. */
+		JsonNode expect(String type) throws Exception {
+			long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			while (System.nanoTime() < end) {
+				String message = inbox.poll(100, TimeUnit.MILLISECONDS);
+				if (message != null && json.readTree(message).path("type").asString().equals(type)) {
+					return json.readTree(message);
+				}
+			}
+			return fail("expected '" + type + "' but it never arrived");
+		}
+
+		void expectNo(String type) throws Exception {
+			Thread.sleep(300);
+			for (String message : inbox) {
+				assertFalse(json.readTree(message).path("type").asString().equals(type), message);
+			}
+		}
+	}
+
+	@AfterEach
+	void closeAll() throws Exception {
+		for (Client client : clients) {
+			client.session.close();
+		}
+	}
+
+	private Client[] pair(String room) throws Exception {
+		Client asha = new Client();
+		asha.join(room, "Asha", "hi-IN", 0);
+		Client ravi = new Client();
+		ravi.join(room, "Ravi", "kn-IN", 3);
+		return new Client[] { asha, ravi };
+	}
+
+	private Client[] talking(String room) throws Exception {
+		Client[] pair = pair(room);
+		pair[0].act("ask", pair[1].id);
+		pair[1].expect("asked");
+		pair[1].send("{\"type\":\"answer\",\"yes\":true}");
+		pair[0].expect("talk-started");
+		pair[1].expect("talk-started");
+		return pair;
+	}
+
+	@Test
+	void playersSeeEachOtherMove() throws Exception {
+		Client asha = new Client();
+		assertEquals(0, asha.join("move", "Asha", "hi-IN", 0).path("players").size());
+		Client ravi = new Client();
+		JsonNode card = ravi.join("move", "Ravi", "kn-IN", 3).path("players").get(0);
+		assertEquals("Asha", card.path("name").asString());
+		assertFalse(card.has("ticket") || card.has("device"), "secrets must not be shared");
+		assertEquals("Ravi", asha.expect("player").path("player").path("name").asString());
+
+		asha.move(12.5);
+		JsonNode spot = ravi.expect("moves").path("spots").get(0);
+		assertEquals(asha.id, spot.get(0).asString());
+		assertEquals(12.5, spot.get(1).asDouble());
+		assertEquals("auto", spot.get(6).asString());
+
+		Client elsewhere = new Client();
+		assertEquals(0, elsewhere.join("other-room", "Kiran", "en-IN", 0).path("players").size());
+		asha.send("{\"type\":\"leave\"}");
+		assertEquals(asha.id, ravi.expect("player-left").path("id").asString());
+		elsewhere.expectNo("moves");
+	}
+
+	@Test
+	void askDeclineAskAgainAcceptAndEnd() throws Exception {
+		Client[] pair = pair("ask");
+		pair[0].act("ask", pair[1].id);
+		assertEquals(pair[0].id, pair[1].expect("asked").path("id").asString());
+		// The person who asked must not be able to accept for the other person.
+		pair[0].send("{\"type\":\"answer\",\"yes\":true}");
+		pair[0].expectNo("talk-started");
+		pair[1].send("{\"type\":\"answer\",\"yes\":false}");
+		assertTrue(pair[0].expect("ask-ended").path("reason").asString().contains("Ravi"));
+
+		pair[0].act("ask", pair[1].id);
+		pair[1].expect("asked");
+		pair[1].send("{\"type\":\"answer\",\"yes\":true}");
+		pair[0].expect("talk-started");
+
+		Client third = new Client();
+		third.join("ask", "Kiran", "en-IN", 1);
+		third.act("ask", pair[1].id);
+		third.expect("error");
+
+		pair[1].send("{\"type\":\"end\"}");
+		assertTrue(pair[0].expect("talk-ended").path("reason").asString().contains("Ravi"));
+	}
+
+	@Test
+	void askingNeedsToBeCloseAndIsForgottenWithoutAnAnswer() throws Exception {
+		Client[] pair = pair("far");
+		pair[0].move(200);
+		pair[0].act("ask", pair[1].id);
+		pair[0].expect("error");
+		pair[0].move(5);
+		pair[0].act("ask", pair[1].id);
+		pair[1].expect("asked");
+		assertTrue(pair[0].expect("ask-ended").path("reason").asString().contains("didn't answer"));
+	}
+
+	@Test
+	void voiceReachesOnlyThePartner() throws Exception {
+		when(sarvam.transcribe(any(), any())).thenReturn("नमस्ते");
+		when(sarvam.translate("नमस्ते", "hi-IN", "kn-IN")).thenReturn("ನಮಸ್ಕಾರ");
+		when(sarvam.speak("ನಮಸ್ಕಾರ", "kn-IN")).thenReturn(new AudioClip(new byte[] { 9 }, "audio/mpeg"));
+		Client[] pair = talking("voice");
+		Client nearby = new Client();
+		nearby.join("voice", "Kiran", "en-IN", 1);
+
+		pair[0].session.sendMessage(new BinaryMessage(WAV));
+		pair[1].expect("translating");
+		JsonNode line = pair[1].expect("line");
+		assertEquals("नमस्ते", line.path("original").asString());
+		assertTrue(line.path("voice").asString().startsWith("data:audio/wav;base64,"));
+		assertEquals("ನಮಸ್ಕಾರ", pair[1].expect("line-translated").path("translated").asString());
+		assertTrue(pair[1].expect("line-spoken").path("voice").asString().startsWith("data:audio/mpeg"));
+		pair[1].expect("idle");
+		assertFalse(pair[0].expect("line").has("voice"), "the speaker doesn't need their own voice back");
+		pair[0].expect("line-translated");
+		pair[0].expect("done");
+		nearby.expectNo("line");
+	}
+
+	@Test
+	void abusiveWordsAreNotDelivered() throws Exception {
+		when(sarvam.transcribe(any(), any())).thenReturn("you BASTARD!");
+		Client[] pair = talking("abuse");
+		pair[0].session.sendMessage(new BinaryMessage(WAV));
+		pair[0].expect("failed");
+		pair[0].send("{\"type\":\"say\",\"text\":\"bitch\"}");
+		pair[0].expect("failed");
+		pair[1].expectNo("line");
+	}
+
+	@Test
+	void afterTheDailyLimitTypingStillArrivesWithoutTranslation() throws Exception {
+		when(sarvam.translate(any(), any(), any())).thenReturn("ಸರಿ");
+		Client[] pair = talking("limit");
+		for (int i = 0; i < 2; i++) {
+			pair[0].send("{\"type\":\"say\",\"text\":\"ok\"}");
+			pair[1].expect("line-translated");
+			pair[0].expect("done");
+		}
+		pair[0].session.sendMessage(new BinaryMessage(WAV));
+		assertTrue(pair[0].expect("failed").path("message").asString().contains("today"));
+		verify(sarvam, never()).transcribe(any(), any());
+		pair[0].send("{\"type\":\"say\",\"text\":\"still here\"}");
+		assertEquals("still here", pair[1].expect("line").path("original").asString());
+		pair[0].expect("done");
+		pair[1].expectNo("line-translated");
+	}
+
+	@Test
+	void aShortNetworkDropKeepsTheTalk() throws Exception {
+		when(sarvam.translate(any(), any(), any())).thenReturn("ಸರಿ");
+		Client[] pair = talking("drop");
+		String id = pair[1].id;
+		pair[1].session.close();
+		while (!pair[0].expect("player").path("player").path("away").asBoolean()) {
+			// Skip earlier updates until Ravi is shown as away.
+		}
+		pair[0].send("{\"type\":\"say\",\"text\":\"are you there\"}");
+		pair[0].expect("done");
+
+		pair[1].connect();
+		JsonNode back = pair[1].join("drop", "Ravi", "kn-IN", 3);
+		assertEquals(id, back.path("you").asString());
+		assertEquals(pair[0].id, back.path("talkingTo").asString());
+		assertEquals("are you there", pair[1].expect("line").path("original").asString());
+
+		pair[1].session.close();
+		pair[0].expect("talk-ended");
+		assertEquals(id, pair[0].expect("player-left").path("id").asString());
+	}
+
+	@Test
+	void blockEndsTheTalkAndStopsNewRequests() throws Exception {
+		Client[] pair = talking("block");
+		pair[0].act("report", pair[1].id);
+		pair[0].expect("blocked");
+		pair[1].expect("talk-ended");
+		pair[1].act("ask", pair[0].id);
+		pair[1].expect("error");
+		pair[0].expectNo("asked");
+	}
+
+	@Test
+	void badMessagesGetAnErrorAndTheConnectionSurvives() throws Exception {
+		Client client = new Client();
+		String start = "{\"type\":\"join\",\"ticket\":\"" + client.ticket + "\",\"device\":\"" + client.device + "\",";
+		for (String bad : List.of("not json", "null", "{}", "{\"type\":\"move\"}", "{\"type\":\"join\"}",
+				start + "\"room\":\"a b!\",\"name\":\"X\",\"language\":\"hi-IN\",\"x\":0,\"z\":0,\"heading\":0,\"speed\":0}",
+				start + "\"room\":\"ok\",\"name\":\"bitch\",\"language\":\"hi-IN\",\"x\":0,\"z\":0,\"heading\":0,\"speed\":0}",
+				start + "\"room\":\"ok\",\"name\":\"X\",\"language\":\"hi-IN\",\"x\":1e99,\"z\":0,\"heading\":0,\"speed\":0}")) {
+			client.send(bad);
+			client.expect("error");
+		}
+		assertNotNull(client.join("ok", "Asha", "hi-IN", 0));
+		client.send("{\"type\":\"dance\"}");
+		client.expect("error");
+		client.session.sendMessage(new BinaryMessage(WAV));
+		client.expect("failed");
+	}
+}

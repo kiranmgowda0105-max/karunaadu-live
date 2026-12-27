@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
 import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
 import { AREAS } from './world/plan.ts'
+import JoinScreen from '../live/JoinScreen.tsx'
+import { LiveSession } from '../live/liveSession.ts'
+import { LANGUAGES, type JoinDetails } from '../live/messages.ts'
+import TalkPanel from '../live/TalkPanel.tsx'
 import './city.css'
+import '../live/live.css'
 
 const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
   { kind: 'auto', kannada: 'ಆಟೋ', english: 'Auto' },
@@ -34,13 +39,28 @@ function canShow3D() {
   return test !== null
 }
 
-export default function CityScreen() {
+// One for the whole page, so it survives changing the quality or opening the voice test.
+const session = new LiveSession()
+
+/** Asks for the mic during the first tap, then turns it off again until a talk starts. */
+async function askForMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    stream.getTracks().forEach((track) => track.stop())
+  } catch {
+    session.notify('Without the mic you can still type. Allow it in the browser to talk.')
+  }
+}
+
+export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void }) {
+  const live = useSyncExternalStore(session.subscribe, session.snapshot)
+  const [alone, setAlone] = useState(false)
   const worldRef = useRef<HTMLDivElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   const gameRef = useRef<CityGame | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre' })
+  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null })
   const [quality, setQuality] = useState(startingQuality)
   const [muted, setMuted] = useState(false)
   const savedRef = useRef<Saved | null>(null)
@@ -65,14 +85,16 @@ export default function CityScreen() {
   useEffect(() => {
     if (!worldRef.current) return
     // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
-    gameRef.current = new CityGame(worldRef.current, quality, savedRef.current, (kmh) => {
+    gameRef.current = new CityGame(worldRef.current, quality, savedRef.current, session.roster, (kmh) => {
       if (speedRef.current) speedRef.current.textContent = String(kmh)
-    }, setStatus)
+    }, setStatus, (id) => session.ask(id))
+    session.follow(() => gameRef.current?.player ?? null)
     const wakeSound = () => gameRef.current?.sound.wake()
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return // Typing, not driving.
       wakeSound()
       if (event.code === 'KeyH' && event.type === 'keydown' && !event.repeat) gameRef.current?.horn()
+      if (event.code === 'KeyE' && event.type === 'keydown' && !event.repeat) gameRef.current?.askNearest()
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
       if (event.code === 'Escape') setMapOpen(false)
@@ -103,6 +125,17 @@ export default function CityScreen() {
   useEffect(() => {
     gameRef.current?.sound.setMuted(muted)
   }, [muted, quality])
+
+  const talkingTo = live.partner?.id ?? null
+  const talking = talkingTo !== null
+  useEffect(() => {
+    gameRef.current?.setTalk(talkingTo)
+  }, [talkingTo, quality])
+
+  function join(details: JoinDetails) {
+    session.join(details)
+    void askForMic()
+  }
 
   const walking = status.mode === 'walking'
   const vehicleName = CHOICES.find(({ kind }) => kind === status.vehicle)!.english.toLowerCase()
@@ -212,10 +245,52 @@ export default function CityScreen() {
         <span ref={speedRef}>0</span> km/h
       </p>
       <p className="city-help">
-        {walking
-          ? 'W A S D to walk, Shift to run, drag to look around, M for the map'
+        {talking
+          ? 'Hold V to talk. You can keep moving.'
+          : walking
+          ? 'W A S D to walk, Shift to run, E to talk to someone close, drag to look around, M for the map'
           : 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map'}
       </p>
+      {live.stage === 'in' ? (
+        <p className="room-info">
+          <span>{live.online ? <><span className="room-name">Room {live.room} · </span>{live.people} here</> : 'Reconnecting...'}</span>
+          <button type="button" onClick={() => session.leaveRoom()}>Exit</button>
+        </p>
+      ) : alone ? (
+        <p className="room-info">
+          <button type="button" onClick={() => setAlone(false)}>Meet people</button>
+        </p>
+      ) : (
+        <JoinScreen
+          joining={live.stage === 'joining'}
+          problem={live.notice}
+          onJoin={join}
+          onAlone={() => setAlone(true)}
+          onVoiceTest={onVoiceTest}
+        />
+      )}
+      {live.notice && <p className="live-notice" role="status">{live.notice}</p>}
+      {live.request && (
+        <div className="talk-request" role="alertdialog" aria-label="Talk request">
+          {live.request.iAsked ? (
+            <>
+              Asking {live.request.person.name}...
+              <div>
+                <button type="button" onClick={() => session.end()}>Cancel</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <strong>{live.request.person.name}</strong> speaks {LANGUAGES[live.request.person.language]} and wants to talk
+              <div>
+                <button type="button" className="yes" onClick={() => session.answer(true)}>Accept</button>
+                <button type="button" onClick={() => session.answer(false)}>Decline</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {live.partner && <TalkPanel key={live.partner.id} session={session} state={live} partner={live.partner} />}
       {walking && status.canSwitch && (
         <p className="city-prompt">
           <kbd>F</kbd> Get in the {vehicleName}
