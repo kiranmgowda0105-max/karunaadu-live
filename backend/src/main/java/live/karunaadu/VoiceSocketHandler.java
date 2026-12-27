@@ -1,24 +1,34 @@
 package live.karunaadu;
 
 import java.io.IOException;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 
+import jakarta.annotation.PreDestroy;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Receives each player's messages and passes them to the other person in the room. */
+/**
+ * Receives each player's messages and passes them to the other person in the room.
+ * Text messages carry JSON. A binary message is one recorded voice clip.
+ */
 @Component
-public class VoiceSocketHandler extends TextWebSocketHandler {
+public class VoiceSocketHandler extends AbstractWebSocketHandler {
 
 	/** What a browser may send. Fields that a message type doesn't use are null. */
 	record Incoming(String type, String room, String name, String language, String text) {
@@ -30,20 +40,33 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
 	private static final int MAX_NAME = 20;
 	private static final int MAX_TEXT = 500;
 	private static final int SEND_TIME_LIMIT_MS = 10_000;
-	private static final int SEND_BUFFER_BYTES = 2 * 1024 * 1024;
+	private static final int SEND_BUFFER_BYTES = 4 * 1024 * 1024;
 
 	// Keys for the details we keep with each connection.
 	private static final String PLAYER = "player";
 	private static final String ROOM = "room";
 	private static final String NAME = "name";
 	private static final String LANGUAGE = "language";
+	private static final String TRANSLATING = "translating";
 
 	private final RoomRegistry rooms;
 	private final JsonMapper json;
+	private final VoiceTranslator translator;
+	private final TextSafety safety;
 
-	public VoiceSocketHandler(RoomRegistry rooms, JsonMapper json) {
+	// Translating takes seconds, so each clip gets its own light thread.
+	private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
+
+	public VoiceSocketHandler(RoomRegistry rooms, JsonMapper json, VoiceTranslator translator, TextSafety safety) {
 		this.rooms = rooms;
 		this.json = json;
+		this.translator = translator;
+		this.safety = safety;
+	}
+
+	@PreDestroy
+	void stopBackgroundWork() {
+		background.shutdownNow();
 	}
 
 	@Override
@@ -51,6 +74,7 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
 		// Two threads must not write to one connection at once. This wrapper queues them.
 		session.getAttributes().put(PLAYER,
 				new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, SEND_BUFFER_BYTES));
+		session.getAttributes().put(TRANSLATING, new AtomicBoolean());
 	}
 
 	@Override
@@ -73,6 +97,39 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
 			case "text" -> passOnText(player, incoming);
 			default -> sendError(player, "Unknown message type.");
 		}
+	}
+
+	@Override
+	protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
+		WebSocketSession player = player(session);
+		String room = detail(player, ROOM);
+		if (room == null) {
+			sendVoiceFailed(player, "Join a room first.");
+			return;
+		}
+		WebSocketSession partner = rooms.others(room, player).stream().findFirst().orElse(null);
+		if (partner == null) {
+			sendVoiceFailed(player, "Nobody else is here yet.");
+			return;
+		}
+		// One clip at a time. compareAndSet checks and sets the flag in a single step.
+		AtomicBoolean translating = (AtomicBoolean) player.getAttributes().get(TRANSLATING);
+		if (!translating.compareAndSet(false, true)) {
+			sendError(player, "Your last message is still being translated.");
+			return;
+		}
+
+		byte[] bytes = new byte[message.getPayload().remaining()];
+		message.getPayload().get(bytes);
+		send(partner, Map.of("type", "partner-translating"));
+		background.execute(() -> {
+			try {
+				passOnVoice(player, partner, room, bytes);
+			}
+			finally {
+				translating.set(false);
+			}
+		});
 	}
 
 	@Override
@@ -135,9 +192,55 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
 			sendError(player, "Messages must be 1-" + MAX_TEXT + " characters.");
 			return;
 		}
+		if (safety.isAbusive(text)) {
+			sendError(player, "That message was not delivered because it may be abusive.");
+			return;
+		}
 		for (WebSocketSession other : rooms.others(room, player)) {
 			send(other, Map.of("type", "text", "from", detail(player, NAME), "text", text));
 		}
+	}
+
+	private void passOnVoice(WebSocketSession player, WebSocketSession partner, String room, byte[] bytes) {
+		try {
+			AudioClip realVoice = AudioClip.fromBrowser(bytes);
+			String language = detail(player, LANGUAGE);
+			VoiceTranslator.Result result = translator.translate(realVoice, language, detail(partner, LANGUAGE));
+			// Someone may have left while we waited for the translation.
+			if (!rooms.others(room, player).contains(partner)) {
+				throw new VoiceException("Your partner left before the message arrived.");
+			}
+			Map<String, String> voice = new HashMap<>();
+			voice.put("type", "voice");
+			voice.put("from", detail(player, NAME));
+			voice.put("language", language);
+			voice.put("original", result.original());
+			voice.put("translated", result.translated());
+			voice.put("realVoice", dataUrl(realVoice));
+			// In the same language there is no translation, only the real voice.
+			if (result.audio() != realVoice) {
+				voice.put("translatedVoice", dataUrl(result.audio()));
+			}
+			send(partner, voice);
+			send(player, Map.of("type", "voice-sent", "original", result.original(),
+					"translated", result.translated()));
+		}
+		catch (VoiceException e) {
+			voiceFailed(player, partner, e.getMessage());
+		}
+		catch (RuntimeException e) {
+			log.error("Voice message failed", e);
+			voiceFailed(player, partner, "Something went wrong. Please try again.");
+		}
+	}
+
+	private void voiceFailed(WebSocketSession player, WebSocketSession partner, String message) {
+		send(partner, Map.of("type", "partner-idle"));
+		sendVoiceFailed(player, message);
+	}
+
+	private void sendVoiceFailed(WebSocketSession to, String message) {
+		send(to, Map.of("type", "voice-failed", "message", message));
 	}
 
 	/** Tells one player who the other one is. */
@@ -165,6 +268,11 @@ public class VoiceSocketHandler extends TextWebSocketHandler {
 
 	private static String detail(WebSocketSession player, String key) {
 		return (String) player.getAttributes().get(key);
+	}
+
+	/** Packs audio into text that a browser can play directly. */
+	private static String dataUrl(AudioClip clip) {
+		return "data:" + clip.mimeType() + ";base64," + Base64.getEncoder().encodeToString(clip.bytes());
 	}
 
 	private static String clean(String value) {

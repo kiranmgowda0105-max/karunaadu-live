@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { usePlayer } from './usePlayer.ts'
+import { useRecorder } from './useRecorder.ts'
 
 const LANGUAGES = { 'hi-IN': 'Hindi', 'kn-IN': 'Kannada', 'en-IN': 'English' } as const
 type Language = keyof typeof LANGUAGES
@@ -8,9 +10,23 @@ type ServerMessage =
   | { type: 'partner'; name: string; language: Language }
   | { type: 'partner-left' }
   | { type: 'text'; from: string; text: string }
+  | { type: 'partner-translating' }
+  | { type: 'partner-idle' }
+  | {
+      type: 'voice'
+      from: string
+      language: Language
+      original: string
+      translated: string
+      realVoice: string
+      translatedVoice?: string
+    }
+  | { type: 'voice-sent'; original: string; translated: string }
+  | { type: 'voice-failed'; message: string }
   | { type: 'error'; message: string }
 
-type Line = { from: string; text: string }
+// 'text' is in the reader's own language. 'other' is the same message in their partner's.
+type Line = { from: string; text: string; other?: string; realVoice?: string; translatedVoice?: string }
 type Partner = { name: string; language: Language }
 
 export default function TalkRoom() {
@@ -22,7 +38,20 @@ export default function TalkRoom() {
   const [lines, setLines] = useState<Line[]>([])
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
+  const [translating, setTranslating] = useState(false)
+  const [partnerTranslating, setPartnerTranslating] = useState(false)
   const socketRef = useRef<WebSocket | null>(null)
+
+  const sendClip = useCallback((clip: Blob) => {
+    const socket = socketRef.current
+    if (socket?.readyState !== WebSocket.OPEN) return
+    setError('')
+    setTranslating(true)
+    socket.send(clip)
+  }, [])
+
+  const player = usePlayer(setError)
+  const recorder = useRecorder(sendClip, setError)
 
   // Close the connection if this page goes away.
   useEffect(() => () => socketRef.current?.close(), [])
@@ -37,6 +66,33 @@ export default function TalkRoom() {
         break
       case 'partner-left':
         setPartner(null)
+        setPartnerTranslating(false)
+        break
+      case 'partner-translating':
+        setPartnerTranslating(true)
+        break
+      case 'partner-idle':
+        setPartnerTranslating(false)
+        break
+      case 'voice': {
+        const { realVoice, translatedVoice } = message
+        setPartnerTranslating(false)
+        setLines((old) => [
+          ...old,
+          { from: message.from, text: message.translated, other: message.original, realVoice, translatedVoice },
+        ])
+        // Kannada is what people come here to learn, so they hear the real voice before the meaning.
+        if (message.language === 'kn-IN' || !translatedVoice) player.play(realVoice)
+        if (translatedVoice) player.play(translatedVoice)
+        break
+      }
+      case 'voice-sent':
+        setTranslating(false)
+        setLines((old) => [...old, { from: 'You', text: message.original, other: message.translated }])
+        break
+      case 'voice-failed':
+        setTranslating(false)
+        setError(message.message)
         break
       case 'text':
         setLines((old) => [...old, { from: message.from, text: message.text }])
@@ -47,6 +103,16 @@ export default function TalkRoom() {
         setStage((old) => (old === 'joining' ? 'out' : old))
         break
     }
+  }
+
+  /** Turns off the mic and sound, and goes back to the join form. */
+  function reset() {
+    recorder.closeMic()
+    player.stopAll()
+    setStage('out')
+    setPartner(null)
+    setTranslating(false)
+    setPartnerTranslating(false)
   }
 
   function join(event: FormEvent) {
@@ -68,8 +134,7 @@ export default function TalkRoom() {
     socket.onclose = () => {
       if (socketRef.current !== socket) return
       socketRef.current = null
-      setStage('out')
-      setPartner(null)
+      reset()
       setError('Connection lost. Join again.')
     }
   }
@@ -78,10 +143,18 @@ export default function TalkRoom() {
     const socket = socketRef.current
     socketRef.current = null
     socket?.close()
-    setStage('out')
-    setPartner(null)
+    reset()
     setError('')
   }
+
+  // Space and Enter work like holding the button, for people using a keyboard.
+  function onTalkKey(event: KeyboardEvent, action: () => void) {
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    event.preventDefault()
+    if (!event.repeat) action()
+  }
+
+  const talkLabel = recorder.recording ? 'Listening... release to send' : translating ? 'translating...' : 'Hold to talk'
 
   function sendText(event: FormEvent) {
     event.preventDefault()
@@ -131,12 +204,55 @@ export default function TalkRoom() {
             {lines.map((line, index) => (
               <li key={index}>
                 <strong>{line.from}:</strong> {line.text}
+                {line.other && line.other !== line.text && <small> ({line.other})</small>}{' '}
+                {line.realVoice && (
+                  <button type="button" onClick={() => player.play(line.realVoice!)}>
+                    Real voice
+                  </button>
+                )}{' '}
+                {line.translatedVoice && (
+                  <button type="button" onClick={() => player.play(line.translatedVoice!)}>
+                    Translation
+                  </button>
+                )}
               </li>
             ))}
           </ul>
+          {partnerTranslating && partner && <p role="status">{partner.name} spoke, translating...</p>}
+
+          {recorder.micReady ? (
+            <button
+              type="button"
+              className="talk"
+              disabled={!partner || translating}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                recorder.start()
+              }}
+              onPointerUp={recorder.stop}
+              onPointerCancel={recorder.stop}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => onTalkKey(e, recorder.start)}
+              onKeyUp={(e) => onTalkKey(e, recorder.stop)}
+              onBlur={recorder.stop}
+            >
+              {talkLabel}
+            </button>
+          ) : (
+            <button type="button" className="talk" onClick={recorder.openMic}>
+              Turn on mic
+            </button>
+          )}
+          <p>
+            <small>
+              Your voice is sent to Sarvam AI to be translated. We don't save it. Don't share phone numbers or
+              addresses.
+            </small>
+          </p>
+
           <form onSubmit={sendText}>
             <label>
-              Message
+              Or type a message (not translated)
               <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
             </label>
             <button disabled={!partner}>Send</button>

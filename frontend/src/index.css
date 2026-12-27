@@ -32,3 +32,12 @@ button {
 [role='alert'] {
   color: #a3200d;
 }
+
+.talk {
+  width: 100%;
+  padding: 1.25rem;
+  /* Stop phones from scrolling or selecting text while the button is held. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

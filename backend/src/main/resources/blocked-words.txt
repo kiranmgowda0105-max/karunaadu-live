@@ -1,0 +1,30 @@
+# Messages containing these words are not delivered. One word per line.
+# A fluent Kannada and Hindi speaker should review and extend this list.
+fuck
+fucker
+fucking
+motherfucker
+bitch
+bastard
+asshole
+slut
+whore
+cunt
+मादरचोद
+बहनचोद
+भेनचोद
+चूतिया
+चुतिया
+भोसड़ी
+भोसड़ीके
+रंडी
+हरामी
+हरामजादा
+हरामज़ादा
+ಸೂಳೆ
+ಸೂಳೆಮಗ
+ಸೂಳೆಮಗನೆ
+ಸೂಳೇಮಗ
+ಸೂಳೇಮಗನೆ
+ಬೋಳಿಮಗ
+ಬೋಳಿಮಗನೆ

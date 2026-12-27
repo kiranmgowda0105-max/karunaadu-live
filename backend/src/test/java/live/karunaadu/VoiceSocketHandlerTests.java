@@ -3,10 +3,15 @@ package live.karunaadu;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -16,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
@@ -34,6 +41,12 @@ class VoiceSocketHandlerTests {
 	@Autowired
 	private JsonMapper json;
 
+	/** Stands in for the real Sarvam, so tests are free and repeatable. */
+	@MockitoBean
+	private SarvamClient sarvam;
+
+	private static final byte[] WEBM = { 0x1A, 0x45, (byte) 0xDF, (byte) 0xA3, 1, 2, 3 };
+
 	private final List<Client> clients = new ArrayList<>();
 
 	private class Client extends TextWebSocketHandler {
@@ -44,6 +57,7 @@ class VoiceSocketHandlerTests {
 		Client() throws Exception {
 			session = new StandardWebSocketClient().execute(this, "ws://localhost:" + port + "/ws/talk")
 				.get(5, TimeUnit.SECONDS);
+			session.setTextMessageSizeLimit(4 * 1024 * 1024);
 			clients.add(this);
 		}
 
@@ -54,6 +68,10 @@ class VoiceSocketHandlerTests {
 
 		void send(String message) throws Exception {
 			session.sendMessage(new TextMessage(message));
+		}
+
+		void sendVoice(byte[] audio) throws Exception {
+			session.sendMessage(new BinaryMessage(audio));
 		}
 
 		void join(String room, String name, String language) throws Exception {
@@ -134,5 +152,112 @@ class VoiceSocketHandlerTests {
 		}
 		client.join("recovered", "Asha", "hi-IN");
 		client.expect("joined");
+	}
+
+	/** Puts Asha (Hindi) and a partner in one room, with their greetings already read. */
+	private Client[] pair(String room, String partnerLanguage) throws Exception {
+		Client asha = new Client();
+		asha.join(room, "Asha", "hi-IN");
+		asha.expect("joined");
+		Client ravi = new Client();
+		ravi.join(room, "Ravi", partnerLanguage);
+		ravi.expect("joined");
+		ravi.expect("partner");
+		asha.expect("partner");
+		return new Client[] { asha, ravi };
+	}
+
+	@Test
+	void voiceIsTranslatedForThePartner() throws Exception {
+		when(sarvam.transcribe(any(), eq("hi-IN"))).thenReturn("यह कितने का है?");
+		when(sarvam.translate("यह कितने का है?", "hi-IN", "kn-IN")).thenReturn("ಇದು ಎಷ್ಟು?");
+		when(sarvam.speak("ಇದು ಎಷ್ಟು?", "kn-IN")).thenReturn(new AudioClip(new byte[] { 9, 8, 7 }, "audio/mpeg"));
+		Client[] pair = pair("voice", "kn-IN");
+
+		// Bigger than the 8 KB default, to prove the raised limit works.
+		byte[] clip = java.util.Arrays.copyOf(WEBM, 300_000);
+		pair[0].sendVoice(clip);
+
+		pair[1].expect("partner-translating");
+		JsonNode voice = pair[1].expect("voice");
+		assertEquals("Asha", voice.path("from").asString());
+		assertEquals("ಇದು ಎಷ್ಟು?", voice.path("translated").asString());
+		assertEquals("hi-IN", voice.path("language").asString());
+		assertEquals("data:audio/mpeg;base64,CQgH", voice.path("translatedVoice").asString());
+		assertEquals("data:audio/webm;base64," + java.util.Base64.getEncoder().encodeToString(clip),
+				voice.path("realVoice").asString());
+		assertEquals("ಇದು ಎಷ್ಟು?", pair[0].expect("voice-sent").path("translated").asString());
+	}
+
+	@Test
+	void sameLanguagePlaysTheRealVoice() throws Exception {
+		when(sarvam.transcribe(any(), eq("hi-IN"))).thenReturn("नमस्ते");
+		Client[] pair = pair("same", "hi-IN");
+		pair[0].sendVoice(WEBM);
+		pair[1].expect("partner-translating");
+		JsonNode voice = pair[1].expect("voice");
+		assertEquals("data:audio/webm;base64," + java.util.Base64.getEncoder().encodeToString(WEBM),
+				voice.path("realVoice").asString());
+		assertNull(voice.get("translatedVoice"));
+		verify(sarvam, org.mockito.Mockito.never()).translate(any(), any(), any());
+	}
+
+	@Test
+	void undeliverableVoiceTellsBothPlayers() throws Exception {
+		Client[] pair = pair("failed", "kn-IN");
+
+		when(sarvam.transcribe(any(), any())).thenReturn("you BASTARD!");
+		pair[0].sendVoice(WEBM);
+		pair[1].expect("partner-translating");
+		pair[1].expect("partner-idle");
+		pair[0].expect("voice-failed");
+
+		when(sarvam.transcribe(any(), any())).thenThrow(new VoiceException("Sarvam is down"));
+		pair[0].sendVoice(WEBM);
+		pair[1].expect("partner-translating");
+		pair[1].expect("partner-idle");
+		assertEquals("Sarvam is down", pair[0].expect("voice-failed").path("message").asString());
+
+		pair[0].sendVoice(new byte[] { 1, 2, 3 });
+		pair[1].expect("partner-translating");
+		pair[1].expect("partner-idle");
+		pair[0].expect("voice-failed");
+
+		pair[0].send("{\"type\":\"text\",\"text\":\"bitch\"}");
+		pair[0].expect("error");
+		assertNull(pair[1].inbox.poll(300, TimeUnit.MILLISECONDS));
+	}
+
+	@Test
+	void slowTranslationBlocksOnlyASecondClip() throws Exception {
+		CountDownLatch release = new CountDownLatch(1);
+		when(sarvam.transcribe(any(), any())).thenAnswer(call -> {
+			release.await(5, TimeUnit.SECONDS);
+			return "नमस्ते";
+		});
+		Client[] pair = pair("slow", "hi-IN");
+		pair[0].sendVoice(WEBM);
+		pair[1].expect("partner-translating");
+		pair[0].sendVoice(WEBM);
+		pair[0].expect("error");
+		pair[0].send("{\"type\":\"text\",\"text\":\"still here\"}");
+		pair[1].expect("text");
+
+		// The partner leaves while the first clip is still being translated.
+		pair[1].session.close();
+		pair[0].expect("partner-left");
+		release.countDown();
+		pair[0].expect("voice-failed");
+	}
+
+	@Test
+	void voiceNeedsAPartner() throws Exception {
+		Client alone = new Client();
+		alone.sendVoice(WEBM);
+		alone.expect("voice-failed");
+		alone.join("alone", "Asha", "hi-IN");
+		alone.expect("joined");
+		alone.sendVoice(WEBM);
+		alone.expect("voice-failed");
 	}
 }
