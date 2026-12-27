@@ -9,7 +9,7 @@ export type Place = { x: number; y: number; z: number; top: number }
 type Tag = { root: HTMLDivElement; bubble: HTMLDivElement; name: HTMLElement; ask: HTMLButtonElement | null; shown: string }
 
 /** An AI person with a name tag, and perhaps a button. */
-export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string }
+export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string; /** Not held at the edge of the screen when out of sight. */ loose?: boolean }
 
 const point = new THREE.Vector3()
 
@@ -41,7 +41,7 @@ export class Overhead {
       const tag = this.tag(guest.id)
       const bubble = guest.big ? { big: guest.big, small: guest.small, until: Infinity, waiting: false } : null
       this.write(tag, guest.name, guest.state, bubble, guest.button !== null, false, guest.button ?? '')
-      this.place(tag, guest.place, camera, width, height, true, bubble !== null || guest.button !== null)
+      this.place(tag, guest.place, camera, width, height, true, !guest.loose && (bubble !== null || guest.button !== null))
     }
     for (const [id, place] of places) {
       const other = this.roster.players.get(id)

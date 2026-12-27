@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { PLAYER_LOOKS } from '../game/people/looks.ts'
-import { portraits } from '../game/people/portraits.ts'
 import { lastDetails, remember } from './joinDetails.ts'
 import { LANGUAGES, type JoinDetails, type Language } from './messages.ts'
 
@@ -17,7 +16,6 @@ type Props = {
 /** The first tap here also unlocks sound and asks for the mic, because phones demand a tap for both. */
 export default function JoinScreen({ joining, problem, onJoin, onAlone, onVoiceTest, onLook }: Props) {
   const [details, setDetails] = useState(lastDetails)
-  const [pictures] = useState(portraits)
   const change = (part: Partial<JoinDetails>) => setDetails({ ...details, ...part })
 
   function submit(event: FormEvent) {
@@ -66,7 +64,7 @@ export default function JoinScreen({ joining, problem, onJoin, onAlone, onVoiceT
                   onLook(look)
                 }}
               />
-              <img src={pictures[look]} alt="" width={75} height={130} />
+              <img src={`/models/portrait-${look}.webp`} alt="" width={75} height={130} />
               <span>{name}</span>
             </label>
           ))}

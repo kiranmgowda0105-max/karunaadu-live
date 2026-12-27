@@ -115,8 +115,8 @@ function roofThings(kit: CityKit, outline: Point[], top: number, trim: number) {
 /** The red Mangaluru tiles of old Bengaluru homes. */
 function tiledRoof(kit: CityKit, outline: Point[], top: number) {
   const { x, z, turn, width, depth } = mainAxis(outline, middleOf(outline))
-  for (const [up, size, color] of [[0.8, 1.06, 0xa8492f], [1.5, 0.76, 0xb8553a], [2.2, 0.42, 0xc4623f]]) {
-    kit.add('plain', 'roof', x, top + up - 0.7, z, width * size, 1.5, depth * size, color, turn)
+  for (const [up, size, color] of [[0.8, 1.06, 0xffffff], [1.5, 0.76, 0xffffff], [2.2, 0.42, 0xffffff]]) {
+    kit.add('tiles', 'roof', x, top + up - 0.7, z, width * size, 1.5, depth * size, color, turn)
   }
 }
 
@@ -125,7 +125,7 @@ function upstairs(site: Site, levels: number, trim: number, amount: number) {
   const { kit } = site
   const cells = Math.max(1, Math.round(site.width / 3.2))
   const w = site.width / cells
-  const rail = kit.pick([0x4b4350, 0x7a4a34, 0xe9dcc6])
+  const rail = kit.pick([0x565a5c, 0x7a4a34, 0xe9dcc6])
   for (let level = 1; level < Math.min(levels, 5); level++) {
     for (let i = 0; i < Math.min(cells, 8); i++) {
       const across = -site.width / 2 + (i + 0.5) * w
@@ -162,7 +162,7 @@ const FRONT: Partial<Record<Kind, Front>> = {
     }
     // Balconies in tidy columns.
     const columns = Math.min(4, Math.max(1, Math.floor(site.width / 6.4)))
-    const rail = kit.pick([0x4b4350, 0x6f8f8a, 0xe9dcc6])
+    const rail = kit.pick([0x565a5c, 0x6f8f8a, 0xe9dcc6])
     for (let c = 0; c < columns; c++) for (let level = 1; level < Math.min(levels, 7); level++) balcony(site, -site.width / 2 + ((c + 0.5) * site.width) / columns, level * LEVEL + 0.1, 3, trim, rail, (c + level) % 3 === 0)
   },
   office(site, { levels }, trim) {
@@ -194,7 +194,7 @@ const FRONT: Partial<Record<Kind, Front>> = {
     // String lights, tables and umbrellas outside.
     for (let i = 0; i < Math.min(9, w); i++) site.add('glow', 'ball', -w * 0.45 + (i * w * 0.9) / Math.min(8, w - 1), 2.95 - Math.sin((i / 8) * Math.PI) * 0.3, 1.3, 0.12, 0.12, 0.12, 0xffd58a)
     for (const a of w > 7 ? [-0.28, 0.28] : [0.25]) {
-      site.add('plain', 'pole', a * w, 0, 1.25, 0.07, 0.72, 0.07, 0x4b4350)
+      site.add('plain', 'pole', a * w, 0, 1.25, 0.07, 0.72, 0.07, 0x565a5c)
       site.add('plain', 'cylinder', a * w, 0.72, 1.25, 0.75, 0.05, 0.75, 0x9a6b4a)
       for (const s of [-0.6, 0.6]) site.add('plain', 'cylinder', a * w + s, 0, 1.25, 0.34, 0.45, 0.34, kit.pick([0xc8402f, 0x2f7d8a, 0xe8a33d]))
       site.post(a * w, 1.25, 0.5)

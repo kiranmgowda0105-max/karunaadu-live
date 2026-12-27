@@ -8,7 +8,7 @@ import { edgeWater, plantGreens } from '../street/greens.ts'
 import { buildRails } from '../street/rails.ts'
 import { buildMarks, groundOf } from './ground.ts'
 import { CityKit, type Section, type Shared } from './kit.ts'
-import { makeMaterials } from './materials.ts'
+import { DRY_ROAD, makeMaterials } from './materials.ts'
 import { PATCHES, type Patch } from './patches.ts'
 import { AREA_HALF, AREAS } from './plan.ts'
 
@@ -44,7 +44,7 @@ export class City {
       return { patch, x, z, work: null, done: false }
     })
     for (const patch of PATCHES) this.group.add(groundOf(patch, this.shared.paints.materials).group)
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x86a45c }))
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x7c8a56 }))
     field.position.set(350, -0.06, 700)
     this.group.add(field)
   }
@@ -53,8 +53,8 @@ export class City {
   setWet(share: number) {
     const { road } = this.shared.paints.materials
     if (!(road instanceof THREE.MeshStandardMaterial)) return
-    road.roughness = 0.62 - share * 0.4
-    road.envMapIntensity = 0.5 + share * 0.5
+    road.roughness = DRY_ROAD - share * 0.62
+    road.envMapIntensity = 0.6 + share * 0.6
   }
 
   /** Builds what is needed around this place. budget is how many milliseconds it may take. */

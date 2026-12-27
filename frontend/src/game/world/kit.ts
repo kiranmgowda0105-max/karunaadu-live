@@ -16,12 +16,48 @@ const SHAPES = {
   cone: () => new THREE.ConeGeometry(0.5, 1, 9).translate(0, 0.5, 0),
   roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
   dome: () => new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
+  crown: () => makeCrown(),
   ball: () => new THREE.IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0),
   scooterRed: () => parkedScooter(0xb8402f),
   scooterBlue: () => parkedScooter(0x35608f),
   scooterCream: () => parkedScooter(0xe6dcc6),
 }
 export type Shape = keyof typeof SHAPES
+
+/** A round bunch of leaves: flat pictures that look outwards from the surface of a ball. */
+function makeCrown() {
+  const random = seededRandom(909)
+  const [position, normal, uv, color, index]: number[][] = [[], [], [], [], []]
+  const count = 24
+  for (let i = 0; i < count; i++) {
+    // Spread evenly over the ball, then nudged and tilted.
+    const up = 1 - (2 * (i + 0.5)) / count
+    const a = i * 2.4
+    const flat = Math.sqrt(1 - up * up)
+    const out = new THREE.Vector3(Math.cos(a) * flat, up, Math.sin(a) * flat)
+    const facing = out.clone().add(new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(1.1)).normalize()
+    const side = new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).cross(facing).normalize()
+    const over = facing.clone().cross(side)
+    const middle = out.clone().multiplyScalar(0.3 + random() * 0.06)
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const p = middle.clone().addScaledVector(side, s * 0.27).addScaledVector(over, t * 0.27)
+      const n = p.clone().normalize()
+      position.push(p.x, p.y + 0.5, p.z)
+      normal.push(n.x, n.y, n.z)
+      uv.push((s + 1) / 2, (t + 1) / 2)
+      const light = 0.62 + 0.38 * Math.min(1, Math.max(0, p.y + 0.55)) // Darker below, where the crown shades itself.
+      color.push(light, light, light)
+    }
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3)
+  }
+  const crown = new THREE.BufferGeometry()
+  crown.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  crown.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  crown.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  crown.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+  crown.setIndex(index)
+  return crown
+}
 
 type Piece = { matrix: THREE.Matrix4; color: THREE.Color }
 type Quads = { position: number[]; uv: number[] }
@@ -78,7 +114,10 @@ export class CityKit {
     )
     // Low quality leaves out the smallest things, such as fruit and railing posts.
     if (!this.high && material !== 'painted' && Math.max(w, h, d) < 0.95) return
-    this.addMatrix(material, shape, matrix, color)
+    // Leaves are bunches of flat pictures. Stems and garlands are solid.
+    if (material !== 'leaves') this.addMatrix(material, shape, matrix, color)
+    else if (shape === 'ball') this.addMatrix(material, 'crown', matrix, color)
+    else this.addMatrix('plain', shape, matrix, color)
   }
 
   /** A straight stick between two points: wires, ropes and slanted poles. */

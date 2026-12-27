@@ -1,12 +1,13 @@
 import { GLASS, GLOW, ModelBuilder } from '../modelBuilder.ts'
 import { makeSign } from '../signs.ts'
+import { PLAYER_LOOKS } from '../people/looks.ts'
 import { addWheel, DARK, numberPlate, seatedPerson, startModel } from './model.ts'
 
 const BLUE = 0x2a69a5
 const CREAM = 0xf1e6cf
 
 export function makeBus() {
-  const model = startModel(seatedPerson(1.35, -3.6, 0x6b7f96), 0.48)
+  const model = startModel(seatedPerson(1.35, -3.6, PLAYER_LOOKS[0].look), 0.48)
   model.rider.position.x = 0.65 // In India the driver sits on the right.
   const body = new ModelBuilder()
     .rounded(0, 1.05, 0, 2.5, 1.2, 9.4, BLUE, 0.14)

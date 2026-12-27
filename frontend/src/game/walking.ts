@@ -6,8 +6,8 @@ export type Walker = { x: number; z: number; heading: number; speed: number }
 /** forward and right are from -1 to 1, as seen by the camera. */
 export type WalkInput = { forward: number; right: number; run: boolean }
 
-export const WALK_SPEED = 2.4
-export const RUN_SPEED = 6
+export const WALK_SPEED = 1.9
+export const RUN_SPEED = 5
 export const BODY_RADIUS = 0.32
 
 /** Moves the person by dt seconds. cameraYaw decides which way "forward" is. */

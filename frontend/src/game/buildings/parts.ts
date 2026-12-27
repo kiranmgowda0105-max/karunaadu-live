@@ -92,7 +92,7 @@ export function gate(site: Site, across: number, out: number, color: number) {
     site.add('glow', 'ball', across + side * 1.1, 1.72, out, 0.26, 0.26, 0.26, 0xffe0a0)
   }
   // Both halves stand open.
-  for (const side of [-1, 1]) for (const y of [0.25, 0.7, 1.15]) site.add('plain', 'box', across + side * 0.95, y, out - 0.5, 0.05, 0.06, 0.95, 0x4b4350)
+  for (const side of [-1, 1]) for (const y of [0.25, 0.7, 1.15]) site.add('plain', 'box', across + side * 0.95, y, out - 0.5, 0.05, 0.06, 0.95, 0x565a5c)
 }
 
 export function flowerBox(site: Site, across: number, w: number, out = 0.5) {

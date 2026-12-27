@@ -7,14 +7,18 @@ export type LineBook = { lines: Record<string, Line> }
 
 let loading: Promise<LineBook | null> | null = null
 
+export function loadLines() {
+  loading ??= fetch('/api/lines').then((reply) => (reply.ok ? reply.json() : null)).catch(() => null)
+  void loading.then((found) => {
+    if (!found) loading = null // Try again next time.
+  })
+  return loading
+}
+
 export function useLines() {
   const [book, setBook] = useState<LineBook | null>(null)
   useEffect(() => {
-    loading ??= fetch('/api/lines').then((reply) => (reply.ok ? reply.json() : null)).catch(() => null)
-    void loading.then((found) => {
-      if (found) setBook(found)
-      else loading = null // Try again next time.
-    })
+    void loadLines().then((found) => found && setBook(found))
   }, [])
   return book
 }

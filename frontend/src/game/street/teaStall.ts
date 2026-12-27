@@ -13,7 +13,7 @@ export function teaStall(kit: CityKit, x: number, z: number, turn: number) {
   put('box', 0, 0.35, 0, 2.4, 0.65, 1.1, 0x2f7d8a)
   put('box', 0, 1, 0, 2.6, 0.08, 1.25, 0xd9d2c6)
   for (const a of [-0.8, 0.8]) for (const o of [-0.5, 0.5]) put('cylinder', a, 0, o, 0.5, 0.5, 0.12, 0x2a2730)
-  for (const a of [-1.2, 1.2]) for (const o of [-0.52, 0.52]) put('cylinder', a, 1, o, 0.06, 1.35, 0.06, 0x4b4350)
+  for (const a of [-1.2, 1.2]) for (const o of [-0.52, 0.52]) put('cylinder', a, 1, o, 0.06, 1.35, 0.06, 0x565a5c)
   for (let i = 0; i < 6; i++) put('box', -1.25 + i * 0.5, 2.35, 0.1, 0.5, 0.07, 2, i % 2 ? 0xfff3dc : 0xc8402f)
   // Stove, kettle, milk pan, glasses and biscuit jars
   put('box', -0.7, 1.08, 0, 0.6, 0.16, 0.5, 0x3f3a40)

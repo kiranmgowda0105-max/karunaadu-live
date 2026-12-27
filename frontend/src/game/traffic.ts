@@ -51,11 +51,11 @@ export class Traffic {
     const auto = makeAuto()
     const kinds: Kind[] = [
       { models: [auto], cruise: 7, halfWidth: 0.72, nose: 1.4 },
-      { models: [makeScooter(0xb8402f), makeScooter(0x35608f)], cruise: 8.4, halfWidth: 0.42, nose: 0.9 },
+      { models: [makeScooter(0xb8402f, { model: 'Male_Adult_11' }, true), makeScooter(0x35608f, { model: 'Female_Adult_07', female: true }, true)], cruise: 8.4, halfWidth: 0.42, nose: 0.9 },
       { models: [makeCar(0xe9e4da), makeCar(0xb23a3a), makeCar(0x3f6f96), makeCar(0xe9e4da, true)], cruise: 8.8, halfWidth: 0.82, nose: 1.9 },
       { models: [makeCityBus()], cruise: 6.6, halfWidth: 1.25, nose: 4.7, wide: true },
       { models: [makeVan(0xd9a441), makeVan(0x4f8a94)], cruise: 7.2, halfWidth: 0.82, nose: 2.1, wide: true },
-      { models: [makeCycle(0xd9d2c6), makeCycle(0x5f8f6a)], cruise: 3.7, halfWidth: 0.32, nose: 0.85 },
+      { models: [makeCycle({ model: 'Business_Male_07' }), makeCycle({ model: 'Wood_Male_01' })], cruise: 3.7, halfWidth: 0.32, nose: 0.85 },
     ]
     for (let i = 0; i < amount; i++) {
       const kind = kinds[MIX[i % MIX.length]]
@@ -147,6 +147,11 @@ export class Traffic {
   /** Everything people should step away from. */
   heavies(): Heavy[] {
     return this.movers.map(({ spot, speed, halfWidth, nose }) => ({ ...spot, speed, halfWidth, nose }))
+  }
+
+  /** How many vehicles are this close. */
+  near(x: number, z: number, reach: number) {
+    return this.movers.filter(({ spot }) => Math.hypot(spot.x - x, spot.z - z) < reach).length
   }
 
   /** So the player can't drive or walk through traffic. */

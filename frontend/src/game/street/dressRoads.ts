@@ -131,7 +131,7 @@ function roadName(kit: CityKit, edge: Edge, seen: Map<string, number>, free: (x:
     const [px, pz] = [x + dz * (edge.half + 0.5), z - dx * (edge.half + 0.5)]
     if (!free(px, pz, 0.3)) return
     seen.set(english, count + 1)
-    for (const a of [-0.95, 0.95]) kit.add('plain', 'pole', px + dx * a, KERB, pz + dz * a, 0.09, 2.5, 0.09, 0x4b4350)
+    for (const a of [-0.95, 0.95]) kit.add('plain', 'pole', px + dx * a, KERB, pz + dz * a, 0.09, 2.5, 0.09, 0x565a5c)
     kit.post(px, pz, 0.3)
     const text = { kannada: kannada || english, english: kannada ? english : areaAt(x, z).english, paint: '#1f5a43', ink: '#fff6df' }
     const turn = Math.atan2(-dz, dx)
@@ -163,7 +163,7 @@ function wires(kit: CityKit, edge: Edge, start: number, end: number, free: (x: n
         const sag = kit.between(0.35, 0.9)
         const from = last
         const point = (t: number): [number, number, number] => [from.x + (x - from.x) * t + dz * side, y - Math.sin(t * Math.PI) * sag, from.z + (z - from.z) * t - dx * side]
-        for (let s = 0; s < 4; s++) kit.stick('wire', point(s / 4), point((s + 1) / 4), 0.035, 0x2f2a33)
+        for (let s = 0; s < 4; s++) kit.stick('wire', point(s / 4), point((s + 1) / 4), 0.035, 0x2c2d30)
       }
     }
     last = { x, z, along }

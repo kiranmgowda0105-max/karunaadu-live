@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLOW, ModelBuilder } from '../modelBuilder.ts'
+import { PLAYER_LOOKS } from '../people/looks.ts'
 import { addWheel, CHROME, DARK, numberPlate, seatedPerson, startModel } from './model.ts'
 
 /** The body alone, so parked scooters on the street can share it. */
@@ -23,8 +24,8 @@ export function scooterBody(color: number) {
   return body
 }
 
-export function makeScooter(color = 0x2a9696) {
-  const model = startModel(seatedPerson(0.86, 0.18, 0xd9603a, true), 0.24)
+export function makeScooter(color = 0x2a9696, look = PLAYER_LOOKS[0].look, simple = false) {
+  const model = startModel(seatedPerson(0.86, 0.18, look, { helmet: true, simple }), 0.24)
   model.body.add(scooterBody(color).build())
   const lights = new ModelBuilder()
     .add(new THREE.SphereGeometry(0.08, 12, 8), 0, 1.03, -0.53, 0xfff0bd)

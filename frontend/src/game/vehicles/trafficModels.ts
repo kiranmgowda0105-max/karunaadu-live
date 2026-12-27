@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLOW, ModelBuilder } from '../modelBuilder.ts'
 import { makeSign } from '../signs.ts'
+import type { Look } from '../people/looks.ts'
 import { CHROME, DARK, seatedPerson, startModel, type VehicleModel } from './model.ts'
 
 // Vehicles that only drive in traffic. Their windows are dark paint and their wheels are part of
@@ -72,8 +73,8 @@ export function makeVan(color: number) {
 }
 
 /** A plain bicycle with a rider. */
-export function makeCycle(shirt: number) {
-  const model = startModel(seatedPerson(0.86, 0.2, shirt), 0.33)
+export function makeCycle(look: Look) {
+  const model = startModel(seatedPerson(0.86, 0.2, look, { simple: true }), 0.33)
   const frame = 0x2f5f5a
   model.body.add(new ModelBuilder()
     .rod(0, 0.62, -0.06, 0.018, 0.62, frame, { rx: 1.25 }).rod(0, 0.52, -0.14, 0.018, 0.66, frame, { rx: -0.85 })

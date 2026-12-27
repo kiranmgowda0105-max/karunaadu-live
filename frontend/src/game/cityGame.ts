@@ -6,10 +6,12 @@ import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
 import { Ride, type RideStatus } from './fun/ride.ts'
 import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
+import { StreetVoices } from './fun/streetVoices.ts'
 import { Garage, placeToStepOut } from './garage.ts'
 import { Animals } from './people/animals.ts'
-import { CLOTH, isBodyShape } from './people/body.ts'
 import { Crowd, type Member } from './people/crowd.ts'
+import { PLAYER_LOOKS } from './people/looks.ts'
+import { setPictureShare } from './people/models.ts'
 import { Person } from './person.ts'
 import { round, tidyAngle, type PlayerState } from './playerState.ts'
 import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
@@ -18,16 +20,18 @@ import { Sound } from './sound.ts'
 import { Traffic } from './traffic.ts'
 import { SignalPosts } from './street/signalPosts.ts'
 import type { Vehicle } from './vehicles/index.ts'
-import { seatedPerson } from './vehicles/model.ts'
+import { seatedPerson, setRider } from './vehicles/model.ts'
 import { RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { AREAS, areaAt, groundHeight, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
 import type { Roster } from '../live/roster.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
 import { Overhead, type Guest } from '../live/overhead.ts'
-import { FOG_COLOR, makeBackdrop, makeSky, SUN_DIRECTION } from './world/sky.ts'
+import { FOG_COLOR, makeBackdrop, SUN_DIRECTION } from './world/sky.ts'
 
 const STEP = 1 / 60
+const SUNLIGHT = 4
+const EXPOSURE = 0.82
 // India drives on the left. This looks up the main road towards the landmark.
 const START: Place = AREAS[0].arrive
 /** Parked at the kerb, this many metres behind the start. */
@@ -48,7 +52,7 @@ const JOBS: Record<Member['character']['role'], string> = {
 /** What people like to talk about first. Shopkeepers talk about their shop. */
 const TOPICS: Partial<Record<Member['character']['role'], string>> = { student: 'college', office: 'office', uncle: 'room', elder: 'way' }
 const DRY = new THREE.Color(FOG_COLOR)
-const WET = new THREE.Color(0x9c9298)
+const WET = new THREE.Color(0x8f969c)
 
 export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 type Controls = DriveInput & { run: boolean }
@@ -64,7 +68,7 @@ export class CityGame {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
   private readonly follow = new FollowCamera()
-  private readonly sun = new THREE.DirectionalLight(0xffbd80, 3.6)
+  private readonly sun = new THREE.DirectionalLight(0xfff0d6, SUNLIGHT)
   readonly sound = new Sound()
   private readonly quality: QualitySettings
   private readonly city: City
@@ -73,12 +77,13 @@ export class CityGame {
   private readonly animals: Animals
   readonly events: StreetEvents
   readonly ride: Ride
+  readonly voices: StreetVoices
   private readonly signals = new SignalPosts()
   /** Sits in the back of the auto during a trip. */
-  private readonly passenger = seatedPerson(0.62, 0.5, 0x8c1f4a)
+  private readonly passenger = seatedPerson(0.62, 0.5, { model: 'Saree_1', female: true }, { reach: false })
   private lesson: Local | null = null
   private lessonLine: Phrase | null = null
-  private readonly backdrop = makeBackdrop()
+  private readonly backdrop = makeBackdrop(() => this.reflectSky())
   private readonly others: OtherPlayers
   private readonly overhead: Overhead
   private readonly obstacles: ObstacleGrid
@@ -115,6 +120,7 @@ export class CityGame {
     container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster,
     onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
   ) {
+    setPictureShare(quality === 'high' ? 1 : 0.5)
     this.others = new OtherPlayers(roster)
     this.overhead = new Overhead(roster, (id) => this.pressTag(id, onAsk))
     this.quality = QUALITY[quality]
@@ -123,6 +129,7 @@ export class CityGame {
     this.crowd = new Crowd(this.quality.people, this.city.counters, this.city.hangouts)
     this.animals = new Animals(this.quality.dogs, this.quality.cows)
     this.events = new StreetEvents(this.crowd, this.animals, this.city.hangouts, this.city.obstacles, this.sound, quality === 'high')
+    this.voices = new StreetVoices(this.crowd, this.sound)
     this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
     this.garage.find('auto').model.body.add(this.passenger)
     this.container = container
@@ -136,13 +143,13 @@ export class CityGame {
     this.shadowEvery = this.quality.shadowEvery
     this.city.onNew = (part) => void this.renderer.compileAsync(part, this.follow.camera, this.scene)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.1
+    this.renderer.toneMappingExposure = EXPOSURE
     container.append(this.renderer.domElement)
     container.after(this.overhead.root)
 
-    this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.16, this.quality.view)
+    this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.2, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon)
+    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon)
     this.obstacles = this.city.obstacles
     this.follow.snap(START.heading)
     if (saved) this.restore(saved)
@@ -233,6 +240,7 @@ export class CityGame {
 
   /** Moves the player, and the vehicle if they are in one. */
   teleport(place: Place) {
+    this.voices.stop()
     this.events.stop()
     this.ride.cancel()
     this.endLesson()
@@ -249,6 +257,7 @@ export class CityGame {
     if (look === this.character) return
     this.character = look
     this.scene.remove(this.person.root)
+    for (const { model } of this.garage.vehicles) setRider(model.rider, PLAYER_LOOKS[look % PLAYER_LOOKS.length].look)
     this.person = new Person(look)
     this.scene.add(this.person.root)
     this.showRiders()
@@ -283,6 +292,7 @@ export class CityGame {
 
   private pressTag(id: string, onAsk: (id: string) => void) {
     if (id === 'passenger') this.ride.pickUp()
+    else if (id === 'voice') return
     else if (id !== 'local') onAsk(id)
     else if (this.student) this.startLesson(this.student)
   }
@@ -306,6 +316,8 @@ export class CityGame {
 
   endLesson() {
     if (!this.lesson) return
+    const teacher = this.crowd.find(this.lesson.id)
+    if (teacher) teacher.person.pose = teacher.job === 'shop' ? 'serve' : teacher.job === 'group' ? 'listen' : 'rest'
     this.lesson = this.lessonLine = null
     this.crowd.held = null
     this.sound.setQuiet(this.talking)
@@ -315,6 +327,8 @@ export class CityGame {
   /** Shows a phrase above the head of the person who teaches it. */
   sayAbove(line: Phrase | null) {
     this.lessonLine = line
+    const teacher = this.lesson && this.crowd.find(this.lesson.id)
+    if (teacher) teacher.person.pose = line ? 'talk' : 'listen'
   }
 
   private guests(): Guest[] {
@@ -328,6 +342,12 @@ export class CityGame {
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
     if (teacher) tag('local', teacher, null, this.lessonLine)
     else if (this.student) tag('local', this.student, `🗣 Talk to ${this.student.character.name}`)
+    const spoken = this.voices.now
+    // One tag for each person is enough.
+    if (spoken && spoken.who !== this.student) {
+      tag('voice', spoken.who, null)
+      Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${spoken.line.english}`, loose: true })
+    } else if (spoken) Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${spoken.line.english}` })
     return list
   }
 
@@ -366,6 +386,7 @@ export class CityGame {
   }
 
   dispose() {
+    this.closed = true
     this.sound.close()
     this.renderer.setAnimationLoop(null)
     this.resizeWatcher.disconnect()
@@ -436,6 +457,8 @@ export class CityGame {
     const inAuto = this.mode === 'driving' && this.vehicle.kind === 'auto'
     this.ride.update(dt, { x, z, heading, speed: this.vehicle.car.speed }, inAuto, this.talking)
     this.passenger.visible = this.ride.inside
+    this.voices.update(dt, { x, z, heading }, this.talking || this.lesson !== null || this.ride.inside)
+    this.sound.street(dt, this.crowd.near(x, z, 30) / 12, this.traffic.near(x, z, 60) / 8)
     // Walking away ends the lesson.
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
     if (this.lesson && (!teacher || Math.hypot(teacher.x - x, teacher.z - z) > 6)) this.endLesson()
@@ -478,7 +501,7 @@ export class CityGame {
     this.traffic.hideAround(this.follow.camera.position)
     this.moveSun(at)
     this.showWeather()
-    this.backdrop.position.set(at.x, 0, at.z)
+    this.backdrop.group.position.set(at.x, 0, at.z)
     this.city.load(at.x, at.z, 4)
     this.city.showNear(at.x, at.z, this.quality.view)
     this.others.update(dt, groundHeight, this.quality.view, at)
@@ -522,15 +545,8 @@ export class CityGame {
   }
 
   private addLight() {
-    this.scene.add(new THREE.HemisphereLight(0xe2d0f5, 0xc08f6a, 2.1))
-    // Take a picture of our own sky once. Glass, paint, water and the road reflect it.
-    const camera = new THREE.PMREMGenerator(this.renderer)
-    const skyOnly = new THREE.Scene()
-    skyOnly.add(makeSky())
-    this.scene.environment = camera.fromScene(skyOnly, 0.02, 1, 1000).texture
-    this.scene.environmentIntensity = 0.7
-    camera.dispose()
-    freeMemory(skyOnly)
+    this.scene.add(new THREE.HemisphereLight(0xcfdcf0, 0x9a8a74, 1.7))
+    this.reflectSky()
     this.sun.castShadow = true
     this.sun.shadow.mapSize.setScalar(this.quality.shadowSize)
     this.sun.shadow.normalBias = 0.12
@@ -543,6 +559,21 @@ export class CityGame {
     this.scene.add(this.sun, this.sun.target)
   }
 
+  /** Takes a picture of the sky all around. Glass, paint, water and the road reflect it. */
+  private reflectSky() {
+    if (this.closed) return
+    const { sky } = this.backdrop
+    const camera = new THREE.PMREMGenerator(this.renderer)
+    const skyOnly = new THREE.Scene()
+    skyOnly.add(sky.clone())
+    sky.material.uniforms.asLight.value = 1
+    this.scene.environment?.dispose()
+    this.scene.environment = camera.fromScene(skyOnly, 0.02, 1, 1000).texture
+    sky.material.uniforms.asLight.value = 0
+    camera.dispose()
+  }
+  private closed = false
+
   private wetness = 0
   /** Rain makes the light softer, the air thicker and the road shiny. */
   private showWeather() {
@@ -554,11 +585,10 @@ export class CityGame {
     fog.color.lerpColors(DRY, WET, share)
     fog.near = view * 0.16 * (1 - share * 0.6)
     fog.far = view * (1 - share * 0.25)
-    this.sun.intensity = 3.6 * (1 - share * 0.72)
-    this.renderer.toneMappingExposure = 1.1 - share * 0.2
+    this.sun.intensity = SUNLIGHT * (1 - share * 0.72)
+    this.renderer.toneMappingExposure = EXPOSURE - share * 0.12
     this.city.setWet(share)
-    const sky = this.backdrop.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-    sky.material.uniforms.gloom.value = share * 0.85
+    this.backdrop.sky.material.uniforms.gloom.value = share * 0.85
   }
 
   /** Shadows are only drawn near the player, so the sun moves along. Whole steps stop them flickering. */
@@ -586,17 +616,18 @@ function placeOf({ car }: Pick<Vehicle, 'car'> | { car: Walker }): Place {
   return { x: car.x, z: car.z, heading: car.heading }
 }
 
-const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS, CLOTH])
+const SHARED = new Set<THREE.Material>([PAINT, GLOW, GLASS])
 
 /** The graphics card doesn't clean up by itself. */
 function freeMemory(root: THREE.Object3D) {
   root.traverse((part) => {
     if (!(part instanceof THREE.Mesh)) return
-    if (!isBodyShape(part.geometry)) part.geometry.dispose()
+    if (!part.geometry.userData.shared) part.geometry.dispose()
     if (part instanceof THREE.SkinnedMesh) part.skeleton.dispose()
     if (part instanceof THREE.InstancedMesh) part.dispose()
     const materials: THREE.Material[] = Array.isArray(part.material) ? part.material : [part.material]
     for (const material of materials) {
+      if (material.userData.shared) continue // Used again by the next game.
       for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
       if (!SHARED.has(material)) material.dispose()
     }

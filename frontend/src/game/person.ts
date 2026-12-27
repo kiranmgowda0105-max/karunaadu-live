@@ -1,115 +1,120 @@
 import * as THREE from 'three'
-import { ARMS, CHEST, FOREARMS, HEAD, HIPS, makeBody, SHINS, THIGHS } from './people/body.ts'
+import { loadModel, loadMotions } from './people/models.ts'
 import { PLAYER_LOOKS, type Look } from './people/looks.ts'
-import { RUN_SPEED, WALK_SPEED } from './walking.ts'
 
-/** What the arms do while standing still. */
+/** What people do while standing still. */
 export type Pose = 'rest' | 'talk' | 'listen' | 'drink' | 'serve' | 'phone' | 'wave'
 
-/** One person: a body, and the maths that makes it breathe, walk, run and gesture. */
+const MOTION: Record<Pose, string[]> = {
+  rest: ['idle_neutral_01', 'idle_breathe_01'],
+  talk: ['gestic_talk_neutral_01', 'gestic_talk_relaxed_01'],
+  listen: ['gestic_listen_accept_04'],
+  drink: ['drink_idle'],
+  serve: ['gestic_talk_relaxed_01', 'idle_neutral_01'],
+  phone: ['cell_phone_textmessage'],
+  wave: ['wave_01'],
+}
+const WALK = 'walk_neutral_01'
+const RUN = 'run_neutral_01'
+/** How fast the recorded people moved, in metres per second. Playing at the right rate stops the feet from sliding. */
+const RECORDED = { m: { walk: 0.96, run: 3.3 }, f: { walk: 1.15, run: 3.1 } }
+
+/** One person: a realistic body that walks, runs, talks and waits with recorded motions. */
 export class Person {
   readonly root = new THREE.Group()
   pose: Pose = 'rest'
-  private readonly bones: THREE.Bone[]
-  private readonly hipHeight: number
-  private readonly stepSize: number
-  private readonly tall: number
-  private stride = Math.random() * 6
-  private clock = Math.random() * 60
-  private amount = 0
+  private readonly look: Look
+  private readonly choice = Math.floor(Math.random() * 8)
+  private body: Awaited<ReturnType<typeof loadModel>> | null = null
+  private mixer: THREE.AnimationMixer | null = null
+  private readonly actions = new Map<string, THREE.AnimationAction>()
+  private isNear = true
+  private shadow = true
+  private skipped = 0
+  private turn = Math.floor(Math.random() * 3)
 
   /** A number is one of the four player looks. */
   constructor(look: number | Look = 0) {
-    const chosen = typeof look === 'number' ? PLAYER_LOOKS[look % PLAYER_LOOKS.length].look : look
-    const { mesh, bones, long } = makeBody(chosen)
-    this.root.add(mesh)
-    this.bones = bones
-    this.hipHeight = bones[HIPS].position.y
-    // Nobody takes huge steps in a saree.
-    this.stepSize = long ? 0.62 : 1
-    this.tall = chosen.height ?? 1
+    this.look = typeof look === 'number' ? PLAYER_LOOKS[look % PLAYER_LOOKS.length].look : look
+    void this.load().catch((problem) => console.warn('A person could not be loaded.', problem))
+  }
+
+  private async load() {
+    const [body, clips] = await Promise.all([loadModel(this.look.model), loadMotions(this.look.female === true)])
+    this.mixer = new THREE.AnimationMixer(body.body)
+    for (const clip of clips) this.actions.set(clip.name, this.mixer.clipAction(clip))
+    this.body = body
+    this.root.add(body.body)
+    this.showParts()
+  }
+
+  /** Far away a simple body is enough, and it needs no shadow. */
+  detail(distance: number) {
+    const [near, shadow] = [distance < 16, distance < 32]
+    this.skipped = distance < 26 ? 0 : this.skipped
+    this.every = distance < 26 ? 1 : 3
+    if (near === this.isNear && shadow === this.shadow) return
+    this.isNear = near
+    this.shadow = shadow
+    this.showParts()
+  }
+  private every = 1
+
+  private showParts() {
+    if (!this.body) return
+    const { near, far } = this.body
+    near.visible = this.isNear
+    far.visible = !this.isNear
+    near.castShadow = far.castShadow = this.shadow
   }
 
   draw(x: number, y: number, z: number, heading: number, speed: number, dt: number) {
-    const { bones } = this
-    this.clock += dt
     this.root.position.set(x, y, z)
     this.root.rotation.y = heading
+    if (!this.mixer) return
+    // Far away, three pictures share one movement.
+    this.skipped += dt
+    if (++this.turn % this.every !== 0) return
+    const passed = this.skipped
+    this.skipped = 0
 
-    // The stride follows the distance covered, so the feet don't slide. 0 = standing, 1 = running.
-    const running = Math.min(1, Math.max(0, (speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)))
-    // Slow walkers take small steps. Starting and stopping is gradual.
-    this.amount += (Math.min(1, speed / 1.3) - this.amount) * Math.min(1, 10 * dt)
-    const moving = this.amount
-    const pace = Math.min(1, 0.55 + (speed / WALK_SPEED) * 0.45)
-    this.stride += (speed * dt * (3.7 - running * 1.85)) / (this.stepSize * pace * this.tall)
-    const swing = moving * (0.44 + running * 0.42) * this.stepSize * pace
-    const breath = Math.sin(this.clock * 1.7)
-    const still = 1 - moving
-    // Standing people shift their weight from one leg to the other.
-    const sway = Math.sin(this.clock * 0.55) * still
+    const recorded = RECORDED[this.look.female ? 'f' : 'm']
+    const moving = THREE.MathUtils.smoothstep(speed, 0.1, 0.5)
+    const running = THREE.MathUtils.smoothstep(speed, 2, 3.4)
+    const options = MOTION[this.pose]
+    this.play(options[this.choice % options.length], 1 - moving, 1, passed)
+    this.play(WALK, moving * (1 - running), Math.min(2, speed / recorded.walk), passed)
+    this.play(RUN, moving * running, Math.min(1.7, speed / recorded.run), passed)
+    for (const [name, action] of this.actions) if (!this.wanted.has(name)) this.fade(action, 0, passed)
+    this.wanted.clear()
+    this.mixer.update(passed)
+  }
+  private readonly wanted = new Set<string>()
 
-    for (const side of [0, 1]) {
-      const phase = this.stride + side * Math.PI
-      const out = side ? 1 : -1
-      const forward = Math.sin(phase)
-      const lift = Math.max(0, Math.cos(phase))
-      bones[THIGHS[side]].rotation.set(forward * swing + lift * running * 0.35, 0, out * (0.02 + still * 0.025) - sway * 0.02)
-      // The knee bends while the leg swings forward, and stays nearly straight on the ground.
-      bones[SHINS[side]].rotation.x = -(lift ** 1.4) * moving * (0.62 + running * 1.05) * this.stepSize - running * 0.18 - 0.03
-      bones[ARMS[side]].rotation.set(-forward * swing * (0.72 + running * 0.35), 0, out * (0.075 + breath * 0.012 * still + running * 0.08))
-      bones[FOREARMS[side]].rotation.set(0.16 + moving * 0.16 + running * 1.25, 0, -out * running * 0.25)
+  private play(name: string, weight: number, rate: number, dt: number) {
+    const action = this.actions.get(name)
+    if (!action) return
+    this.wanted.add(name)
+    if (weight > 0 && !action.isRunning()) {
+      action.reset().play()
+      action.time = Math.random() * action.getClip().duration // Nobody moves in step with someone else.
+      action.setEffectiveWeight(this.actionsRunning() ? 0.001 : weight)
     }
-    // Hips drop a little at every step and turn against the shoulders.
-    const bounce = Math.abs(Math.cos(this.stride))
-    bones[HIPS].position.y = this.hipHeight - moving * (0.022 + running * 0.03) + bounce * moving * (0.022 + running * 0.05) - still * 0.004
-    bones[HIPS].position.x = sway * 0.018
-    bones[HIPS].rotation.set(0, Math.sin(this.stride) * moving * 0.09, sway * 0.022)
-    bones[CHEST].rotation.set(-moving * 0.035 - running * 0.17 + breath * 0.008, -Math.sin(this.stride) * moving * (0.14 + running * 0.1), -sway * 0.03)
-    bones[HEAD].rotation.set(moving * 0.02 + running * 0.12, Math.sin(this.clock * 0.43) * 0.16 * still, 0)
-    if (still > 0.5 && this.pose !== 'rest') this.gesture(still)
+    if (weight > 0) action.timeScale = rate
+    this.fade(action, weight, dt)
   }
 
-  private gesture(still: number) {
-    const { bones, clock } = this
-    const left = [bones[ARMS[0]].rotation, bones[FOREARMS[0]].rotation]
-    const right = [bones[ARMS[1]].rotation, bones[FOREARMS[1]].rotation]
-    const blend = (rotation: THREE.Euler, x: number, z: number) => rotation.set(x * still, rotation.y, z * still)
-    switch (this.pose) {
-      case 'talk': {
-        // The hands move while speaking, then rest for a moment.
-        const live = Math.max(0, Math.sin(clock * 0.8)) ** 0.5
-        blend(right[0], 0.25 + live * 0.35, 0.12 + live * 0.12)
-        blend(right[1], 0.5 + live * (0.9 + Math.sin(clock * 5) * 0.28), -0.2 * live)
-        blend(left[1], 0.3 + live * (0.5 + Math.sin(clock * 4.2) * 0.2), 0.1)
-        bones[HEAD].rotation.x = Math.sin(clock * 3.1) * 0.06
-        break
-      }
-      case 'listen':
-        bones[HEAD].rotation.x = Math.max(0, Math.sin(clock * 2.2)) * -0.1
-        break
-      case 'drink': {
-        const sip = Math.max(0, Math.sin(clock * 0.6)) ** 3
-        blend(right[0], 0.35 + sip * 0.55, -0.05)
-        blend(right[1], 1.35 + sip * 0.75, -0.3)
-        bones[HEAD].rotation.x = sip * 0.18
-        break
-      }
-      case 'serve':
-        blend(right[0], 0.45 + Math.sin(clock * 1.4) * 0.12, 0.06)
-        blend(right[1], 0.95 + Math.sin(clock * 1.9) * 0.18, -0.12)
-        blend(left[0], 0.42, -0.06)
-        blend(left[1], 0.9, 0.12)
-        break
-      case 'phone':
-        blend(right[0], 0.55, -0.05)
-        blend(right[1], 1.55, -0.35)
-        bones[HEAD].rotation.x = -0.3
-        break
-      case 'wave':
-        blend(right[0], 0.15, 2.45)
-        blend(right[1], 0.2, 0.3 + Math.sin(clock * 9) * 0.4)
-        break
-    }
+  private actionsRunning() {
+    for (const action of this.actions.values()) if (action.isRunning() && action.getEffectiveWeight() > 0.01) return true
+    return false
+  }
+
+  /** Slides from one motion into the next in about a fifth of a second. */
+  private fade(action: THREE.AnimationAction, weight: number, dt: number) {
+    if (!action.isRunning()) return
+    const now = action.getEffectiveWeight()
+    const next = now + (weight - now) * Math.min(1, 9 * dt)
+    if (weight === 0 && next < 0.01) action.stop()
+    else action.setEffectiveWeight(next)
   }
 }

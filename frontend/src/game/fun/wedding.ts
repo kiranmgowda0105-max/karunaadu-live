@@ -100,5 +100,5 @@ export class Wedding {
   }
 }
 
-const festive = ({ look }: Member['character']) => look.top === 'kurta' || look.bottom === 'saree' || look.bottom === 'veshti'
-
+/** Sarees, veshtis and the long kurta suit a wedding best. */
+const festive = ({ look }: Member['character']) => /^(Saree|Veshti|Male_Adult_15)/.test(look.model)

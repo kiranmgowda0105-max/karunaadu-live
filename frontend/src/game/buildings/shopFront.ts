@@ -90,7 +90,7 @@ const FRONTS: Record<Trade, (site: Site, across: number, w: number) => void> = {
   tailor(site, across, w) {
     for (let i = 0; i < 5; i++) site.add('plain', 'box', across - w * 0.3 + i * w * 0.15, 1.1, 0.16, w * 0.11, 1.2, 0.1, [0xb0305a, 0x2f8f7f, 0xe8a33d, 0x5a4a9a, 0xd9573f][i])
     site.add('plain', 'box', across + w * 0.1, 0.7, 0.6, 1.2, 0.07, 0.55, 0x9a6b4a)
-    site.add('plain', 'box', across + w * 0.1, 0, 0.6, 1, 0.7, 0.08, 0x4b4350)
+    site.add('plain', 'box', across + w * 0.1, 0, 0.6, 1, 0.7, 0.08, 0x565a5c)
     site.add('plain', 'box', across + w * 0.1, 0.77, 0.6, 0.44, 0.3, 0.16, 0x26282f)
   },
   books(site, across, w) {

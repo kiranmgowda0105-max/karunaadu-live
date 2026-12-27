@@ -7,7 +7,7 @@ const ENGINES: Record<VehicleKind, { idle: number; top: number; throb: number; l
   bus: { idle: 28, top: 74, throb: 7, loud: 0.17, horn: [236, 298] },
 }
 
-/** All sound is made here from simple waves. There are no sound files. */
+/** Engines, horns, rain, birds and the murmur of the street are made here from simple waves. Only the voices are recordings. */
 export class Sound {
   muted = false
   private quiet = false
@@ -120,24 +120,108 @@ export class Sound {
   /** Falling rain is noise with its sharp part removed. level is from 0 to 1. */
   rain(level: number) {
     if (!this.audio || (!this.drops && level === 0)) return
-    if (!this.drops) {
-      const { audio } = this
-      const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
-      const wave = noise.getChannelData(0)
-      for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1
-      const player = audio.createBufferSource()
-      player.buffer = noise
-      player.loop = true
-      const soft = audio.createBiquadFilter()
-      soft.type = 'bandpass'
-      soft.frequency.value = 1500
-      soft.Q.value = 0.4
-      this.drops = audio.createGain()
-      this.drops.gain.value = 0
-      player.connect(soft).connect(this.drops).connect(this.master)
-      player.start()
-    }
+    this.drops ??= this.noise(1500, 0.4)
     this.drops.gain.setTargetAtTime(level * 0.09, this.audio.currentTime, 0.4)
+  }
+
+  /** An endless rushing sound around one pitch. It starts silent. */
+  private noise(pitch: number, narrow: number) {
+    const audio = this.audio!
+    const noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate)
+    const wave = noise.getChannelData(0)
+    for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1
+    const player = audio.createBufferSource()
+    player.buffer = noise
+    player.loop = true
+    const soft = audio.createBiquadFilter()
+    soft.type = 'bandpass'
+    soft.frequency.value = pitch
+    soft.Q.value = narrow
+    const level = audio.createGain()
+    level.gain.value = 0
+    player.connect(soft).connect(level).connect(this.master)
+    player.start()
+    return level
+  }
+
+  // --- The city around you
+
+  private hum: GainNode | null = null
+  private murmur: GainNode[] = []
+  private babble = 0
+  private surprise = 4
+
+  /** Distant traffic, the murmur of many people, birds and far horns. people and vehicles go from 0 to 1. */
+  street(dt: number, people: number, vehicles: number) {
+    if (!this.audio) return
+    const now = this.audio.currentTime
+    this.hum ??= this.noise(130, 0.5)
+    this.hum.gain.setTargetAtTime(0.07 + 0.13 * Math.min(1, vehicles), now, 0.8)
+    // Three voices-like bands that rise and fall like syllables. Together they sound like far away talking.
+    if (!this.murmur.length) this.murmur = [420, 760, 1250].map((pitch) => this.noise(pitch, 7))
+    if ((this.babble -= dt) <= 0) {
+      this.babble = 0.09 + Math.random() * 0.14
+      const level = 0.05 * Math.min(1, people)
+      this.murmur.forEach((band, i) => band.gain.setTargetAtTime((level * Math.random()) / (1 + i * 0.5), now, 0.05))
+    }
+    if ((this.surprise -= dt) > 0) return
+    this.surprise = 5 + Math.random() * 9
+    const dice = Math.random()
+    if (dice < 0.4 * Math.min(1, vehicles * 2)) for (const pitch of [402, 506]) this.note('triangle', pitch, pitch, 0.012, 0.35)
+    else if (dice < 0.72) this.koel()
+    else for (let i = 0; i < 4; i++) this.note('sine', 3300 + Math.random() * 700, 2700, 0.008, 0.09, i * 0.14)
+  }
+
+  /** The koel, heard all over Bengaluru: "ku-ooo", a little higher each time. */
+  private koel() {
+    for (let i = 0; i < 4; i++) {
+      const pitch = 780 + i * 45
+      this.note('sine', pitch, pitch * 1.06, 0.01, 0.14, i * 0.95)
+      this.note('sine', pitch * 1.12, pitch * 1.5, 0.016, 0.5, i * 0.95 + 0.17)
+    }
+  }
+
+  // --- Voices of people on the street
+
+  private readonly clips = new Map<string, Promise<AudioBuffer | null>>()
+  private voice: { player: AudioBufferSourceNode; level: GainNode; side: StereoPannerNode } | null = null
+  private asked = 0
+
+  /** Plays a recorded voice from a place on the street. Tells how many seconds it takes, or 0 if there is none. */
+  async speak(address: string, loud: number, side: number) {
+    const { audio } = this
+    if (!audio || this.muted) return 0
+    const mine = ++this.asked
+    if (!this.clips.has(address)) {
+      const clip = fetch(address).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
+      this.clips.set(address, clip)
+      void clip.then((found) => found || setTimeout(() => this.clips.delete(address), 60_000)) // Ask again after a minute.
+    }
+    const clip = await this.clips.get(address)!
+    if (!clip || mine !== this.asked || !this.audio) return 0
+    this.voice?.player.stop()
+    const [player, level, pan] = [audio.createBufferSource(), audio.createGain(), audio.createStereoPanner()]
+    player.buffer = clip
+    player.connect(level).connect(pan).connect(this.master)
+    this.voice = { player, level, side: pan }
+    level.gain.value = loud
+    pan.pan.value = side
+    player.start()
+    return clip.duration
+  }
+
+  moveVoice(loud: number, side: number) {
+    if (!this.voice || !this.audio) return
+    this.voice.level.gain.setTargetAtTime(loud, this.audio.currentTime, 0.1)
+    this.voice.side.pan.setTargetAtTime(side, this.audio.currentTime, 0.1)
+  }
+
+  stopVoice() {
+    this.asked++
+    if (!this.voice || !this.audio) return
+    this.voice.level.gain.setTargetAtTime(0, this.audio.currentTime, 0.06)
+    this.voice.player.stop(this.audio.currentTime + 0.3)
+    this.voice = null
   }
 
   /** One beat of a wedding drum. */
@@ -153,10 +237,11 @@ export class Sound {
     this.note('sawtooth', 150, 105, 0.05, 1.1)
   }
 
-  private note(type: OscillatorType, from: number, to: number, loud: number, seconds: number) {
+  private note(type: OscillatorType, from: number, to: number, loud: number, seconds: number, later = 0) {
     if (!this.audio) return
-    const now = this.audio.currentTime
+    const now = this.audio.currentTime + later
     const volume = this.audio.createGain()
+    volume.gain.value = 0 // Silent until its moment comes.
     volume.gain.setValueAtTime(0.0001, now)
     volume.gain.exponentialRampToValueAtTime(loud, now + Math.min(0.08, seconds * 0.1))
     volume.gain.exponentialRampToValueAtTime(0.0001, now + seconds)

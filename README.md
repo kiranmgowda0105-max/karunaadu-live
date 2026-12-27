@@ -2,7 +2,7 @@
 
 **Don't learn Kannada from an app. Learn it from a Kannadiga.**
 
-A browser game set in Bengaluru. Walk or drive through a toy version of the real city, go up to a real person,
+A browser game set in Bengaluru. Walk or drive through a realistic version of the real city, go up to a real person,
 and talk. Each of you speaks your own language and hears the other in yours. Built for the Sarvam Year-End Hackathon 2026.
 
 ## What you can do
@@ -13,7 +13,10 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
   Roads and building outlines come from OpenStreetMap. The areas are joined by shortened roads.
 - **Drive** an auto, a scooter or a city bus among traffic that keeps left and stops at signals.
 - **Take a passenger** in your auto. They say in Kannada where they want to go, and you find it on the map.
-- **Practise three phrases** with a shopkeeper or someone on the street. These people are always marked **AI**.
+- **Practise real situations** with a shopkeeper, a student, an office worker or a neighbour: order tea, bargain, ask the way,
+  rent a room, see a doctor. Speak or type in any of the three languages, and they answer in Kannada. They are always marked **AI**.
+- **Keep your own list** of phrases in *My Kannada*.
+- **Listen to the street.** Walk past people and hear them chat in Kannada, with the meaning above their heads.
 - **Meet the city**: a cow on the road, sudden rain, a wedding procession, a busy tea stall.
 
 ## How Sarvam is used
@@ -23,6 +26,7 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
 | Your voice becomes text | Speech to text | `saaras:v4` |
 | The text is translated between Kannada, Hindi and English | Translate | `sarvam-translate:v1` |
 | The translation is spoken | Text to speech | `bulbul:v4-flash` |
+| AI people answer you | Chat | `sarvam-105b-conversations` |
 
 The key stays on the server, in the `SARVAM_API_KEY` environment variable. Voices are not saved.
 

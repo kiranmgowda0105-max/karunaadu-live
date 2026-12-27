@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLASS, GLOW, ModelBuilder } from '../modelBuilder.ts'
+import { PLAYER_LOOKS } from '../people/looks.ts'
 import { addWheel, CHROME, DARK, numberPlate, seatedPerson, startModel } from './model.ts'
 
 const GREEN = 0x1f7a46
@@ -20,7 +21,7 @@ function curvedRoof(width: number, rise: number, length: number) {
 }
 
 export function makeAuto() {
-  const model = startModel(seatedPerson(0.78, -0.12, 0xb08a4e), 0.25)
+  const model = startModel(seatedPerson(0.78, -0.12, PLAYER_LOOKS[0].look), 0.25)
   const body = new ModelBuilder()
     // Floor, and the green lower body.
     .box(0, 0.36, -0.05, 1.2, 0.08, 1.9, DARK)

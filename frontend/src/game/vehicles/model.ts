@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { ModelBuilder } from '../modelBuilder.ts'
+import type { Look } from '../people/looks.ts'
+import { loadSeated } from '../people/models.ts'
 
 /** Every vehicle model faces north (-z) and stands on y = 0. */
 export type VehicleModel = {
@@ -43,21 +45,46 @@ export function addWheel(model: VehicleModel, x: number, z: number, width: numbe
   if (steers) model.front.push(holder)
 }
 
-/** Someone sitting with their hands on the handlebar. y is the top of the seat. */
-export function seatedPerson(y: number, z: number, shirt: number, helmet = false) {
-  const skin = 0x8d5a3b
-  const person = new ModelBuilder()
-    .rounded(0, y + 0.3, z, 0.42, 0.6, 0.26, shirt, 0.1)
-    .ball(0, y + 0.78, z - 0.02, 0.15, skin)
-    .rod(0, y + 0.62, z, 0.06, 0.12, skin)
-  for (const x of [-0.13, 0.13]) {
-    person.rounded(x, y + 0.03, z - 0.24, 0.17, 0.17, 0.52, 0x3b4766, 0.06)
-    person.rounded(x, y - 0.2, z - 0.46, 0.14, 0.44, 0.15, 0x3b4766, 0.05)
-    person.rounded(x * 1.9, y + 0.36, z - 0.22, 0.1, 0.1, 0.52, shirt, 0.04, { rx: -0.35 })
+export type Rider = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+type Seat = { reach?: boolean; helmet?: boolean; /** Traffic uses a simpler body. */ simple?: boolean }
+
+/** Someone sitting with their hands on the handlebar. y is the top of the seat. The body appears once it is loaded. */
+export function seatedPerson(y: number, z: number, look: Look, { reach = true, helmet = false, simple = false }: Seat = {}): Rider {
+  const material = new THREE.MeshStandardMaterial({ alphaTest: 0.4, roughness: 0.86, side: THREE.DoubleSide })
+  const rider: Rider = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]), material)
+  rider.position.set(0, y + 0.1, z)
+  rider.castShadow = true
+  if (helmet) {
+    const shell = new ModelBuilder().add(new THREE.SphereGeometry(0.155, 16, 10, 0, Math.PI * 2, 0, 1.9).scale(0.92, 1, 1.1), 0, 0, 0, 0xe8e4da, { rx: 0.25 }).build()
+    shell.name = 'helmet'
+    rider.add(shell)
   }
-  if (helmet) person.add(new THREE.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, 1.9), 0, y + 0.8, z, 0xf0ebe0)
-  else person.add(new THREE.SphereGeometry(0.162, 12, 6, 0, Math.PI * 2, 0, 1.4), 0, y + 0.8, z + 0.01, 0x231b1c, { rx: 0.35 })
-  return person.build()
+  rider.userData.seat = { reach, simple }
+  setRider(rider, look)
+  return rider
+}
+
+/** Changes who sits there. Copies of the vehicle share the shape, so they change too. */
+export function setRider(person: THREE.Object3D, look: Look) {
+  if (!person.userData.seat) return
+  const rider = person as Rider
+  const { reach, simple } = rider.userData.seat as Seat
+  rider.userData.model = look.model
+  loadSeated(look.model, look.female === true, reach === true).then(({ near, far, map, crown }) => {
+    if (rider.userData.model !== look.model) return // Changed again while loading.
+    const shape = simple ? far : near
+    for (const name of ['position', 'normal', 'uv']) rider.geometry.setAttribute(name, shape.getAttribute(name))
+    rider.geometry.setIndex(shape.index)
+    rider.geometry.computeBoundingSphere()
+    rider.material.map = map
+    rider.material.needsUpdate = true
+    const helmet = rider.getObjectByName('helmet') as THREE.Mesh | undefined
+    if (!helmet) return
+    // Move the shape, not the object, so copies follow.
+    const [to, was] = [new THREE.Vector3(crown.x, crown.y + 0.1, crown.z - 0.02), (rider.userData.crown as THREE.Vector3 | undefined) ?? new THREE.Vector3()]
+    helmet.geometry.translate(to.x - was.x, to.y - was.y, to.z - was.z)
+    rider.userData.crown = to
+  }).catch((problem) => console.warn('A rider could not be loaded.', problem))
 }
 
 /** A made-up number plate. District 00 does not exist, so it can't be anyone's real number. */

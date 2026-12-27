@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { Person } from '../game/person.ts'
 import { Vehicle } from '../game/vehicles/index.ts'
+import { PLAYER_LOOKS } from '../game/people/looks.ts'
+import { setRider } from '../game/vehicles/model.ts'
 import type { VehicleKind } from '../game/driving.ts'
 import type { Roster } from './roster.ts'
 
@@ -31,7 +33,9 @@ export class OtherPlayers {
       const spot = other.track.at(now)
       const ground = groundHeight(spot.x, spot.z)
       body.height += (ground - body.height) * Math.min(1, 14 * dt)
-      const near = Math.hypot(spot.x - from.x, spot.z - from.z) < view
+      const distance = Math.hypot(spot.x - from.x, spot.z - from.z)
+      const near = distance < view
+      body.person.detail(distance)
       const driving = other.mode === 'driving' && other.vehicle !== ''
 
       body.person.root.visible = near && !driving
@@ -61,6 +65,7 @@ export class OtherPlayers {
     let vehicle = body.vehicles.get(kind)
     if (!vehicle) {
       vehicle = new Vehicle(kind, 0, 0, 0)
+      setRider(vehicle.model.rider, PLAYER_LOOKS[body.look % PLAYER_LOOKS.length].look)
       body.vehicles.set(kind, vehicle)
       this.group.add(vehicle.model.root)
     }

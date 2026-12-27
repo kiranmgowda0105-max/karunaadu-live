@@ -105,7 +105,7 @@ export class Crowd {
       const far = Math.hypot(me.x - player.x, me.z - player.z)
       me.person.root.visible = far < Math.min(view, 105)
       if (!me.person.root.visible) continue
-      for (const part of me.person.root.children) part.castShadow = far < 32
+      me.person.detail(far)
       me.person.draw(me.x, me.height, me.z, me.heading, me.speed < 0.08 ? 0 : me.speed, dt)
     }
   }
@@ -122,9 +122,19 @@ export class Crowd {
     }
   }
 
+  /** Groups of people who stand together and can chat. */
+  standing() {
+    return this.groups.filter((crew) => crew.place && !crew.members.some((me) => me.id === this.held)).map((crew) => crew.members)
+  }
+
   /** People on the road, so drivers stop for them. */
   onRoad(): Thing[] {
     return this.members.filter((me) => !me.hidden && (me.crossing > 0 || me.guide?.onRoad)).map(({ x, z }) => ({ x, z, r: 0.5 }))
+  }
+
+  /** How many people are this close. */
+  near(x: number, z: number, reach: number) {
+    return this.members.filter((me) => !me.hidden && Math.hypot(me.x - x, me.z - z) < reach).length
   }
 
   find(id: string | null) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-// Every picture in the game is drawn here in code. Nothing is downloaded.
+// Pictures drawn here in code: windows of all kinds, and leaves. Photos of real surfaces are in photos.ts.
 
 export type FacadeStyle = 'flats' | 'old' | 'office' | 'apartment' | 'stone'
 
@@ -77,12 +77,12 @@ type DrawWindow = (pen: Pen, glow: Pen, x: number, y: number, lit: boolean, rand
 function pane(pen: Pen, glow: Pen, x: number, y: number, w: number, h: number, lit: boolean, random: () => number) {
   const glass = pen.createLinearGradient(x, y, x, y + h)
   if (lit) {
-    glass.addColorStop(0, '#ffd890')
-    glass.addColorStop(1, '#f0a95a')
+    glass.addColorStop(0, '#d9c49a')
+    glass.addColorStop(1, '#a88a5c')
   } else {
-    glass.addColorStop(0, '#5a5470')
-    glass.addColorStop(0.5, '#39394f')
-    glass.addColorStop(1, '#2b2c3e')
+    glass.addColorStop(0, '#56646f')
+    glass.addColorStop(0.5, '#37424c')
+    glass.addColorStop(1, '#262d35')
   }
   pen.fillStyle = glass
   pen.fillRect(x, y, w, h)
@@ -181,7 +181,7 @@ const DRAW: Record<FacadeStyle, DrawWindow> = {
     pen.fillRect(x, y, CELL, CELL)
     pane(pen, glow, x + 6, y + 30, 118, 186, lit, random)
     pane(pen, glow, x + 132, y + 30, 118, 186, lit && random() < 0.7, random)
-    pen.fillStyle = 'rgba(255,190,150,.16)' // Sunset reflected in the glass
+    pen.fillStyle = 'rgba(200,220,240,.16)' // Sky reflected in the glass
     pen.beginPath()
     pen.moveTo(x + 6, y + 150)
     pen.lineTo(x + 250, y + 60)
@@ -226,104 +226,33 @@ function stainWalls(pen: Pen, size: number, random: () => number, amount: number
   }
 }
 
-/** Worn asphalt: speckled stones, faded tyre tracks, cracks and old patches. Covers 12 x 12 metres. */
-export function makeAsphalt() {
-  const size = 1024
+/** A bunch of small leaves on a see-through background. Every tree is made of many of these. */
+export function makeLeaves() {
+  const size = 256
   const { canvas, pen } = makeCanvas(size, size)
-  const random = seededRandom(4242)
-  pen.fillStyle = '#625c5e'
+  const random = seededRandom(515)
+  // The see-through parts are green too, or the edges of the leaves would look dark.
+  pen.fillStyle = 'rgba(150,150,150,0.004)'
   pen.fillRect(0, 0, size, size)
-  for (let i = 0; i < 26000; i++) {
-    const shade = random()
-    pen.fillStyle = shade < 0.5 ? 'rgba(30,26,36,.35)' : shade < 0.93 ? 'rgba(150,138,140,.28)' : 'rgba(215,200,190,.4)'
-    const s = 1 + random() * 2.4
-    pen.fillRect(random() * size, random() * size, s, s)
-  }
-  // Everything big is repeated on every side, so the picture has no visible edges when tiled.
-  const tiled = (draw: () => void) => {
-    for (const dx of [-size, 0, size]) {
-      for (const dy of [-size, 0, size]) {
-        pen.save()
-        pen.translate(dx, dy)
-        draw()
-        pen.restore()
-      }
-    }
-  }
-  for (let i = 0; i < 16; i++) {
-    const [x, y, r, dark] = [random() * size, random() * size, 60 + random() * 170, random() < 0.55]
-    tiled(() => {
-      const spot = pen.createRadialGradient(x, y, 0, x, y, r)
-      spot.addColorStop(0, dark ? 'rgba(38,32,44,.3)' : 'rgba(170,150,145,.2)')
-      spot.addColorStop(1, 'rgba(0,0,0,0)')
-      pen.fillStyle = spot
-      pen.fillRect(x - r, y - r, r * 2, r * 2)
-    })
-  }
-  for (let i = 0; i < 9; i++) {
-    let [x, y] = [random() * size, random() * size]
-    const points = [[x, y]]
-    for (let step = 0; step < 14; step++) points.push([(x += (random() - 0.45) * 50), (y += (random() - 0.4) * 50)])
-    tiled(() => {
-      pen.strokeStyle = 'rgba(26,22,30,.7)'
-      pen.lineWidth = 2
-      pen.beginPath()
-      points.forEach(([px, py], n) => (n ? pen.lineTo(px, py) : pen.moveTo(px, py)))
-      pen.stroke()
-    })
-  }
-  return toTexture(canvas)
-}
-
-/** Interlocking footpath tiles, some darker and some broken. Covers 3 x 3 metres. */
-export function makeTiles() {
-  const size = 512
-  const { canvas, pen } = makeCanvas(size, size)
-  const random = seededRandom(99)
-  const [columns, rows] = [6, 12]
-  const [w, h] = [size / columns, size / rows]
-  pen.fillStyle = '#8f7f70'
-  pen.fillRect(0, 0, size, size)
-  for (let row = 0; row < rows; row++) {
-    for (let column = -1; column < columns; column++) {
-      const x = column * w + (row % 2 ? w / 2 : 0)
-      const light = 222 + ((row * 7 + ((column + columns) % columns) * 13) % 5) * 7
-      pen.fillStyle = `rgb(${light},${light - 8},${light - 20})`
-      pen.fillRect(x + 2, row * h + 2, w - 4, h - 4)
-      if (column === columns - 1 && row % 2) pen.fillRect(x - size + 2, row * h + 2, w - 4, h - 4)
-    }
-  }
-  for (let i = 0; i < 1800; i++) {
-    pen.fillStyle = `rgba(90,70,60,${random() * 0.2})`
-    const s = 1 + random() * 4
-    pen.fillRect(random() * size, random() * size, s, s)
-  }
-  return toTexture(canvas)
-}
-
-/** Soft light and dark patches, used for grass and to dirty plain walls a little. */
-export function makeBlotches(strength: number, speckles: number) {
-  const size = 512
-  const { canvas, pen } = makeCanvas(size, size)
-  const random = seededRandom(31)
-  pen.fillStyle = '#f0ece6'
-  pen.fillRect(0, 0, size, size)
-  for (let i = 0; i < 70; i++) {
-    const [x, y, r] = [random() * size, random() * size, 20 + random() * 90]
-    const dark = random() < 0.6
-    for (const dx of [-size, 0, size]) {
-      for (const dy of [-size, 0, size]) {
-        const spot = pen.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r)
-        spot.addColorStop(0, dark ? `rgba(80,65,60,${strength})` : `rgba(255,255,250,${strength})`)
-        spot.addColorStop(1, 'rgba(0,0,0,0)')
-        pen.fillStyle = spot
-        pen.fillRect(x + dx - r, y + dy - r, r * 2, r * 2)
-      }
-    }
-  }
-  for (let i = 0; i < speckles; i++) {
-    pen.fillStyle = random() < 0.5 ? 'rgba(60,70,30,.16)' : 'rgba(255,255,220,.13)'
-    pen.fillRect(random() * size, random() * size, 1.5, 1.5 + random() * 2)
+  for (let i = 0; i < 230; i++) {
+    const a = random() * Math.PI * 2
+    const far = Math.sqrt(random()) * 104
+    const light = 110 + (i / 230) * 100 + random() * 45 // The last leaves are on top, in the light.
+    pen.save()
+    pen.translate(128 + Math.cos(a) * far, 128 + Math.sin(a) * far)
+    pen.rotate(random() * 6.3)
+    pen.fillStyle = `rgb(${light},${light},${light * 0.88})`
+    pen.beginPath()
+    pen.moveTo(-13, 0)
+    pen.quadraticCurveTo(0, -8, 14, 0)
+    pen.quadraticCurveTo(0, 8, -13, 0)
+    pen.fill()
+    pen.strokeStyle = `rgba(60,60,50,.35)`
+    pen.beginPath()
+    pen.moveTo(-12, 0)
+    pen.lineTo(12, 0)
+    pen.stroke()
+    pen.restore()
   }
   return toTexture(canvas)
 }

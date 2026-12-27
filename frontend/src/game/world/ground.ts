@@ -7,9 +7,9 @@ import type { Patch } from './patches.ts'
 import { edgesOf } from '../street/dressRoads.ts'
 import { areaAt, AREAS, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, KERB, ROAD_TOP, SPEED_BREAKERS } from './plan.ts'
 
-const PAINT = 0xe9dcc4
+const PAINT = 0xe8e6de
 /** Shapes are triangles, so ask for one flat colour per area: warm earth, or paving in busy places. */
-const EARTH: Record<Patch['id'], number> = { centre: 0xb9c48a, mgroad: 0xd8c8ac, indiranagar: 0xd6c4a4, koramangala: 0xd9c4a2, hsr: 0xb3c080, majestic: 0xd2bfa6 }
+const EARTH: Record<Patch['id'], number> = { centre: 0xf0f0cc, mgroad: 0xe2d8ca, indiranagar: 0xe0d2bc, koramangala: 0xe2d2ba, hsr: 0xf0f0c8, majestic: 0xd8ccbc }
 
 type Paints = Record<MaterialName, THREE.Material>
 
@@ -26,10 +26,10 @@ export function groundOf(patch: Patch, paints: Paints): Section {
   }
   group.add(
     layer(patch.roads, ROAD_TOP, paints.road),
-    layer(patch.paths, KERB, tinted('paving', 0xe6d3b6)),
+    layer(patch.paths, KERB, tinted('paving', 0xf2e6d6)),
     layer(patch.land, KERB - 0.02, tinted(patch.id === 'centre' || patch.id === 'hsr' ? 'grass' : 'paving', EARTH[patch.id])),
-    layer(patch.green, KERB + 0.01, tinted('grass', 0x9cbf68)),
-    layer(patch.water, 0.06, tinted('water', 0x2c6076)),
+    layer(patch.green, KERB + 0.01, tinted('grass', 0xe6f5c4)),
+    layer(patch.water, 0.06, tinted('water', 0x3c5a58)),
     kerbs(patch),
   )
   const { x, z } = AREAS.find((area) => area.id === patch.id)!
@@ -63,7 +63,7 @@ function kerbs(patch: Patch) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
   // The normals above are already right, so don't let Three.js turn them for the back side.
-  const material = new THREE.MeshLambertMaterial({ color: 0xe9dfcf, side: THREE.DoubleSide })
+  const material = new THREE.MeshLambertMaterial({ color: 0xb9b3a8, side: THREE.DoubleSide })
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
   }

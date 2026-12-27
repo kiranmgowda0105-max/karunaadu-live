@@ -1,7 +1,7 @@
 import type { CityKit } from '../world/kit.ts'
 import { AREAS, groundHeight, type AreaId } from '../world/plan.ts'
 
-const METAL = 0x4b4350
+const METAL = 0x565a5c
 
 /** A street light that leans over the road. toX and toZ point towards the road. */
 export function lamp(kit: CityKit, x: number, z: number, toX: number, toZ: number) {

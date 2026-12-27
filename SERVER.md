@@ -33,6 +33,10 @@ A live game needs that, because the server must tell you things you did not ask 
 | `TextSafety` | The guard | Stops messages with words from `blocked-words.txt` |
 | `VoiceLimiter` | The cashier | Stops us from spending too much Sarvam credit |
 | `KannadaLines` | The phrase book | Gives the page the fixed Kannada lines, and makes the voice of each line once |
+| `AiTalkController` | The AI desk | Receives what you say to an AI person, as text or voice |
+| `AiTalk` | The AI person's memory | Remembers the last few messages, asks Sarvam's chat model for an answer, and uses a prepared line if that fails |
+| `KannadaSpelling` | The spelling helper | Writes Kannada words in English letters when the AI forgot to |
+| `BigFiles` | The storeroom | Lets browsers keep the 3D people and photos for a week |
 
 ## What happens, step by step
 
@@ -79,10 +83,17 @@ Only your partner gets these messages, never the rest of the room. If you both s
 ### 6. You learn a phrase from an AI person
 
 AI people are not players, and the server does not track them. Each browser draws its own crowd, always marked "AI".
-Their words come from one file, `kannada-lines.json`.
-The first time anyone listens to a line, the server asks Sarvam for the voice and keeps it in memory.
-After that everyone gets the same copy, so each line costs credit only once until the server restarts.
-A page can only ask for a line by its name. It can never send its own text to be spoken.
+
+1. You press E. The page asks for a talk about one of the situations in `situations.json`, such as ordering tea or meeting a doctor.
+2. You speak or type. A voice first goes through speech to text.
+3. `AiTalk` sends the situation and the last 8 messages to Sarvam's chat model. It asks for a fixed form:
+   the Kannada words, how to say them, and the meaning.
+4. The answer is spoken in Kannada. If Sarvam fails, a prepared line is used, so the person never stays silent.
+
+People chatting on the street, sellers and passengers use prepared lines from `kannada-lines.json`.
+The first time anyone hears a line, the server asks Sarvam for the voice.
+On our own computer it also writes the voice to `src/main/resources/voices`. Commit that folder, and the live server never pays for it again.
+A page can only ask for a prepared line by its name. It can never send its own text to be spoken.
 
 ## Two people at the same moment: why nothing breaks
 
@@ -149,5 +160,5 @@ Every talk has Block, Report and Leave. The words are checked before delivery, b
 Nobody can talk to you unless you accept. The word list is simple, so it will miss some things. A stronger check would be the next step.
 
 **10. What does the AI decide?**
-Nothing about the game. Sarvam only turns speech into text, translates it, and speaks it.
+Nothing about the game. Sarvam turns speech into text, translates it, speaks it, and writes what AI people answer.
 The server decides requests, who is busy and who is connected, with plain code that we can explain line by line.
