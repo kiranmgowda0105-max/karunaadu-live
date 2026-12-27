@@ -57,7 +57,8 @@ export class SignSheet {
   constructor(scale = 1) {
     this.canvas.width = COLUMNS * SLOT_W * scale
     this.canvas.height = ROWS * SLOT_H * scale
-    this.pen = this.canvas.getContext('2d')!
+    // Kept in normal memory, because reading it back from the graphics card stops the game for a moment.
+    this.pen = this.canvas.getContext('2d', { willReadFrequently: true })!
     this.pen.scale(scale, scale)
   }
 
@@ -81,7 +82,8 @@ export class SignSheet {
     let index = this.slots.get(key)
     if (index === undefined) {
       index = this.slots.size
-      if (index >= COLUMNS * ROWS) throw new Error('The sign sheet is full')
+      // Full: reuse an old sign. That is better than stopping the game.
+      if (index >= COLUMNS * ROWS) index %= COLUMNS * ROWS
       this.slots.set(key, index)
       this.pen.save()
       this.pen.translate((index % COLUMNS) * SLOT_W, Math.floor(index / COLUMNS) * SLOT_H)

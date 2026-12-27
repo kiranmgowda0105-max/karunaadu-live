@@ -29,6 +29,8 @@ export class City {
   /** Where shopkeepers stand, and where people wait or drink tea. */
   readonly counters: Counter[] = []
   readonly hangouts: Hangout[] = []
+  /** Called for every new square before it is seen, so its paint can be prepared early. */
+  onNew: (part: THREE.Object3D) => void = () => {}
   private readonly shared: Shared
   private readonly signMaterial: THREE.MeshBasicMaterial
   private readonly sections: Section[] = []
@@ -94,6 +96,7 @@ export class City {
       section.group.visible = false
       this.group.add(section.group)
       this.sections.push(section)
+      this.onNew(section.group)
       yield
     }
     yield* this.obstacles.add(kit.obstacles)

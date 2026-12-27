@@ -110,6 +110,18 @@ export class Crowd {
     }
   }
 
+  /** Fewer walkers, for a device that is too slow. */
+  thin(share: number) {
+    let extra = Math.floor(this.members.length * (1 - share))
+    for (let i = this.members.length - 1; i >= 0 && extra > 0; i--) {
+      const me = this.members[i]
+      if (me.job !== 'walk' || me.guide || me.id === this.held) continue
+      this.group.remove(me.person.root)
+      this.members.splice(i, 1)
+      extra--
+    }
+  }
+
   /** People on the road, so drivers stop for them. */
   onRoad(): Thing[] {
     return this.members.filter((me) => !me.hidden && (me.crossing > 0 || me.guide?.onRoad)).map(({ x, z }) => ({ x, z, r: 0.5 }))

@@ -133,6 +133,12 @@ export class Traffic {
     })
   }
 
+  /** Fewer vehicles, for a device that is too slow. */
+  thin(share: number) {
+    const keep = Math.ceil(this.movers.length * share)
+    for (const { body } of this.movers.splice(keep)) this.group.remove(body)
+  }
+
   /** A bus waiting right behind you must not fill the whole screen. */
   hideAround(eye: THREE.Vector3) {
     for (const me of this.movers) me.body.visible = !circlesOf(me).some(({ x, z, r }) => Math.hypot(x - eye.x, z - eye.z) < r + 0.7)

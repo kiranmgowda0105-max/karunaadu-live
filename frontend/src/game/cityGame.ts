@@ -104,6 +104,10 @@ export class CityGame {
   private talking = false
   private sharpness: number
   private slowness = 0
+  /** How many times the game has made itself lighter. */
+  private relief = 0
+  private shadowEvery: number
+  private pictures = 0
   private unusedTime = 0
 
   constructor(
@@ -127,6 +131,9 @@ export class CityGame {
     this.sharpness = Math.min(devicePixelRatio, this.quality.pixelRatio)
     this.renderer.setPixelRatio(this.sharpness)
     this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.autoUpdate = false
+    this.shadowEvery = this.quality.shadowEvery
+    this.city.onNew = (part) => void this.renderer.compileAsync(part, this.follow.camera, this.scene)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.1
     container.append(this.renderer.domElement)
@@ -375,14 +382,27 @@ export class CityGame {
     this.draw(dt, this.unusedTime / STEP)
   }
 
-  /** If frames stay slow for about two seconds, draw fewer pixels. Smooth matters more than sharp. */
+  /** If pictures stay slow for about two seconds, make one thing lighter. Smooth matters more than pretty. */
   private keepSmooth(dt: number) {
     if (dt >= 0.1) return // The tab was hidden or the city was loading.
-    this.slowness = Math.max(0, this.slowness + (dt > 1 / 45 ? dt : -dt * 2))
-    if (this.slowness < 2 || this.sharpness <= 0.7) return
+    this.slowness = Math.max(0, this.slowness + (dt > 1 / this.quality.target ? dt : -dt * 2))
+    if (this.slowness < 2) return
     this.slowness = 0
-    this.sharpness = Math.max(0.7, this.sharpness * 0.85)
-    this.renderer.setPixelRatio(this.sharpness)
+    // First fewer pixels, then fewer people and vehicles, then rarer shadows, then even fewer pixels.
+    if (this.sharpness > 1) this.setSharpness(Math.max(1, this.sharpness * 0.8))
+    else if (this.relief < 2) {
+      this.crowd.thin(0.7)
+      this.traffic.thin(0.7)
+      this.relief++
+    } else if (this.relief === 2) {
+      this.shadowEvery = 4
+      this.relief++
+    } else if (this.sharpness > 0.7) this.setSharpness(Math.max(0.7, this.sharpness * 0.85))
+  }
+
+  private setSharpness(sharpness: number) {
+    this.sharpness = sharpness
+    this.renderer.setPixelRatio(sharpness)
   }
 
   /** Traffic sees the player and all three of their vehicles, and stops for them. */
@@ -460,6 +480,7 @@ export class CityGame {
     const { car } = this.vehicle
     this.sound.drive(kind, Math.abs(car.speed) / VEHICLES[kind].topSpeed, driving ? car.pedal : 0, driving)
     if (!driving) this.sound.footsteps(now.speed * dt)
+    this.renderer.shadowMap.needsUpdate = this.pictures++ % this.shadowEvery === 0
     this.renderer.render(this.scene, this.follow.camera)
   }
 
@@ -503,6 +524,7 @@ export class CityGame {
     this.sun.castShadow = true
     this.sun.shadow.mapSize.setScalar(this.quality.shadowSize)
     this.sun.shadow.normalBias = 0.12
+    this.sun.shadow.radius = 2.5
     this.sun.shadow.bias = -0.0015
     const view = this.sun.shadow.camera
     view.left = view.bottom = -this.quality.shadowReach

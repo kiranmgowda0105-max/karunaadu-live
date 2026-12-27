@@ -16,6 +16,9 @@ const worldUv = (metres: number) => `
     #endif
     spot = modelMatrix * spot;
     vMapUv = (abs(normal.y) > 0.5 ? spot.xz : vec2(spot.x + spot.z, spot.y)) / ${metres.toFixed(1)};
+    #ifdef USE_BUMPMAP
+      vBumpMapUv = vMapUv;
+    #endif
   }
   #endif`
 
@@ -36,12 +39,15 @@ export function makeMaterials(high: boolean): { materials: Record<MaterialName, 
     // Both sides, because the low wall around a flat roof is seen from inside too.
     const paint = { ...lamp, vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.FrontSide }
     return high
-      ? new THREE.MeshStandardMaterial({ ...paint, roughnessMap: shine, roughness: 1, metalness: 0, envMapIntensity: 0.75 })
+      ? new THREE.MeshStandardMaterial({ ...paint, roughnessMap: shine, bumpMap: map, bumpScale: 1.6, roughness: 1, metalness: 0, envMapIntensity: 0.75 })
       : new THREE.MeshLambertMaterial(paint)
   }
   const laid = (map: THREE.Texture, metres: number, options: THREE.MeshLambertMaterialParameters = {}) =>
     patchUv(new THREE.MeshLambertMaterial({ map, ...options }), worldUv(metres))
+  // The dark lines and dots of a picture become small dents, so low sunlight shows them.
+  const relief = (map: THREE.Texture, bumpScale: number) => (high ? { bumpMap: map, bumpScale } : {})
   const asphalt = makeAsphalt()
+  const tiles = makeTiles()
   const materials = {
     plain: laid(makeBlotches(0.07, 0), 7, { flatShading: true }),
     leaves: new THREE.MeshLambertMaterial({ flatShading: true }),
@@ -49,9 +55,9 @@ export function makeMaterials(high: boolean): { materials: Record<MaterialName, 
     wire: new THREE.MeshBasicMaterial(),
     glow: new THREE.MeshBasicMaterial(),
     road: high
-      ? patchUv(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0.05, envMapIntensity: 0.5 }), worldUv(12))
+      ? patchUv(new THREE.MeshStandardMaterial({ map: asphalt, ...relief(asphalt, 2.2), roughness: 0.62, metalness: 0.05, envMapIntensity: 0.5 }), worldUv(12))
       : laid(asphalt, 12),
-    paving: laid(makeTiles(), 3),
+    paving: laid(tiles, 3, relief(tiles, 2.6)),
     grass: laid(makeBlotches(0.28, 5000), 14),
     water: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0, envMapIntensity: 0.3 }),
     glass: new THREE.MeshStandardMaterial({ roughness: 0.08, metalness: 0.5, envMapIntensity: 1.2 }),

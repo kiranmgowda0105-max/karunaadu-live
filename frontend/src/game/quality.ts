@@ -12,11 +12,15 @@ export type QualitySettings = {
   people: number
   dogs: number
   cows: number
+  /** Draw shadows again every so many pictures. */
+  shadowEvery: number
+  /** Slower than this many pictures a second for a while, and the game makes itself lighter. */
+  target: number
 }
 
 export const QUALITY: Record<Quality, QualitySettings> = {
-  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 20, people: 40, dogs: 3, cows: 2 },
-  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 8, people: 15, dogs: 1, cows: 1 },
+  high: { view: 280, pixelRatio: 1.75, shadowSize: 2048, shadowReach: 75, traffic: 20, people: 40, dogs: 3, cows: 2, shadowEvery: 1, target: 45 },
+  low: { view: 170, pixelRatio: 1, shadowSize: 1024, shadowReach: 38, traffic: 8, people: 15, dogs: 1, cows: 1, shadowEvery: 3, target: 27 },
 }
 
 const KEY = 'karunaadu-quality'
