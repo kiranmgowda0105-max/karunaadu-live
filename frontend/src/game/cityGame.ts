@@ -143,6 +143,7 @@ export class CityGame {
     this.addLight()
     this.scene.add(this.backdrop, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon)
     this.obstacles = this.city.obstacles
+    this.follow.snap(START.heading)
     if (saved) this.restore(saved)
     this.city.load(this.place.x, this.place.z, 0)
     for (const { car, model } of this.garage.vehicles) {
@@ -219,6 +220,14 @@ export class CityGame {
 
   backToStart() {
     this.teleport(START)
+  }
+
+  /** People who enter one after another start in a row, close enough to talk, not inside each other. */
+  lineUp(number: number) {
+    const { x, z } = this.place
+    if (this.mode !== 'driving' || Math.hypot(x - START.x, z - START.z) > 1) return
+    const ahead = (number % 6) * 5.5
+    this.teleport(stopOnRoad(START.x - Math.sin(START.heading) * ahead, START.z - Math.cos(START.heading) * ahead, START.heading))
   }
 
   /** Moves the player, and the vehicle if they are in one. */

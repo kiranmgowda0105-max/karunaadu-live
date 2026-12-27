@@ -146,6 +146,10 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
     gameRef.current?.setTalk(talkingTo)
   }, [talkingTo, quality])
 
+  useEffect(() => {
+    if (live.stage === 'in') gameRef.current?.lineUp(session.number)
+  }, [live.stage])
+
   function join(details: JoinDetails) {
     setLanguage(details.language)
     session.join(details)

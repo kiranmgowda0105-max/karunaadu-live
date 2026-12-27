@@ -50,7 +50,8 @@ Phones only allow the mic on an `https` address, so a small tunnel program gives
 2. In the project folder: `.\scripts\phone-test.ps1 -Fake` for a free test, or without `-Fake` for real translation.
 3. Wait for the address that ends in `.trycloudflare.com`. Open it on both phones and allow the mic.
 4. On both phones type a name and the **same room code**. Choose Kannada on one and Hindi or English on the other.
-5. Both people start at the same place. Press **Get out** on both phones, and walk until a **Talk to** button appears above the other person.
+5. If the second person joins right after the first, you start one behind the other and a **Talk to** button shows at once.
+   If not, press **Back to start** on both phones, or drive closer. It appears within 8 metres.
 6. One person presses it, and the other presses **Accept**.
 7. Hold the green button, speak, and let go. Press Ctrl+C on the laptop to stop.
 

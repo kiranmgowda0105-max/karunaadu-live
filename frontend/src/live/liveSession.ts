@@ -79,6 +79,11 @@ export class LiveSession {
     this.getPlayer = getPlayer
   }
 
+  /** Our number on the server. The first player to enter is 1. */
+  get number() {
+    return Number(this.me?.id ?? 0)
+  }
+
   /** Call this from a tap: phones only allow sound that starts with one. */
   join(details: JoinDetails) {
     this.speaker.unlock()
