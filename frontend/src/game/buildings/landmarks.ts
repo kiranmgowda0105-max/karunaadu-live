@@ -20,7 +20,7 @@ function frontOf(kit: CityKit, { outline, street }: Building) {
 }
 
 /** Which way the long side of a building runs, and how long and deep it is. */
-function mainAxis(outline: Point[], towards: Point) {
+export function mainAxis(outline: Point[], towards: Point) {
   let best = { turn: 0, width: 0, depth: 0, x: 0, z: 0, area: Infinity }
   outline.forEach(([x1, z1], i) => {
     const [x2, z2] = outline[(i + 1) % outline.length]
@@ -110,6 +110,13 @@ export function courtHouse(kit: CityKit, building: Building) {
 /** A South Indian temple: a stepped, colourful gateway tower and a quiet shrine behind it. */
 export function temple(kit: CityKit, building: Building) {
   shell(kit, building.outline, 4.4, 1, 'plain', 0xf6e3bd, 0xc8553d)
+  // Red and white stripes, as on most temple walls here.
+  building.outline.forEach((_, i) => {
+    const wall = siteOf(kit, building.outline, i)
+    const count = Math.max(1, Math.floor(wall.width / 1.1))
+    for (let s = 0; s < count; s++) wall.add('plain', 'box', -wall.width / 2 + ((s + 0.5) * wall.width) / count, 0, 0.03, (wall.width / count) * 0.5, 2.1, 0.07, 0xb5473a)
+    wall.add('plain', 'box', 0, 2.1, 0.04, wall.width, 0.16, 0.12, 0xfaf0df)
+  })
   const site = frontOf(kit, building)
   const w = Math.min(6.5, Math.max(3.4, site.width * 0.6))
   const colors = [0xe8a33d, 0x4f9a94, 0xd9577a, 0x5f8fbf, 0xe2653a]

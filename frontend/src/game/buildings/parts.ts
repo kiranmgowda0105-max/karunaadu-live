@@ -58,13 +58,41 @@ export function steps(site: Site, across: number, w: number, count: number, colo
   for (let i = 0; i < count; i++) site.add('plain', 'box', across, 0, 0.2 + i * 0.32, w, 0.17 * (count - i), 0.36, color)
 }
 
-/** A low wall with a gate, painted, for a house with a small yard. */
+/** An outside staircase up the wall to the first floor. */
+export function outsideStairs(site: Site, across: number, color: number) {
+  const count = 12
+  for (let i = 0; i < count; i++) site.add('plain', 'box', across + i * 0.27, 0, 0.45, 0.28, ((i + 1) * LEVEL) / count, 0.86, color)
+  site.add('plain', 'box', across + count * 0.27 + 0.5, LEVEL - 0.14, 0.45, 1.2, 0.14, 0.86, color)
+  site.add('plain', 'box', across + count * 0.27 + 0.5, LEVEL, 0.84, 1.2, 0.9, 0.06, color)
+  site.wall(across + (count * 0.27) / 2, 0.45, count * 0.27, 0.86, LEVEL)
+}
+
+/** A painted compound wall with a gate, for buildings that stand back from the footpath. */
+export function compound(site: Site, out: number, color: number, coping: number) {
+  const gap = Math.min(1.5, site.width * 0.2)
+  const side = site.width / 2 - gap
+  if (side < 1) return
+  for (const s of [-1, 1]) {
+    const middle = s * (gap + side / 2)
+    site.add('plain', 'box', middle, 0, out, side, 1.15, 0.2, color)
+    site.add('plain', 'box', middle, 1.15, out, side + 0.06, 0.1, 0.32, coping)
+    site.wall(middle, out, side, 0.2, 1.2)
+    site.add('plain', 'box', s * (site.width / 2), 0, out / 2, 0.2, 1.15, out, color)
+    site.wall(s * (site.width / 2), out / 2, 0.2, out, 1.2)
+    // Plants look over the wall.
+    for (let a = 0.6; a < side; a += 1.3) site.add('leaves', 'ball', s * (gap + a), 0.6, out - 0.6, 1.1, 1, 0.9, a % 2 < 1 ? 0x5f8f4a : site.kit.pick([0xd9577a, 0xe88a3c, 0x729f4e]))
+  }
+  gate(site, 0, out, color)
+}
+
+/** Two gate posts with lamps, and an open gate. */
 export function gate(site: Site, across: number, out: number, color: number) {
   for (const side of [-1, 1]) {
     site.add('plain', 'box', across + side * 1.1, 0, out, 0.32, 1.7, 0.32, color)
     site.add('glow', 'ball', across + side * 1.1, 1.72, out, 0.26, 0.26, 0.26, 0xffe0a0)
   }
-  for (const y of [0.25, 0.75, 1.25]) site.add('plain', 'box', across, y, out, 1.9, 0.06, 0.05, 0x4b4350)
+  // Both halves stand open.
+  for (const side of [-1, 1]) for (const y of [0.25, 0.7, 1.15]) site.add('plain', 'box', across + side * 0.95, y, out - 0.5, 0.05, 0.06, 0.95, 0x4b4350)
 }
 
 export function flowerBox(site: Site, across: number, w: number, out = 0.5) {

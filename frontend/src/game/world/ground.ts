@@ -9,7 +9,7 @@ import { areaAt, AREAS, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, KERB, ROAD_TO
 
 const PAINT = 0xe9dcc4
 /** Shapes are triangles, so ask for one flat colour per area: warm earth, or paving in busy places. */
-const EARTH: Record<Patch['id'], number> = { centre: 0xb9c48a, mgroad: 0xd8c8ac, indiranagar: 0xd6c4a4, koramangala: 0xd9c4a2, hsr: 0xcfc79e, majestic: 0xd2bfa6 }
+const EARTH: Record<Patch['id'], number> = { centre: 0xb9c48a, mgroad: 0xd8c8ac, indiranagar: 0xd6c4a4, koramangala: 0xd9c4a2, hsr: 0xb3c080, majestic: 0xd2bfa6 }
 
 type Paints = Record<MaterialName, THREE.Material>
 
@@ -110,6 +110,20 @@ function marks(kit: CityKit, edge: Edge) {
   }
 }
 
+/** Folk-style flowers and suns painted on the wall. */
+function mural(kit: CityKit, x: number, z: number, turn: number) {
+  const inks = [0xfaf0df, 0xb5302a, 0x23527a, 0xf2b63c]
+  for (let i = -1; i <= 1; i++) {
+    const [cx, cz] = [x + Math.cos(turn) * i * 3.4, z - Math.sin(turn) * i * 3.4]
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2
+      const [side, up] = [Math.cos(a) * 0.55, Math.sin(a) * 0.55]
+      kit.add('plain', 'ball', cx + Math.cos(turn) * side, 1.05 + up, cz - Math.sin(turn) * side, 0.36, 0.36, 0.38, inks[(i + 2) % 4], turn)
+    }
+    kit.add('plain', 'ball', cx, 1, cz, 0.5, 0.5, 0.4, inks[(i + 3) % 4], turn)
+  }
+}
+
 /** A painted compound wall at the edge of the world, so nobody drives off the map. */
 function boundary(kit: CityKit, id: AreaId) {
   const colors = [0xd98f6a, 0xe6c07a, 0x7fae9f, 0xc97a86]
@@ -125,6 +139,7 @@ function boundary(kit: CityKit, id: AreaId) {
       kit.fence([[x1 + ((x2 - x1) * s) / steps, z1 + ((z2 - z1) * s) / steps], [x1 + ((x2 - x1) * (s + 1)) / steps, z1 + ((z2 - z1) * (s + 1)) / steps]], 2.3, false)
       kit.add('plain', 'box', x, 0, z, length / steps, 2.3, 0.3, colors[(i + s) % 4], turn)
       kit.add('plain', 'box', x, 2.3, z, length / steps, 0.14, 0.5, 0xf3e6cd, turn)
+      if ((i + s) % 3 === 0) mural(kit, x, z, turn)
     }
   })
 }

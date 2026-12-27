@@ -2,14 +2,14 @@ import * as THREE from 'three'
 import type { SignText } from '../signs.ts'
 import type { CityKit } from '../world/kit.ts'
 import type { SurfaceName } from '../world/materials.ts'
-import type { Point } from '../world/network.ts'
+import { roadGap, type Point } from '../world/network.ts'
 import { inside, type Building, type Kind } from '../world/patches.ts'
-import type { AreaId } from '../world/plan.ts'
+import { FOOTPATH, type AreaId } from '../world/plan.ts'
 import { Site } from '../world/site.ts'
 import { APARTMENT_SIGNS, CAFE_SIGNS, HOTEL_SIGNS, MARKET_SIGN, OFFICE_SIGNS, SCHOOL_SIGN } from './names.ts'
-import { airConditioner, awning, balcony, board, door, flowerBox, gate, LEVEL, steps, windowShade } from './parts.ts'
+import { airConditioner, awning, balcony, board, compound, door, flowerBox, LEVEL, outsideStairs, steps, windowShade } from './parts.ts'
 import { shopFront, type Counter } from './shopFront.ts'
-import { busCanopy, courtHouse, church, stationHall, temple, vidhanaSoudha } from './landmarks.ts'
+import { busCanopy, courtHouse, church, mainAxis, stationHall, temple, vidhanaSoudha } from './landmarks.ts'
 
 /** Wall colours that belong to each area. */
 const WALLS: Record<AreaId, number[]> = {
@@ -42,7 +42,9 @@ export function raise(kit: CityKit, building: Building, area: AreaId, counters: 
   const style = STYLE[kind] ?? (kit.random() < 0.3 ? 'old' : 'flats')
   const top = building.levels * LEVEL
   shell(kit, outline, top, building.levels, style, wall, trim)
-  roofThings(kit, outline, top, trim)
+  const old = kind === 'house' && building.levels <= 2 && outline.length <= 6 && kit.random() < 0.5
+  if (old) tiledRoof(kit, outline, top)
+  else roofThings(kit, outline, top, trim)
 
   const sites = street.slice(0, 3).map((i) => siteOf(kit, outline, i))
   if (!sites.length) return
@@ -57,6 +59,12 @@ export function raise(kit: CityKit, building: Building, area: AreaId, counters: 
     if (kind === 'market') board(main, MARKET_SIGN, 0, LEVEL + 1.9, Math.min(7, main.width * 0.7))
     upstairs(main, building.levels, trim, 0.5)
   } else FRONT[kind]?.(main, building, trim, counters)
+
+  // Homes and offices that stand back from the footpath get a compound wall.
+  const room = roadGap(...main.at(0, 0)) - FOOTPATH - 0.3
+  const ends = [-0.5, 0.5].map((side) => roadGap(...main.at(side * main.width, 0)) - FOOTPATH - 0.3)
+  const out = Math.min(4, room, ...ends)
+  if (out > 1.6 && ['house', 'apartment', 'school', 'government', 'office'].includes(kind) && main.width > 5) compound(main, out, wall, trim)
 }
 
 /** Walls in the real shape of the building, a low wall around the roof, and the floor of the roof. */
@@ -104,6 +112,14 @@ function roofThings(kit: CityKit, outline: Point[], top: number, trim: number) {
   put('cylinder', at, 1.95, 0.5, 0.16, 0.5, tank)
 }
 
+/** The red Mangaluru tiles of old Bengaluru homes. */
+function tiledRoof(kit: CityKit, outline: Point[], top: number) {
+  const { x, z, turn, width, depth } = mainAxis(outline, middleOf(outline))
+  for (const [up, size, color] of [[0.8, 1.06, 0xa8492f], [1.5, 0.76, 0xb8553a], [2.2, 0.42, 0xc4623f]]) {
+    kit.add('plain', 'roof', x, top + up - 0.7, z, width * size, 1.5, depth * size, color, turn)
+  }
+}
+
 /** Balconies, window shades and air conditioners above the ground floor. */
 function upstairs(site: Site, levels: number, trim: number, amount: number) {
   const { kit } = site
@@ -131,7 +147,7 @@ const FRONT: Partial<Record<Kind, Front>> = {
     door(site, side * site.width * 0.22, kit.pick([0x7a3b2e, 0x2f5f5a, 0x4a3a6a, 0x8a5a3c]))
     windowShade(site, side * site.width * 0.22, 2.6, 2.2, trim)
     if (site.width > 6) flowerBox(site, -side * site.width * 0.2, Math.min(3, site.width * 0.3))
-    if (kit.random() < 0.35 && site.width > 5) gate(site, side * site.width * 0.22, 1.3, trim)
+    if (levels > 1 && site.width > 9 && kit.random() < 0.4) outsideStairs(site, -side * site.width * 0.25 - 2, trim)
     upstairs(site, levels, trim, 0.7)
   },
   apartment(site, { levels }, trim) {
