@@ -54,6 +54,11 @@ walls, three floors, pillars with a foot and a lotus head, the beam and roof on 
 Our own simplified design, without the state emblem. The old building, its loose pillars, its dome and its steps are gone.
 People walk up the steps; the risers are 17 cm, so vehicles stay below.
 
+**Stage 4: statues.** Eight statues, each made from a posed person of the game with the clothes as one solid shape: Kempegowda, Ambedkar, Gandhi,
+Nehru, Bose, Basaveshwara, Vivekananda and Bhuvaneshwari. The last seven are new and replace the stone blocks with a yellow ball.
+- `frontend/tools/statue-people.mjs` holds the pose and clothes of each one. `node tools/build-statue.mjs gandhi Male_Adult_15.fbx` builds one.
+- `frontend/src/game/street/statues.ts` puts them on a pedestal with a Kannada and English name plate, in a paved circle. They are downloaded only when you come near.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.
@@ -133,6 +138,7 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `name-board` | Area name board | 208 | 64 | built and checked |
 | `road-plate` | Road name plate | 64 | 32 | built and checked |
 | `parked-bus` | Bus waiting at the station | 524 | 308 | built and checked |
+| `street-palm` | Palm tree | 756 | 152 | built and checked |
 | `vidhana-soudha` | Vidhana Soudha | 39940 | 6851 | built and checked |
 <!-- /models -->
 

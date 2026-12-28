@@ -3,13 +3,25 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FONT } from '../signs.ts'
 import type { CityKit } from '../world/kit.ts'
-import type { Point } from '../world/network.ts'
+import { roadGap, type Point } from '../world/network.ts'
 import { KERB } from '../world/plan.ts'
 
-// The statue of Nadaprabhu Kempegowda, who founded Bengaluru, and the small garden around it.
-// The statue is our own design. frontend/tools/build-statue.mjs makes the files from one of the people of the game.
+// The statues of the city: a figure on a pedestal with a name plate, and a paved circle around it.
+// All figures are our own designs. frontend/tools/build-statue.mjs makes the files from people of the game.
 
-/** He looks south, over the road where players arrive. From the front there is open sky behind his head. */
+type Who = { file: string; lines: [string, ...string[]]; stone?: boolean }
+const STATUES: [RegExp, Who][] = [
+  [/Kempegowda/, { file: 'Kempegowda', lines: ['ನಾಡಪ್ರಭು ಕೆಂಪೇಗೌಡ', 'Nadaprabhu Kempegowda,', 'Founder of Bengaluru'] }],
+  [/Ambedkar/, { file: 'Ambedkar', lines: ['ಡಾ. ಬಿ.ಆರ್. ಅಂಬೇಡ್ಕರ್', 'Dr. B.R. Ambedkar'] }],
+  [/Gandhi/, { file: 'Gandhi', lines: ['ಮಹಾತ್ಮ ಗಾಂಧಿ', 'Mahatma Gandhi'] }],
+  [/Basaveshwara/, { file: 'Basaveshwara', lines: ['ಬಸವೇಶ್ವರ', 'Basaveshwara'], stone: true }],
+  [/Nehru/, { file: 'Nehru', lines: ['ಜವಾಹರಲಾಲ್ ನೆಹರು', 'Jawaharlal Nehru'] }],
+  [/Bose/, { file: 'Bose', lines: ['ಸುಭಾಷ್ ಚಂದ್ರ ಬೋಸ್', 'Subhash Chandra Bose'] }],
+  [/Bhuvaneshwari/, { file: 'Bhuvaneshwari', lines: ['ಭುವನೇಶ್ವರಿ', 'Bhuvaneshwari'], stone: true }],
+  [/Vivekananda/, { file: 'Vivekananda', lines: ['ಸ್ವಾಮಿ ವಿವೇಕಾನಂದ', 'Swami Vivekananda'] }],
+]
+
+/** Kempegowda looks south, over the road where players arrive. From the front there is open sky behind his head. */
 const TURN = 0
 const [GRANITE, DARK_GRANITE, PALE] = [0xc3beb4, 0x867f78, 0xd6d0c4]
 const PAVED = 8.4
@@ -20,7 +32,63 @@ const PETALS = [0xe2653a, 0xf2c14e, 0xf2a03c, 0xfaf3e0]
 const OPEN = 15
 const OPEN_BEHIND = 46
 
-export function buildKempegowda(kit: CityKit, x: number, z: number) {
+/** Puts the right statue at a memorial of the map. */
+export function buildStatue(kit: CityKit, x: number, z: number, name: string) {
+  const who = STATUES.find(([match]) => match.test(name))?.[1]
+  if (!who) return
+  if (who.file === 'Kempegowda') return buildKempegowda(kit, x, z, who)
+  if (roadGap(x, z) < 2 || kit.blocked(x, z, 2)) return
+  // The paved circle is as large as the place allows, and the figure looks at the closest road.
+  let paved = 5.6
+  while (paved > 2.4 && (roadGap(x, z) < paved + 0.3 || kit.blocked(x, z, paved))) paved -= 0.2
+  let turn = 0
+  for (let i = 1; i < 16; i++) {
+    const look = (a: number) => roadGap(x + Math.sin(a) * 4, z + Math.cos(a) * 4)
+    if (look((i * Math.PI) / 8) < look(turn)) turn = (i * Math.PI) / 8
+  }
+  kit.claim('statue', x, z, paved)
+  kit.clearings.push((px, pz) => Math.hypot(px - x, pz - z) < paved + 4)
+  kit.add('plain', 'disc', x, 0, z, paved * 2 + 0.5, KERB + 0.03, paved * 2 + 0.5, DARK_GRANITE)
+  kit.add('paving', 'disc', x, 0, z, paved * 2, KERB + 0.05, paved * 2, 0xf4ece0)
+  let y = KERB
+  const slab = (w: number, h: number, color: number) => {
+    kit.add('plain', 'box', x, y, z, w, h, w, color, turn)
+    y += h
+  }
+  const [stone, dark] = who.stone ? [PALE, 0xa39885] : [GRANITE, DARK_GRANITE]
+  slab(Math.min(4, paved * 1.3), 0.17, GRANITE)
+  slab(Math.min(3.3, paved * 1.15), 0.17, GRANITE)
+  slab(2.5, 0.26, stone)
+  const body = y
+  slab(2.1, 1.35, dark)
+  slab(2.25, 0.1, stone)
+  slab(2.5, 0.18, stone)
+  // Four round flower beds, where there is room for them.
+  if (paved > 4.6) for (let i = 0; i < 4; i++) {
+    const a = turn + Math.PI / 4 + (i * Math.PI) / 2
+    const [px, pz] = [x + Math.sin(a) * (paved - 1.15), z + Math.cos(a) * (paved - 1.15)]
+    kit.add('plain', 'cylinder', px, KERB, pz, 1.7, 0.34, 1.7, GRANITE)
+    kit.add('grass', 'cylinder', px, KERB, pz, 1.45, 0.38, 1.45, 0x9fbf78)
+    for (let k = 0; k < 4; k++) kit.add('leaves', 'ball', px + Math.sin(k * 1.57) * 0.36, KERB + 0.26, pz + Math.cos(k * 1.57) * 0.36, 0.72, 0.42, 0.72, k % 2 ? 0x6f9a52 : PETALS[i])
+  }
+  const extras = new THREE.Group()
+  extras.position.set(x, 0, z)
+  extras.rotation.y = turn
+  const plaque = makePlaque(body + 0.675, 1.05, 1.75, who.lines)
+  extras.add(plaque)
+  const statue = new THREE.LOD()
+  statue.position.y = y
+  statue.scale.setScalar(0.76)
+  extras.add(statue)
+  kit.extra(extras, x, z)
+  // The figure is downloaded when somebody comes near enough to see it.
+  plaque.onBeforeRender = () => {
+    plaque.onBeforeRender = () => {}
+    void raiseStatue(statue, kit.high, who)
+  }
+}
+
+function buildKempegowda(kit: CityKit, x: number, z: number, who: Who) {
   const [fx, fz] = [Math.sin(TURN), Math.cos(TURN)]
   kit.claim('statue', x, z, PAVED)
 
@@ -51,13 +119,12 @@ export function buildKempegowda(kit: CityKit, x: number, z: number) {
   const extras = new THREE.Group()
   extras.position.set(x, 0, z)
   extras.rotation.y = TURN
-  extras.add(makePlaque(body + 0.875, 1.3), ...makeLamps())
+  extras.add(makePlaque(body + 0.875, 1.3, 2.3, who.lines), ...makeLamps())
   const statue = new THREE.LOD()
   statue.position.y = y
   extras.add(statue)
   kit.extra(extras, x, z)
-  void raiseStatue(statue, kit.high)
-
+  void raiseStatue(statue, kit.high, who)
 }
 
 /** Four low curved flower beds, with a path between them in front, behind and at the sides. */
@@ -83,8 +150,8 @@ function flowerRing(kit: CityKit, x: number, z: number) {
   }
 }
 
-function makePlaque(y: number, out: number) {
-  const [w, h] = [2.3, 1.15]
+function makePlaque(y: number, out: number, w: number, [kannada, ...english]: string[]) {
+  const h = w / 2
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 512
@@ -103,9 +170,8 @@ function makePlaque(y: number, out: number) {
     if (width > 890) pen.font = `${weight} ${(size * 890) / width}px ${FONT}`
     pen.fillText(text, 512, middle)
   }
-  line('ನಾಡಪ್ರಭು ಕೆಂಪೇಗೌಡ', 170, 128, 'bold')
-  line('Nadaprabhu Kempegowda,', 318, 66, '600')
-  line('Founder of Bengaluru', 402, 66, '600')
+  line(kannada, english.length > 1 ? 170 : 200, 128, 'bold')
+  english.forEach((text, i) => line(text, (english.length > 1 ? 318 : 360) + i * 84, english.length > 1 ? 66 : 80, '600'))
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
@@ -139,6 +205,9 @@ BRONZE.onBeforeCompile = (shader) => {
     totalEmissiveRadiance += diffuseColor.rgb * lampGlow * vLamp;`)
 }
 BRONZE.customProgramCacheKey = () => 'bronze'
+/** Light granite. Its colours are painted on every point too. */
+const STONE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
+STONE.userData.shared = true
 
 /** Four small lamps on the steps, turned up towards him. */
 function makeLamps() {
@@ -175,10 +244,10 @@ function load(name: string) {
 }
 
 /** Puts the statue on its pedestal. The further away you are, the simpler the shape that is drawn. */
-async function raiseStatue(statue: THREE.LOD, high: boolean) {
+async function raiseStatue(statue: THREE.LOD, high: boolean, { file, stone }: Who) {
   const show = (from: THREE.Group, name: string, distance: number) => {
     const shape = (from.getObjectByName(name) as THREE.Mesh).clone()
-    shape.material = BRONZE
+    shape.material = stone ? STONE : BRONZE
     shape.geometry.userData.shared = true
     shape.castShadow = shape.receiveShadow = true
     statue.addLevel(shape, distance, 0.08)
@@ -187,13 +256,13 @@ async function raiseStatue(statue: THREE.LOD, high: boolean) {
     shape.updateMatrixWorld(true)
   }
   try {
-    const simple = await load('Kempegowda')
+    const simple = await load(file)
     show(simple, 'near', high ? 20 : 0)
     show(simple, 'far', high ? 65 : 38)
     if (!high) return
     // The finest version is large, so it comes after everything else.
     await new Promise((done) => setTimeout(done, 6000))
-    show(await load('Kempegowda-close'), 'close', 0)
+    show(await load(`${file}-close`), 'close', 0)
   } catch {
     // Without the network there is only the pedestal. The game goes on.
   }

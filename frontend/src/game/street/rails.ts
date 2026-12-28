@@ -2,7 +2,7 @@ import type { CityKit } from '../world/kit.ts'
 import { roadGap, walkLine, type Point } from '../world/network.ts'
 import type { Patch } from '../world/patches.ts'
 import { KERB } from '../world/plan.ts'
-import { buildKempegowda } from './kempegowda.ts'
+import { buildStatue } from './statues.ts'
 
 const CONCRETE = 0xc9bfb4
 export const DECK = 8.8
@@ -11,7 +11,7 @@ export const DECK = 8.8
 export function buildRails(kit: CityKit, patch: Patch, station = false) {
   for (const { raised, points } of patch.rails) (raised ? metro : track)(kit, points)
   for (const place of patch.places) {
-    if (place.kind === 'memorial') memorial(kit, place.x, place.z, place.name)
+    if (place.kind === 'memorial') buildStatue(kit, place.x, place.z, place.name)
     else if (!station && patch.rails.some((rail) => rail.raised)) platform(kit, patch, place.x, place.z)
   }
 }
@@ -89,25 +89,4 @@ function track(kit: CityKit, points: Point[]) {
     for (let i = -5; i <= 5; i++) kit.add('glass', 'box', x + dx * i * 1.2, KERB + 2.25, z + dz * i * 1.2, 3, 0.55, 0.75, 0x3c4a58, turn)
     for (const end of [-5, 5]) kit.add('plain', 'box', x + dx * end, KERB + 0.2, z + dz * end, 2.2, 0.8, 2.6, 0x3a343c, turn)
   })
-}
-
-const NAMES: [RegExp, string, string][] = [
-  [/Ambedkar/, 'ಡಾ. ಬಿ.ಆರ್. ಅಂಬೇಡ್ಕರ್', 'Dr. B.R. Ambedkar'], [/Gandhi/, 'ಮಹಾತ್ಮ ಗಾಂಧಿ', 'Mahatma Gandhi'],
-  [/Basaveshwara/, 'ಬಸವೇಶ್ವರ', 'Basaveshwara'], [/Nehru/, 'ಜವಾಹರಲಾಲ್ ನೆಹರು', 'Jawaharlal Nehru'], [/Bose/, 'ಸುಭಾಷ್ ಚಂದ್ರ ಬೋಸ್', 'Subhash Chandra Bose'],
-  [/Bhuvaneshwari/, 'ಭುವನೇಶ್ವರಿ', 'Bhuvaneshwari'], [/Vivekananda/, 'ಸ್ವಾಮಿ ವಿವೇಕಾನಂದ', 'Swami Vivekananda'],
-]
-
-/** A plain stone memorial with the name on it. We don't try to copy the statue. Kempegowda has a statue that we designed. */
-function memorial(kit: CityKit, x: number, z: number, name: string) {
-  if (/Kempegowda/.test(name)) return buildKempegowda(kit, x, z)
-  const known = NAMES.find(([match]) => match.test(name))
-  if (!known || roadGap(x, z) < 2 || kit.blocked(x, z, 2)) return
-  kit.claim('statue', x, z, 2.2)
-  for (let i = 0; i < 3; i++) kit.add('plain', 'box', x, KERB + i * 0.2, z, 4.4 - i * 0.8, 0.2, 4.4 - i * 0.8, 0xd8c2a4)
-  kit.add('plain', 'box', x, KERB + 0.6, z, 1.9, 2.1, 1.9, 0x9a6b52)
-  kit.add('plain', 'box', x, KERB + 2.7, z, 2.2, 0.2, 2.2, 0xd8c2a4)
-  kit.add('plain', 'pole', x, KERB + 2.9, z, 0.7, 3, 0.7, 0xf2b63c)
-  kit.add('plain', 'ball', x, KERB + 5.7, z, 0.9, 0.9, 0.9, 0xf2b63c)
-  const text = { kannada: known[1], english: known[2], paint: '#6b3a2a', ink: '#ffe9b8' }
-  for (const turn of [0, 1, 2, 3]) kit.sign(text, x + Math.sin(turn * 1.5708) * 0.97, KERB + 1.8, z + Math.cos(turn * 1.5708) * 0.97, 1.8, 0.6, turn * 1.5708)
 }
