@@ -43,7 +43,7 @@ public class CityTalk {
 	}
 
 	void voice(Player from, byte[] bytes) {
-		start(from, true, (to, translate) -> passOnVoice(from, to, AudioClip.fromBrowser(bytes)));
+		start(from, limiter, true, (to, translate) -> passOnVoice(from, to, AudioClip.fromBrowser(bytes)));
 	}
 
 	void text(Player from, String text) {
@@ -52,14 +52,15 @@ public class CityTalk {
 			return;
 		}
 		// When the limit is used up, typed words still arrive, only without a translation.
-		start(from, false, (to, translate) -> passOnText(from, to, text, translate));
+		start(from, limiter, false, (to, translate) -> passOnText(from, to, text, translate));
 	}
 
-	private interface Work {
+	interface Work {
 		void run(Player to, boolean translate);
 	}
 
-	private void start(Player from, boolean needsSarvam, Work work) {
+	/** Checks that this message may be sent, then does the slow work on another thread. LessonTalk uses it too. */
+	void start(Player from, VoiceLimiter limiter, boolean needsSarvam, Work work) {
 		Player to = city.partnerOf(from);
 		if (to == null) {
 			fail(from, "Connect with someone first.");
@@ -155,12 +156,12 @@ public class CityTalk {
 		return translated;
 	}
 
-	private void fail(Player player, String message) {
+	void fail(Player player, String message) {
 		city.tell(player, Map.of("type", "failed", "message", message));
 	}
 
 	/** Packs audio into text that a browser can play directly. */
-	private static String dataUrl(AudioClip clip) {
+	static String dataUrl(AudioClip clip) {
 		return "data:" + clip.mimeType() + ";base64," + Base64.getEncoder().encodeToString(clip.bytes());
 	}
 }

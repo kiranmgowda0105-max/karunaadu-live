@@ -23,7 +23,7 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 	/** What a browser may send. Fields that a message type doesn't use are null. */
 	record Incoming(String type, String ticket, String device, String room, String name, String language, Integer look,
 			Double x, Double z, Double heading, Double speed, String mode, String vehicle, String id, Boolean yes,
-			String text) {
+			String text, String card) {
 	}
 
 	private static final Set<String> VEHICLES = Set.of("auto", "scooter", "bus");
@@ -38,12 +38,14 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 	private final JsonMapper json;
 	private final City city;
 	private final CityTalk talk;
+	private final LessonTalk lessons;
 	private final TextSafety safety;
 
-	public CitySocketHandler(JsonMapper json, City city, CityTalk talk, TextSafety safety) {
+	public CitySocketHandler(JsonMapper json, City city, CityTalk talk, LessonTalk lessons, TextSafety safety) {
 		this.json = json;
 		this.city = city;
 		this.talk = talk;
+		this.lessons = lessons;
 		this.safety = safety;
 	}
 
@@ -92,6 +94,9 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 			case "ask" -> city.ask(player, in.id());
 			case "answer" -> city.answer(player, Boolean.TRUE.equals(in.yes()));
 			case "end" -> city.end(player);
+			case "lesson" -> city.startLesson(player);
+			case "judge" -> city.judge(player, Boolean.TRUE.equals(in.yes()));
+			case "stop-lesson" -> city.stopLesson(player);
 			case "block" -> city.block(player, in.id(), false);
 			case "report" -> city.block(player, in.id(), true);
 			case "say" -> talk.text(player, checkedText(in.text()));
@@ -118,7 +123,9 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 		}
 		byte[] bytes = new byte[message.getPayload().remaining()];
 		message.getPayload().get(bytes);
-		talk.voice(player, bytes);
+		if (!lessons.voice(player, bytes)) {
+			talk.voice(player, bytes);
+		}
 	}
 
 	@Override
@@ -149,7 +156,8 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 			throw new VoiceException("Choose your language first.");
 		}
 		int look = in.look() == null ? 0 : Math.floorMod(in.look(), LOOKS);
-		return new City.Entry(secret(in.ticket()), secret(in.device()), room, name, in.language(), look, spot(in));
+		return new City.Entry(secret(in.ticket()), secret(in.device()), room, name, in.language(), look, spot(in),
+				in.card());
 	}
 
 	/** Never trust numbers from a browser: one broken value would break everyone's screen. */

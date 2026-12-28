@@ -17,8 +17,23 @@ export type PlayerCard = {
   spot: SpotList
 }
 
+/** The server's whole view of a lesson. It is sent again after every change. */
+export type Lesson = {
+  /** The player id of the local who teaches. */
+  teacher: string
+  /** Ids from kannada-lines.json. */
+  phrases: string[]
+  number: number
+  stage: 'say' | 'repeat' | 'judge' | 'done'
+  /** What speech-to-text heard from the learner. Empty before the first try. */
+  heard: string
+  match: boolean
+}
+
+export type Rewards = { stamps?: number; guru?: number }
+
 export type ServerMessage =
-  | { type: 'joined'; you: string; players: PlayerCard[]; talkingTo?: string; asking?: string; askedBy?: string }
+  | { type: 'joined'; you: string; players: PlayerCard[]; talkingTo?: string; asking?: string; askedBy?: string; rewards?: Rewards }
   | { type: 'player'; player: PlayerCard }
   | { type: 'player-left'; id: string }
   | { type: 'moves'; spots: SpotList[] }
@@ -36,6 +51,11 @@ export type ServerMessage =
   | { type: 'done' }
   | { type: 'failed'; message: string }
   | { type: 'error'; message: string }
+  | ({ type: 'lesson' } & Lesson)
+  | { type: 'lesson-ended' }
+  | { type: 'lesson-voice'; voice: string }
+  | { type: 'lesson-meaning'; voice: string }
+  | { type: 'rewards'; rewards: Rewards; card: string }
   | { type: 'pong' }
 
 export type JoinDetails = { name: string; language: Language; room: string; look: number }

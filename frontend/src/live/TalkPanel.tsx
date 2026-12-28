@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import HoldToTalk from './HoldToTalk.tsx'
+import LessonCard from './LessonCard.tsx'
 import type { LiveSession, LiveState, Person } from './liveSession.ts'
 import { languageName } from '../text/languages.ts'
 import { useText } from '../text/text.ts'
@@ -21,7 +22,16 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
     if (text && !state.sending && session.say(text)) setDraft('')
   }
 
-  const wait = state.sending ? t('translating') : state.online ? null : t('reconnecting')
+  const { lesson } = state
+  const running = lesson !== null && lesson.stage !== 'done'
+  // A learner speaks only when it is their turn. The local may say the phrase again at any time.
+  const notMyTurn = running && !lesson.iTeach && lesson.stage !== 'repeat'
+  const wait = !state.online ? t('reconnecting')
+    : state.sending ? t(running ? 'checking' : 'translating')
+    : notMyTurn ? t(lesson.stage === 'say' ? 'learnWait' : 'learnJudge', { name: partner.name })
+    : null
+  const iTeach = session.language === 'kn-IN'
+  const canLearn = iTeach !== (partner.language === 'kn-IN')
 
   return (
     <section className="talk-panel" aria-label={`Talking with ${partner.name}`}>
@@ -38,7 +48,14 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
           <button type="button" onClick={() => setAsking(null)}>{t('no')}</button>
         </p>
       )}
-      <ul ref={listRef} aria-live="polite">
+      {lesson
+        ? <LessonCard session={session} lesson={lesson} rewards={state.rewards} partner={partner} />
+        : canLearn && (
+          <button type="button" className="lesson-start" onClick={() => session.startLesson()}>
+            🎓 {t(iTeach ? 'teachPhrases' : 'learnPhrases', { name: partner.name })}
+          </button>
+        )}
+      <ul ref={listRef} aria-live="polite" hidden={running && state.lines.length === 0}>
         {state.lines.map((line) => (
           <li key={line.id} className={line.mine ? 'mine' : undefined}>
             <span>{line.mine ? line.original : (line.translated ?? line.original)}</span>

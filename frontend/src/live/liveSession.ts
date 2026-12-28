@@ -1,7 +1,8 @@
 import type { PlayerState } from '../game/playerState.ts'
 import { Connection } from './connection.ts'
-import type { JoinDetails, ServerMessage } from './messages.ts'
+import type { JoinDetails, Lesson, Rewards, ServerMessage } from './messages.ts'
 import type { Language } from '../text/languages.ts'
+import { keepRewards, rewardCard } from './rewards.ts'
 import { Roster } from './roster.ts'
 import { Speaker } from './speaker.ts'
 import { clipToWav } from './wav.ts'
@@ -21,12 +22,15 @@ export type LiveState = {
   request: { person: Person; iAsked: boolean } | null
   partner: Person | null
   lines: Line[]
+  /** Learning three phrases from a local, during a talk. voice is what the other person said last. */
+  lesson: (Lesson & { iTeach: boolean; voice: string }) | null
+  rewards: Rewards
   /** Our own last message is still being translated. */
   sending: boolean
   notice: string
 }
 
-const START: LiveState = { stage: 'out', online: false, room: '', people: 0, request: null, partner: null, lines: [], sending: false, notice: '' }
+const START: LiveState = { stage: 'out', online: false, room: '', people: 0, request: null, partner: null, lines: [], lesson: null, rewards: {}, sending: false, notice: '' }
 
 /** Random letters that prove who we are to the server. Works without HTTPS too. */
 function secret() {
@@ -76,6 +80,10 @@ export class LiveSession {
 
   readonly snapshot = () => this.state
 
+  get language() {
+    return this.me?.details.language
+  }
+
   /** The session outlives the 3D game, which is built again when the quality changes. */
   follow(getPlayer: () => PlayerState | null) {
     this.getPlayer = getPlayer
@@ -119,6 +127,20 @@ export class LiveSession {
     this.connection?.send({ type: 'end' })
   }
 
+  startLesson() {
+    this.speaker.unlock()
+    this.connection?.send({ type: 'lesson' })
+  }
+
+  /** The local decides if the phrase was said well. The server also checks the words. */
+  judge(yes: boolean) {
+    this.connection?.send({ type: 'judge', yes })
+  }
+
+  stopLesson() {
+    this.connection?.send({ type: 'stop-lesson' })
+  }
+
   block(id: string, report: boolean) {
     this.connection?.send({ type: report ? 'report' : 'block', id })
     this.notify(report ? 'Reported and blocked. Thank you for telling us.' : 'Blocked. They can’t ask you again.')
@@ -152,7 +174,7 @@ export class LiveSession {
   private connect(details: JoinDetails) {
     this.disconnect()
     this.connection = new Connection(
-      () => ({ type: 'join', ticket: this.ticket, device: this.device, ...details, ...this.moveNow() }),
+      () => ({ type: 'join', ticket: this.ticket, device: this.device, card: rewardCard(), ...details, ...this.moveNow() }),
       (message) => this.receive(message, details),
       () => {
         this.stopSending()
@@ -196,6 +218,8 @@ export class LiveSession {
           stage: 'in', online: true, partner,
           request: person && { person, iAsked: message.asking !== undefined },
           lines: partner ? this.state.lines : [],
+          lesson: null, // If there is one, it comes next.
+          rewards: message.rewards ?? {},
         })
         break
       }
@@ -221,12 +245,12 @@ export class LiveSession {
         if (message.reason) this.notify(message.reason)
         break
       case 'talk-started':
-        this.set({ request: null, partner: this.person(message.id), lines: [], sending: false })
+        this.set({ request: null, partner: this.person(message.id), lines: [], lesson: null, sending: false })
         break
       case 'talk-ended':
         this.speaker.stop()
         this.roster.bubbles.clear()
-        this.set({ partner: null, lines: [], sending: false })
+        this.set({ partner: null, lines: [], lesson: null, sending: false })
         if (message.reason) this.notify(message.reason)
         break
       case 'translating':
@@ -255,6 +279,28 @@ export class LiveSession {
       case 'line-spoken':
         this.change(message.line, { spoken: message.voice })
         this.speaker.play(message.voice)
+        break
+      case 'lesson': {
+        const { teacher, phrases, number, stage, heard, match } = message
+        // A new phrase starts without the last one's voice.
+        const voice = this.state.lesson?.number === number ? this.state.lesson.voice : ''
+        this.set({ lesson: { teacher, phrases, number, stage, heard, match, voice, iTeach: teacher === this.me?.id } })
+        break
+      }
+      case 'lesson-ended':
+        this.speaker.stop()
+        this.set({ lesson: null })
+        break
+      case 'lesson-voice':
+        if (this.state.lesson) this.set({ lesson: { ...this.state.lesson, voice: message.voice } })
+        this.speaker.play(message.voice)
+        break
+      case 'lesson-meaning':
+        this.speaker.play(message.voice)
+        break
+      case 'rewards':
+        keepRewards(message.card)
+        this.set({ rewards: message.rewards })
         break
       case 'done':
         this.stopSending()

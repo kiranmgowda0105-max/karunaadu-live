@@ -9,6 +9,8 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
 
 - **Talk to real people.** Go near someone, press *Talk*, and they accept or decline. Hold the button and speak.
   They hear your real voice first, then the translation. The words appear above your heads, only for the two of you.
+- **Learn three phrases from a local.** They say a phrase and you hear their real voice, then the meaning. You repeat it.
+  It counts only when speech-to-text and the local both agree. You get a stamp, and they get Guru points.
 - **Explore six real areas**: City Centre, MG Road, Indiranagar, Koramangala, HSR Layout and Majestic.
   Roads and building outlines come from OpenStreetMap. The areas are joined by shortened roads.
 - **Drive** an auto, a scooter or a city bus among traffic that keeps left and stops at signals.

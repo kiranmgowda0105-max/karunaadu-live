@@ -40,6 +40,10 @@ class Player {
 
 	/** The person they are talking to. Always set on both people, or on neither. */
 	Player partner;
+	/** The lesson of this talk, or null. Always the same one on both people. */
+	Lesson lesson;
+	/** Stamps and Guru points. The player's browser keeps them between visits, see ScoreCard. */
+	final Map<String, Integer> rewards;
 	/** The person at the other end of an unanswered request. */
 	Player pending;
 	boolean iAsked;
@@ -48,7 +52,8 @@ class Player {
 	/** One voice clip at a time. */
 	final AtomicBoolean translating = new AtomicBoolean();
 
-	Player(String id, String ticket, String device, String room, String name, String language, int look, Spot spot) {
+	Player(String id, String ticket, String device, String room, String name, String language, int look, Spot spot,
+			Map<String, Integer> rewards) {
 		this.id = id;
 		this.ticket = ticket;
 		this.device = device;
@@ -57,6 +62,7 @@ class Player {
 		this.language = language;
 		this.look = look;
 		this.spot = spot;
+		this.rewards = rewards;
 	}
 
 	boolean isBusy() {

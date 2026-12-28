@@ -27,7 +27,8 @@ class FakeSarvamClient extends SarvamClient {
 	public String transcribe(AudioClip clip, String language) {
 		pause(400);
 		return switch (language) {
-			case "kn-IN" -> "ನಮಸ್ಕಾರ";
+			// Holds all three lesson phrases, so a whole lesson can be tried with beeps.
+			case "kn-IN" -> "ನಮಸ್ಕಾರ ಇದು ಎಷ್ಟು ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ ಧನ್ಯವಾದಗಳು";
 			case "hi-IN" -> "नमस्ते";
 			default -> "Hello";
 		};

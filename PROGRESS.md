@@ -112,7 +112,18 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 - In *Ask the way* the server chooses the direction, and the page tells it which corner you walked to.
 - There is no database. Your best scores are kept in your browser on a card with the server's signature, so nobody can write their own score.
 
+## How a lesson with a local works (branch `learn-from-a-local`)
+
+- In a talk between a Kannada speaker and a learner, either one can start a card of three phrases.
+- `Lesson.java` holds the rules, without any network. The stages are SAY, REPEAT, JUDGE and DONE.
+- `City.java` keeps the lesson on both players and tells both pages the whole lesson after every change.
+- `LessonTalk.java` takes the voice clips while a lesson runs. It compares the words with the phrase and sends the real voice on.
+- A phrase counts only when the words match and the local presses *Correct*. The learner gets a stamp and the local 30 Guru points.
+- Stamps and points are kept in the browser on a card signed by the server, like mission scores.
+- Each clip costs one speech-to-text call. The three meanings are spoken once per language after a server start, then reused.
+
 ## Blocked, needs Kiran
+
 
 - **`SCORE_SECRET` on Render.** It is in `render.yaml`, but Render only creates it after a Blueprint sync, or when typed in by hand.
   Without it, old scores stop counting each time the server restarts.
@@ -131,4 +142,4 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 
 ## Not built
 
-- The three-phrase card with a real local (Correct / Again, stamps and Guru points) from step 4 of `CLAUDE.md`.
+- A list of the locals who are online and free. For now you find them in the city by the name above their head.

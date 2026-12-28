@@ -140,6 +140,25 @@ export const ENGLISH = {
   best: 'Best: {points}',
   nextMission: 'Next mission',
   stopMission: 'Stop mission',
+
+  // Learning from a local
+  lesson: 'Phrase',
+  learnPhrases: 'Learn 3 phrases from {name}',
+  teachPhrases: 'Teach {name} 3 phrases',
+  teachSay: 'Say this to {name}:',
+  teachWait: 'Now {name} repeats it.',
+  teachJudge: 'Did {name} say it well?',
+  learnWait: 'Listen to {name} first',
+  learnJudge: '{name} is deciding...',
+  checking: 'checking...',
+  correct: 'Correct',
+  again: 'Again',
+  wordsDiffer: 'The words did not match yet. Press Again.',
+  stopLesson: 'Stop lesson',
+  stampWon: 'You learned 3 phrases from {name}!',
+  guruWon: 'You taught {name} 3 phrases!',
+  stamps: 'Stamps: {count}',
+  guruPoints: 'Guru points: {count}',
 }
 
 export type TextKey = keyof typeof ENGLISH

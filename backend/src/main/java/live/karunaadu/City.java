@@ -30,7 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class City {
 
 	/** Everything a browser sends to enter the city. */
-	record Entry(String ticket, String device, String room, String name, String language, int look, Player.Spot spot) {
+	record Entry(String ticket, String device, String room, String name, String language, int look, Player.Spot spot,
+			String card) {
 	}
 
 	private static final Logger log = LoggerFactory.getLogger(City.class);
@@ -39,8 +40,11 @@ public class City {
 	/** The page offers the mic within 8 metres. A little more is allowed because both may be moving. */
 	private static final double ASK_DISTANCE = 14;
 	private static final long MAX_SILENCE_MS = 40_000;
+	private static final int GURU_POINTS = 30;
+	private static final int MOST_REWARDS = 9999;
 
 	private final JsonMapper json;
+	private final ScoreCard cards;
 	private final Duration awayTime;
 	private final Duration answerTime;
 
@@ -52,8 +56,10 @@ public class City {
 
 	private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
 
-	public City(JsonMapper json, @Value("${city.away-ms}") long awayMs, @Value("${city.answer-ms}") long answerMs) {
+	public City(JsonMapper json, ScoreCard cards, @Value("${city.away-ms}") long awayMs,
+			@Value("${city.answer-ms}") long answerMs) {
 		this.json = json;
+		this.cards = cards;
 		this.awayTime = Duration.ofMillis(awayMs);
 		this.answerTime = Duration.ofMillis(answerMs);
 		timer.scheduleAtFixedRate(() -> safely(this::sendMoves), MOVES_EVERY_MS, MOVES_EVERY_MS, TimeUnit.MILLISECONDS);
@@ -78,7 +84,7 @@ public class City {
 			throw new VoiceException("This room is full. Try another room code.");
 		}
 		Player player = new Player(String.valueOf(++lastId), entry.ticket(), entry.device(), entry.room(), entry.name(),
-				entry.language(), entry.look(), entry.spot());
+				entry.language(), entry.look(), entry.spot(), cards.read(entry.card()));
 		player.connection = connection;
 		room.put(player.id, player);
 		welcome(player);
@@ -104,7 +110,8 @@ public class City {
 	private void welcome(Player player) {
 		List<Object> others = new ArrayList<>();
 		rooms.get(player.room).values().stream().filter(p -> p != player).forEach(p -> others.add(p.card()));
-		Map<String, Object> message = new HashMap<>(Map.of("type", "joined", "you", player.id, "players", others));
+		Map<String, Object> message = new HashMap<>(Map.of("type", "joined", "you", player.id, "players", others,
+				"rewards", player.rewards));
 		if (player.partner != null) {
 			message.put("talkingTo", player.partner.id);
 		}
@@ -112,6 +119,9 @@ public class City {
 			message.put(player.iAsked ? "asking" : "askedBy", player.pending.id);
 		}
 		player.connection.send(write(message));
+		if (player.lesson != null) {
+			player.connection.send(write(player.lesson.card()));
+		}
 	}
 
 	/** From now on this player hears and reads everything in another language. */
@@ -254,6 +264,90 @@ public class City {
 		player.send(write(message));
 	}
 
+	// ---- Learning from a local ----
+
+	/** Either person may start it. The one who speaks Kannada is the teacher. */
+	synchronized void startLesson(Player player) {
+		Player other = player.partner;
+		if (other == null) {
+			throw new VoiceException("Connect with someone first.");
+		}
+		if (runningLesson(player) != null) {
+			return; // Both pressed the button at the same moment.
+		}
+		boolean iTeach = player.language.equals(Languages.KANNADA);
+		if (iTeach == other.language.equals(Languages.KANNADA)) {
+			throw new VoiceException("A lesson needs one person who speaks Kannada and one who is learning it.");
+		}
+		player.lesson = other.lesson = iTeach ? new Lesson(player, other) : new Lesson(other, player);
+		tellBoth(player.lesson, player.lesson.card());
+	}
+
+	synchronized void stopLesson(Player player) {
+		Lesson lesson = player.lesson;
+		if (lesson != null) {
+			lesson.teacher.lesson = lesson.learner.lesson = null;
+			tellBoth(lesson, Map.of("type", "lesson-ended"));
+		}
+	}
+
+	/** Null when there is no lesson, or when it is finished. */
+	synchronized Lesson runningLesson(Player player) {
+		return player.lesson == null || player.lesson.stage() == Lesson.Stage.DONE ? null : player.lesson;
+	}
+
+	/** The newcomer hears the local's real voice. */
+	synchronized void taught(Lesson lesson, int phrase, String voice) {
+		checkRunning(lesson);
+		lesson.taught(phrase);
+		tellBoth(lesson, lesson.card());
+		lesson.learner.send(write(Map.of("type", "lesson-voice", "voice", voice)));
+	}
+
+	synchronized void tellMeaning(Lesson lesson, String voice) {
+		checkRunning(lesson);
+		lesson.learner.send(write(Map.of("type", "lesson-meaning", "voice", voice)));
+	}
+
+	/** The local hears the newcomer's try, and sees which words were heard. */
+	synchronized void repeated(Lesson lesson, int phrase, String words, boolean match, String voice) {
+		checkRunning(lesson);
+		lesson.repeated(phrase, words, match);
+		tellBoth(lesson, lesson.card());
+		lesson.teacher.send(write(Map.of("type", "lesson-voice", "voice", voice)));
+	}
+
+	/** Only the teacher may judge. The stamp and points are given here, by the server, and only once. */
+	synchronized void judge(Player player, boolean correct) {
+		Lesson lesson = runningLesson(player);
+		if (lesson == null || lesson.teacher != player) {
+			throw new VoiceException("Only the teacher can decide that.");
+		}
+		lesson.judge(correct);
+		if (lesson.stage() == Lesson.Stage.DONE) {
+			reward(lesson.teacher, "guru", GURU_POINTS);
+			reward(lesson.learner, "stamps", 1);
+		}
+		tellBoth(lesson, lesson.card());
+	}
+
+	private void reward(Player player, String kind, int more) {
+		player.rewards.merge(kind, more, (old, plus) -> Math.min(MOST_REWARDS, old + plus));
+		player.send(write(Map.of("type", "rewards", "rewards", player.rewards, "card", cards.write(player.rewards))));
+	}
+
+	private void checkRunning(Lesson lesson) {
+		if (lesson.teacher.lesson != lesson) {
+			throw new VoiceException("The lesson has ended.");
+		}
+	}
+
+	private void tellBoth(Lesson lesson, Map<String, Object> message) {
+		String text = write(message);
+		lesson.teacher.send(text);
+		lesson.learner.send(text);
+	}
+
 	private void endRequest(Player player, String reason) {
 		Player other = player.pending;
 		if (other == null) {
@@ -272,6 +366,7 @@ public class City {
 			return;
 		}
 		player.partner = other.partner = null;
+		player.lesson = other.lesson = null;
 		for (Player each : List.of(player, other)) {
 			each.send(write(Map.of("type", "talk-ended", "reason", each == other ? reason : "")));
 			tellAboutChange(each);

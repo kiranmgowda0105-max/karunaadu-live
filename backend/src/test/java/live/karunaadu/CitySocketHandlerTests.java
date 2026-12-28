@@ -322,4 +322,90 @@ class CitySocketHandlerTests {
 		client.session.sendMessage(new BinaryMessage(WAV));
 		client.expect("failed");
 	}
+
+	private JsonNode expectStage(Client client, String stage) throws Exception {
+		JsonNode lesson = client.expect("lesson");
+		assertEquals(stage, lesson.path("stage").asString());
+		return lesson;
+	}
+
+	/** Asha learns from Ravi. Both send a clip, and the server compares the words with the phrase. */
+	private void sayAndRepeat(Client asha, Client ravi, String words) throws Exception {
+		when(sarvam.transcribe(any(), any())).thenReturn(words);
+		ravi.session.sendMessage(new BinaryMessage(WAV));
+		expectStage(asha, "repeat");
+		assertTrue(asha.expect("lesson-voice").path("voice").asString().startsWith("data:audio/wav"));
+		asha.expect("lesson-meaning");
+		ravi.expect("done");
+		asha.session.sendMessage(new BinaryMessage(WAV));
+		assertEquals(words, expectStage(ravi, "judge").path("heard").asString());
+		ravi.expect("lesson-voice");
+		expectStage(asha, "judge");
+		asha.expect("done");
+	}
+
+	@Test
+	void aLocalTeachesThreePhrases() throws Exception {
+		when(sarvam.speak(any(), any())).thenReturn(new AudioClip(new byte[] { 9 }, "audio/mpeg"));
+		Client[] pair = talking("lesson");
+		Client asha = pair[0];
+		Client ravi = pair[1];
+		asha.send("{\"type\":\"lesson\"}");
+		assertEquals(ravi.id, expectStage(asha, "say").path("teacher").asString());
+		expectStage(ravi, "say");
+
+		// The learner can't go first, and a clip about something else is not passed on.
+		asha.session.sendMessage(new BinaryMessage(WAV));
+		asha.expect("failed");
+		when(sarvam.transcribe(any(), any())).thenReturn("ನಮಸ್ಕಾರ");
+		ravi.session.sendMessage(new BinaryMessage(WAV));
+		ravi.expect("failed");
+		asha.expectNo("lesson-voice");
+
+		String[] phrases = { "ಇದು ಎಷ್ಟು?", "ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ", "ಧನ್ಯವಾದಗಳು" };
+		for (int i = 0; i < 3; i++) {
+			sayAndRepeat(asha, ravi, phrases[i]);
+			asha.send("{\"type\":\"judge\",\"yes\":true}");
+			asha.expect("error"); // Nobody can judge themselves.
+			ravi.send("{\"type\":\"judge\",\"yes\":true}");
+			if (i == 2) {
+				assertEquals(1, asha.expect("rewards").path("rewards").path("stamps").asInt());
+				assertEquals(30, ravi.expect("rewards").path("rewards").path("guru").asInt());
+			}
+			expectStage(asha, i == 2 ? "done" : "say");
+			expectStage(ravi, i == 2 ? "done" : "say");
+		}
+		// The meaning of each phrase is our own text, so it is never translated.
+		verify(sarvam, never()).translate(any(), any(), any());
+	}
+
+	@Test
+	void aLessonNeedsOneKannadaSpeaker() throws Exception {
+		Client one = new Client();
+		one.join("nolesson", "Asha", "hi-IN", 0);
+		Client two = new Client();
+		two.join("nolesson", "Kiran", "en-IN", 1);
+		one.send("{\"type\":\"lesson\"}");
+		one.expect("error");
+		one.act("ask", two.id);
+		two.expect("asked");
+		two.send("{\"type\":\"answer\",\"yes\":true}");
+		one.expect("talk-started");
+		one.send("{\"type\":\"lesson\"}");
+		one.expect("error");
+		two.expectNo("lesson");
+	}
+
+	@Test
+	void aReturningPlayerGetsTheLessonBack() throws Exception {
+		Client[] pair = talking("lessonback");
+		pair[1].send("{\"type\":\"lesson\"}");
+		expectStage(pair[1], "say");
+		pair[0].session.close();
+		pair[0].connect();
+		pair[0].join("lessonback", "Asha", "hi-IN", 0);
+		expectStage(pair[0], "say");
+		pair[0].send("{\"type\":\"stop-lesson\"}");
+		pair[1].expect("lesson-ended");
+	}
 }

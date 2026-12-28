@@ -266,6 +266,10 @@
   list-style: none;
 }
 
+.talk-panel ul[hidden] {
+  display: none;
+}
+
 .talk-panel li {
   display: grid;
   gap: 0.15rem;
@@ -318,6 +322,82 @@
   min-width: 0;
   border: 0;
   border-radius: 0.6rem;
+}
+
+.lesson {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  color: #3b2433;
+  background: #fff6e6;
+  border-radius: 0.7rem;
+}
+
+.lesson p,
+.lesson ul {
+  margin: 0;
+}
+
+.talk-panel .lesson ul,
+.talk-panel .lesson li {
+  display: block;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: none;
+}
+
+.lesson-top,
+.lesson-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lesson-top {
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+
+.lesson-step {
+  font-weight: 700;
+}
+
+.lesson-phrase {
+  display: grid;
+}
+
+.lesson-phrase strong {
+  font-size: 1.35rem;
+}
+
+.lesson-phrase em,
+.lesson-heard {
+  font-size: 0.85rem;
+}
+
+.city .lesson button {
+  padding: 0.4rem 0.7rem;
+  color: #3b2433;
+  background: #ecdcc3;
+}
+
+.city .lesson button:disabled {
+  opacity: 0.5;
+}
+
+.city .lesson .yes {
+  color: #14361c;
+  font-weight: 700;
+  background: #7fd98d;
+}
+
+.city .lesson-start {
+  padding: 0.6rem;
+  color: #3b2433;
+  font-weight: 700;
+  background: #f5c22e;
 }
 
 /* On phones the talk sits above the driving buttons, and only the last lines show. */
