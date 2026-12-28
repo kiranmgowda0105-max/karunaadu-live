@@ -114,7 +114,6 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 
 ## Blocked, needs Kiran
 
-- **Put it online.** Nothing after commit `0451e53` is on GitHub or Render yet.
 - **`SCORE_SECRET` on Render.** It is in `render.yaml`, but Render only creates it after a Blueprint sync, or when typed in by hand.
   Without it, old scores stop counting each time the server restarts.
 - **Mission voices.** The new mission lines have no saved voice files. Until they are made once and committed,
