@@ -49,7 +49,7 @@ window.makeShots = (S) => {
     } },
     bike: { seconds: 4, seed: 25, async setup() {
       const from = spot(S.area('indiranagar'), 16, 0); await arrive(from)
-      const bike = ride('bike', from, 1); g.backpack.removeFromParent()
+      const bike = ride('bike', from, 1)
       return { warm: 12, each() { g.input.throttle = 1 }, cam: (t) => { const c = bike.car, s = { x: c.x, z: c.z, heading: from.heading }; const a = mix(-1.0, -1.75, ease(t / 4)); return [[s.x - Math.sin(s.heading + a) * 4.6, 1.5, s.z - Math.cos(s.heading + a) * 4.6], at(s, 0.3, 0, 1), 46] } }
     } },
     auto: { seconds: 4, seed: 26, async setup() {

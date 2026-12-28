@@ -5,7 +5,7 @@ import type { SceneKind } from '../fun/scenes/scene.ts'
 import type { Member } from '../people/crowd.ts'
 import { PEOPLE } from '../people/looks.ts'
 import { groundHeight } from '../world/plan.ts'
-import { makeBackpack } from './backpack.ts'
+import { wearBackpack } from './backpack.ts'
 import { CITY, LOST, LOST_LINES, LOST_SECONDS, TITLE, type Glide } from './shots.ts'
 
 export type Shot = 'lost' | 'city' | 'title' | SceneKind
@@ -29,7 +29,7 @@ export class Director {
   private next = 0
   private untilNext = 0
   private orbit = { x: 0, y: 0, z: 0, far: 9, angle: 0 }
-  private readonly backpack = makeBackpack()
+  private backpack: THREE.Object3D | null = null
   private readonly game: CityGame
   private readonly curtain: Curtain
 
@@ -78,7 +78,8 @@ export class Director {
     for (const me of this.cast) crowd.removeActor(me)
     this.cast = []
     person.pose = 'rest'
-    this.backpack.removeFromParent()
+    this.backpack?.removeFromParent()
+    this.backpack = null
     this.curtain(1, false)
   }
 
@@ -91,6 +92,8 @@ export class Director {
     if (shot === 'city') this.playCity()
     else if (shot === 'title') this.curtain(Math.max(0, 1 - this.t / 1.2), this.t > 1.2)
     else if (shot === 'lost') {
+      // The bag is fitted to his body, so he must be standing there first. The picture is still dark then.
+      if (!this.backpack && this.t > 0.3) this.backpack = wearBackpack(this.game.stage.person.root)
       this.talkAround(dt)
       const end = LOST_SECONDS
       this.curtain(Math.max(1 - this.t / FADE, (this.t - end) / FADE, 0), false)
@@ -137,7 +140,6 @@ export class Director {
     this.game.teleport(LOST)
     this.orbit.y = groundHeight(LOST.x, LOST.z)
     person.again('confused')
-    person.root.add(this.backpack)
     this.next = 0
     this.untilNext = 0.8
     // Three small groups, and two people who pass close by.

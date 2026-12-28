@@ -100,11 +100,12 @@ window.film = (() => {
       cast = []; built = []; cam = null; shot = null; t = 0
       if (g.vehicle) g.getOut(true)
       g.scenes.clear(); g.input.throttle = g.input.steer = 0
-      g.backpack ??= (await import('/src/game/film/backpack.ts')).makeBackpack()
-      g.person.root.add(g.backpack)
       g.person.pose = 'rest'
       clock = 1e6; g.lastTime = clock; g.unusedTime = 0
       const made = window.film.shots[name]
+      // He puts the bag on once, while he stands still.
+      g.setLook(2)
+      if (g.wearer !== g.person) { g.walker.speed = 0; g.person.root.visible = true; await settle(45); g.backpack = (await import('/src/game/film/backpack.ts')).wearBackpack(g.person.root); g.wearer = g.person; if (!g.backpack) throw new Error('Aman was not loaded yet') }
       window.reseed(made.seed ?? 11)
       const ready = await made.setup()
       // Vehicles that wait for players would stand in the way.
