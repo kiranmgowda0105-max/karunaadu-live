@@ -17,6 +17,12 @@ public class HealthController {
 		this.sarvamKeyLoaded = !sarvamKey.isBlank();
 	}
 
+	/** For UptimeRobot, which keeps the free server awake. It touches nothing else: no Sarvam and no files. */
+	@GetMapping(path = "/health", produces = "text/plain")
+	public String ok() {
+		return "ok";
+	}
+
 	@GetMapping("/api/health")
 	public Health health() {
 		return new Health("ok", sarvamKeyLoaded);
