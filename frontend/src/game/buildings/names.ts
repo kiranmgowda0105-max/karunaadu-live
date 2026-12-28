@@ -38,6 +38,11 @@ export const CLINIC_SIGNS = [sign('ಆರೋಗ್ಯ ಕ್ಲಿನಿಕ್',
 export const SCHOOL_SIGN = sign('ಶಾಲೆ', 'School', '#27466b', '#fff3dc')
 export const TEMPLE_SIGN = sign('ದೇವಸ್ಥಾನ', 'Temple', '#8c1f1f', '#f4c23f')
 export const CHURCH_SIGN = sign('ಚರ್ಚ್', 'Church', '#3b4a63', '#fff3dc')
+export const METRO_SIGN = sign('ಮೆಟ್ರೋ ನಿಲ್ದಾಣ', 'Metro Station', '#5a2f72')
+export const RAIL_SIGN = sign('ಬೆಂಗಳೂರು ರೈಲು ನಿಲ್ದಾಣ', 'Bengaluru Railway Station', '#f1c23f', '#20242c')
+export const BUS_SIGN = sign('ಬಸ್ ನಿಲ್ದಾಣ', 'Bus Station', '#c8402f', '#fff3dc')
+export const STADIUM_SIGN = sign('ಒಳಾಂಗಣ ಕ್ರೀಡಾಂಗಣ', 'Indoor Stadium', '#23527a', '#fff3dc')
+export const LAKE_SIGN = sign('ಅಗರ ಕೆರೆ', 'Agara Lake', '#1f5a63', '#fff3dc')
 export const POSTERS = [
   sign('ಸಂಗೀತ ಸಂಜೆ', 'Music Evening', '#3a2f66', '#ffd98a'), sign('ಯಕ್ಷಗಾನ', 'Yakshagana', '#b5302a', '#ffe9b8'), sign('ಕ್ರಿಕೆಟ್ ಪಂದ್ಯ', 'Cricket Match', '#2f6b45'),
 ]

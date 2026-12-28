@@ -32,7 +32,7 @@ export const edgesOf = (id: AreaId) =>
 export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]> {
   const mood = MOOD[id]
   const hangouts: Hangout[] = []
-  const free = (x: number, z: number, r: number) => roadGap(x, z) > 0.25 && !kit.blocked(x, z, r)
+  const free = (x: number, z: number, r: number) => roadGap(x, z) > 0.25 && !kit.blocked(x, z, r) && !(kit.place && kit.clearings.some((clear) => clear(x, z)))
   const { arrive } = AREAS.find((area) => area.id === id)!
   const middleOf = (edge: Edge) => edge.points[Math.floor(edge.points.length / 2)]
   const farFrom = (edge: Edge) => Math.hypot(middleOf(edge)[0] - arrive.x, middleOf(edge)[1] - arrive.z)
@@ -78,7 +78,10 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
         const [px, pz] = at(0.75)
         if (!free(px, pz, 0.4)) return
         if (i % 2) lamp(kit, px, pz, -ox, -oz)
-        else if (edge.half >= 3.5 || kit.random() < 0.6) tree(kit, px, pz, edge.half >= 4.5 ? 0.95 : 0.72, kit.pick(mood.trees))
+        else if (edge.half >= 3.5 || kit.random() < 0.6) {
+          tree(kit, px, pz, edge.half >= 4.5 ? 0.95 : 0.72, kit.pick(mood.trees))
+          kit.model('tree-guard', px, pz, Math.atan2(-ox, -oz), 0.84)
+        } else if (kit.model('street-planter', px, pz, Math.atan2(-ox, -oz))) kit.post(px, pz, 0.7)
         else flowerBed(kit, px, pz, 0.6)
       })
       if (edge.half >= 4.5 && edge.length > 50) {
@@ -87,7 +90,11 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
           if (along > end - 6) return
           const [ox, oz] = [dz * side, -dx * side]
           const [bx, bz] = [x + ox * (edge.half + 1), z + oz * (edge.half + 1)]
-          if (free(bx, bz, 0.9)) bench(kit, bx, bz, Math.atan2(ox, oz))
+          if (free(bx, bz, 0.9)) {
+            bench(kit, bx, bz, Math.atan2(ox, oz))
+            const [cx, cz] = [bx + dx * 1.9, bz + dz * 1.9]
+            if (free(cx, cz, 0.6) && kit.model('street-bin', cx, cz, Math.atan2(ox, oz))) kit.post(cx, cz, 0.5)
+          }
           if (kit.random() > mood.scooters) return
           for (let n = 0; n < 4; n++) {
             const [sx, sz] = [x + ox * (edge.half - 0.95) + dx * n * 0.9, z + oz * (edge.half - 0.95) + dz * n * 0.9]
@@ -131,11 +138,12 @@ function roadName(kit: CityKit, edge: Edge, seen: Map<string, number>, free: (x:
     const [px, pz] = [x + dz * (edge.half + 0.5), z - dx * (edge.half + 0.5)]
     if (!free(px, pz, 0.3)) return
     seen.set(english, count + 1)
-    for (const a of [-0.95, 0.95]) kit.add('plain', 'pole', px + dx * a, KERB, pz + dz * a, 0.09, 2.5, 0.09, 0x565a5c)
     kit.post(px, pz, 0.3)
     const text = { kannada: kannada || english, english: kannada ? english : areaAt(x, z).english, paint: '#1f5a43', ink: '#fff6df' }
     const turn = Math.atan2(-dz, dx)
-    for (const back of [0, Math.PI]) kit.sign(text, px + Math.sin(turn + back) * 0.05, 2.3, pz + Math.cos(turn + back) * 0.05, 2.4, 0.6, turn + back)
+    const made = kit.model('road-plate', px, pz, turn)
+    if (!made) for (const a of [-0.95, 0.95]) kit.add('plain', 'pole', px + dx * a, KERB, pz + dz * a, 0.09, 2.5, 0.09, 0x565a5c)
+    for (const back of [0, Math.PI]) kit.sign(text, px + Math.sin(turn + back) * 0.05, made ? 2.39 : 2.3, pz + Math.cos(turn + back) * 0.05, 2.4, made ? 0.57 : 0.6, turn + back)
   })
 }
 

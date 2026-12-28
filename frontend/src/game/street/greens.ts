@@ -29,7 +29,7 @@ export function* plantGreens(kit: CityKit, patch: Patch): Generator<void> {
     const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
     const area = areaOf(region[0])
     // Tries land outside too when the park is not a rectangle, so count only the ones inside.
-    const wanted = Math.min(420, area / (yard ? 480 : patch.id === 'mgroad' ? 420 : 150))
+    const wanted = Math.min(420, area / (yard ? (patch.id === 'majestic' ? 340 : 480) : patch.id === 'mgroad' ? 420 : 150))
     let planted = 0
     for (let tries = 0; tries < wanted * 5 && planted < wanted; tries++) {
       const [x, z] = [kit.between(minX, maxX), kit.between(minZ, maxZ)]
@@ -51,12 +51,13 @@ export function* plantGreens(kit: CityKit, patch: Patch): Generator<void> {
 }
 
 /** A low stone wall around lakes, canals and fountains, so nobody drives into the water. */
-export function edgeWater(kit: CityKit, patch: Patch) {
+export function edgeWater(kit: CityKit, patch: Patch, walkway = false) {
   for (const region of patch.water) {
     const small = areaOf(region[0]) < 60
+    const railing = walkway && areaOf(region[0]) >= 2000 // The walkway has its own edge.
     for (const ring of region) {
       kit.fence(ring, 0.7)
-      ring.forEach(([x1, z1], i) => {
+      if (!railing) ring.forEach(([x1, z1], i) => {
         const [x2, z2] = ring[(i + 1) % ring.length]
         const length = Math.hypot(x2 - x1, z2 - z1)
         const steps = Math.max(1, Math.round(length / 12))

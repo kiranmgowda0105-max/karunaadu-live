@@ -14,13 +14,16 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
+import landmarks  # noqa: E402, F401
 import models  # noqa: E402
 from shapes import Shape  # noqa: E402
 from surfaces import PUBLIC, SIZE, SURFACES  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '../..'))
 OUT = os.path.join(HERE, 'out')
-LIMIT = {'building': 6000, 'landmark': 20000}
+LIMIT = {'building': 6000, 'landmark': 20000, 'street': 1500}
+# How exactly places are kept: steps in one metre. Landmarks are too wide for small steps.
+GRAIN = {'building': 500, 'landmark': 100, 'street': 500}
 PLANTS = {'green': 0x567444, 'flower': 0xc8506a, 'yellow': 0xd9a83a, 'palm': 0x6b9a4d}
 
 
@@ -223,12 +226,12 @@ def pictures(m, entry, camera, paints, folder):
 
 
 # ---- files for the game ----
-def pack(m):
+def pack(m, grain):
     """Numbers as small as they can be. In the game y is up and the front looks to +z."""
     p, n = np.array(m.points), np.array(m.normals)
     uv = np.array(m.uvs)
     return {
-        'position': np.round(np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1) * 500).astype('<i2'),
+        'position': np.round(np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1) * grain).astype('<i2'),
         'normal': np.round(np.stack([n[:, 0], n[:, 2], -n[:, 1]], 1) * 127).astype('i1'),
         'uv': np.round(uv * 256).astype('<i2'),
         'color': np.round(np.concatenate([np.array(m.colors), np.array(m.seen)[:, None]], 1) * 255).astype('u1'),
@@ -244,7 +247,7 @@ def write(entry, near, far):
     blob = b''
     for key, m in (('near', near), ('far', far)):
         lanes = {}
-        for lane, values in pack(m).items():
+        for lane, values in pack(m, GRAIN[entry['set']]).items():
             lanes[lane] = [len(blob), len(values)]
             data = values.tobytes()
             blob += data + b'\0' * (-len(data) % 4)
@@ -256,7 +259,8 @@ def write(entry, near, far):
     info['card'] = {
         'w': entry['w'], 'd': entry['d'], 'h': round(float(high[2]), 2), 'floors': entry['floors'], 'triangles': [near.triangles, far.triangles],
         'looks': [[f'#{c:06x}' for c in look] for look in entry['looks']],
-        'signs': [tidy(s) for s in near.signs], 'shops': [tidy(s) for s in near.shops], 'plants': [tidy(s) for s in near.plants], 'solids': [tidy(s) for s in near.solids],
+        'signs': [tidy(s) for s in near.signs], 'shops': [tidy(s) for s in near.shops], 'plants': [tidy(s) for s in near.plants], 'solids': [tidy(s) for s in near.solids], 'grain': GRAIN[entry['set']], **({'set': entry['set']} if entry['set'] != 'building' else {}),
+        **({'walls': [[round(v, 1) for v in (a, -b, c, -d)] for a, b, c, d in near.walls]} if near.walls else {}), **({'at': [round(v, 2) for v in entry['at']]} if 'at' in entry else {}),
     }
     with open(os.path.join(folder, entry['name'] + '.bin'), 'wb') as f:
         f.write(blob)

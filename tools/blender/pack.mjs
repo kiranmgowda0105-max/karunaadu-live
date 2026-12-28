@@ -96,8 +96,8 @@ function writeGlb(path, list) {
       const order = small ? new Uint16Array(index) : index
       const indices = json.accessors.push({ bufferView: view(new Uint8Array(order.buffer), order.length, small ? 2 : 4, 'TRIANGLES'), componentType: small ? 5123 : 5125, count: order.length, type: 'SCALAR' }) - 1
       json.scenes[0].nodes.push(json.nodes.length)
-      // Numbers are kept in steps of 2 millimetres.
-      json.nodes.push({ name: `${model.name}:${version}`, mesh: json.meshes.length, scale: [0.002, 0.002, 0.002] })
+      // Numbers are kept in steps of 2 millimetres, or 1 centimetre for landmarks.
+      json.nodes.push({ name: `${model.name}:${version}`, mesh: json.meshes.length, scale: [1, 1, 1].map(() => 1 / model.card.grain) })
       json.meshes.push({ name: `${model.name}:${version}`, primitives: [{ attributes, indices }] })
     }
   }
@@ -113,7 +113,7 @@ function writeGlb(path, list) {
 
 const out = join(frontend, 'public/models/city')
 mkdirSync(out, { recursive: true })
-writeGlb(join(out, 'kit.glb'), models.filter((m) => m.set === 'building'))
+writeGlb(join(out, 'kit.glb'), models.filter((m) => m.set !== 'landmark'))
 for (const model of models.filter((m) => m.set === 'landmark')) writeGlb(join(out, `${model.name}.glb`), [model])
 mkdirSync(join(frontend, 'src/game/kit'), { recursive: true })
 const cards = Object.fromEntries(models.map((m) => [m.name, m.card]))

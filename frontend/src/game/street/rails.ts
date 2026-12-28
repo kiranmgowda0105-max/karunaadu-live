@@ -8,11 +8,11 @@ const CONCRETE = 0xc9bfb4
 export const DECK = 8.8
 
 /** The raised metro line and the railway tracks, on their real routes. */
-export function buildRails(kit: CityKit, patch: Patch) {
+export function buildRails(kit: CityKit, patch: Patch, station = false) {
   for (const { raised, points } of patch.rails) (raised ? metro : track)(kit, points)
   for (const place of patch.places) {
     if (place.kind === 'memorial') memorial(kit, place.x, place.z, place.name)
-    else if (patch.rails.some((rail) => rail.raised)) platform(kit, patch, place.x, place.z)
+    else if (!station && patch.rails.some((rail) => rail.raised)) platform(kit, patch, place.x, place.z)
   }
 }
 

@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { raise } from '../buildings/raise.ts'
 import { Fitter } from '../kit/fit.ts'
 import { Repeats } from '../kit/repeats.ts'
-import { stand } from '../kit/stand.ts'
-import { CARDS } from '../kit/cards.ts'
+import { landmarksOf, type Landmarks } from '../kit/landmarks.ts'
+import { grow, stand } from '../kit/stand.ts'
+import { CARDS, placeOn, type Unit } from '../kit/cards.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { SignSheet } from '../signs.ts'
@@ -24,6 +25,11 @@ const START_WITHIN = 420
 const MUST_WITHIN = 40
 /** These areas use the buildings made in Blender. */
 const FROM_BLENDER: AreaId[] = ['indiranagar', 'koramangala', 'hsr', 'majestic']
+
+const plotOf = (unit: Unit) => {
+  const [w, d] = [CARDS[unit.card].w / 2, CARDS[unit.card].d / 2]
+  return [placeOn(unit, -w, -d), placeOn(unit, w, -d), placeOn(unit, w, d), placeOn(unit, -w, d)]
+}
 
 type AreaPart = { patch: Patch; x: number; z: number; work: Generator<void> | null; done: boolean }
 
@@ -50,7 +56,8 @@ export class City {
     this.signMaterial = this.shared.signs.material()
     this.repeats = new Repeats(high)
     this.repeats.onNew = (part) => this.onNew(part)
-    void this.repeats.load('kit', Object.keys(CARDS))
+    // Landmarks have their own files, and those come when you are near.
+    void this.repeats.load('kit', Object.keys(CARDS).filter((name) => CARDS[name].set !== 'landmark'))
     this.areas = PATCHES.map((patch) => {
       const { x, z } = AREAS.find((area) => area.id === patch.id)!
       return { patch, x, z, work: null, done: false }
@@ -95,7 +102,26 @@ export class City {
     const counters: Counter[] = []
     // Solid things that are on the map come first, so trees and lamps keep out of their way.
     const fitter = FROM_BLENDER.includes(patch.id) ? new Fitter(patch.id, patch.buildings, seededRandom(Math.abs(Math.round(x + z)) + 5)) : null
+    const { units: big, done }: Landmarks = fitter ? landmarksOf(patch) : { units: [], done: new Set() }
+    if (fitter) {
+      fitter.reserve(big.filter((unit) => !unit.card.startsWith('metro-') && !CARDS[unit.card].at))
+      kit.place = (unit) => {
+        this.repeats.add({ ...unit, look: FROM_BLENDER.indexOf(patch.id) })
+        grow(kit, unit)
+      }
+      for (const unit of big) {
+        this.repeats.add(unit)
+        stand(kit, unit, counters)
+        // The way to the gate of the lake stays open.
+        if (unit.card === 'lake-gate') kit.clearings.push((px, pz) => Math.hypot(px - unit.x, pz - unit.z) < 8)
+        // Nothing grows on its plot. The platforms are high above the street, and the big stations cover their outlines.
+        if (!CARDS[unit.card].at && unit.card !== 'metro-station') kit.cover(plotOf(unit))
+      }
+      for (const building of done) kit.cover(building.outline)
+      yield
+    }
     for (const building of patch.buildings) {
+      if (done.has(building)) continue
       const units = fitter?.fit(building)
       if (units) {
         if (units.length) kit.cover(building.outline)
@@ -106,8 +132,8 @@ export class City {
       } else raise(kit, building, patch.id, counters)
       yield
     }
-    edgeWater(kit, patch)
-    buildRails(kit, patch)
+    edgeWater(kit, patch, big.some(({ card }) => card === 'lake-walk'))
+    buildRails(kit, patch, big.some(({ card }) => card === 'metro-station'))
     yield
     const hangouts = yield* dressRoads(kit, patch.id)
     yield* plantGreens(kit, patch)

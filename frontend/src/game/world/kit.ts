@@ -5,6 +5,7 @@ import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
 import type { Point } from './network.ts'
 import { inside } from './patches.ts'
+import type { Unit } from '../kit/cards.ts'
 import { trianglesOf } from './flat.ts'
 import { seededRandom } from './textures.ts'
 
@@ -94,6 +95,8 @@ export class CityKit {
   /** Places where the parks must stay open. */
   readonly clearings: ((x: number, z: number) => boolean)[] = []
   private pretending = false
+  /** Draws a model from Blender. Only some areas have them. */
+  place: ((unit: Unit) => void) | null = null
 
   private readonly paints: Shared['paints']
 
@@ -228,6 +231,13 @@ export class CityKit {
     this.pretending = true
     work()
     this.pretending = false
+  }
+
+  /** One model for the street, such as a lamp. Says no when this area is built from simple parts. */
+  model(card: string, x: number, z: number, turn: number, size = 1) {
+    if (!this.place) return false
+    if (!this.pretending) this.place({ card, look: 0, x, z, turn, scale: [size, size, size] })
+    return true
   }
 
   private solidThing(o: Obstacle) {

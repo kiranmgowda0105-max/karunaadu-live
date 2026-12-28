@@ -35,7 +35,7 @@ function shapesIn(file: string) {
 
 function blockFor(name: string) {
   const { w, h, d } = CARDS[name]
-  const block = new THREE.BoxGeometry(w * 0.84, h * 0.9, d * 0.8).translate(0, h * 0.45, -d * 0.08).scale(500, 500, 500)
+  const block = new THREE.BoxGeometry(w * 0.84, h * 0.9, d * 0.8).translate(0, h * 0.45, -d * 0.08).scale(CARDS[name].grain, CARDS[name].grain, CARDS[name].grain)
   const count = block.attributes.position.count
   block.setAttribute('_paint', new THREE.BufferAttribute(new Uint8Array(count * 4).fill(255), 4, true))
   block.setAttribute('_kind', new THREE.BufferAttribute(new Uint8Array(count * 4).map((_, i) => (i % 4 === 1 ? 1 : 0)), 4))
@@ -43,7 +43,8 @@ function blockFor(name: string) {
 }
 
 const LANES = ['wallColor', 'trimColor', 'accentColor'] as const
-const STEP = 0.002 // The models count in steps of 2 millimetres.
+/** The file of a landmark is fetched when you are this close to where you could see it. */
+const AHEAD = 120
 const frustum = new THREE.Frustum()
 const eye = new THREE.Matrix4()
 const ball = new THREE.Sphere()
@@ -55,6 +56,7 @@ export class Repeats {
   /** The full model is drawn up to here. */
   private readonly nearReach: number
   private readonly shadowReach: number
+  private readonly streetReach: number
   private readonly asked = new Set<string>()
   onNew: (part: THREE.Object3D) => void = () => {}
 
@@ -62,6 +64,7 @@ export class Repeats {
     this.skin = makeSkin(high)
     this.nearReach = high ? 62 : 24
     this.shadowReach = high ? 95 : 45
+    this.streetReach = high ? 130 : 80
   }
 
   add(unit: Unit) {
@@ -70,7 +73,7 @@ export class Repeats {
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(unit.x, KERB - 0.02, unit.z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), unit.turn),
-      new THREE.Vector3(sx * STEP, sy * STEP, sz * STEP),
+      new THREE.Vector3(sx / card.grain, sy / card.grain, sz / card.grain),
     )
     const colors = new Uint8Array(12)
     card.looks[unit.look].forEach((color, i) => {
@@ -92,12 +95,11 @@ export class Repeats {
       for (const [key, shape] of shapes) {
         const [name, version] = key.split(':') as [string, Version]
         const pile = this.piles.get(name)
-        if (pile) pile.meshes[version] = this.mesh(shape, 24)
+        if (pile) pile.meshes[version] = this.mesh(shape, CARDS[name].set === 'landmark' ? 2 : 24)
       }
       for (const { meshes } of this.piles.values()) for (const mesh of Object.values(meshes)) if (mesh.parent !== this.group) this.group.add(mesh)
       this.onNew(this.group)
     } catch {
-      this.asked.delete(file)
       console.warn(`The buildings in ${file} could not be loaded.`)
       // Plain blocks are better than an empty city.
       for (const name of names) {
@@ -128,12 +130,15 @@ export class Repeats {
   show(camera: THREE.PerspectiveCamera, x: number, z: number, view: number) {
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    for (const pile of this.piles.values()) {
+    for (const [name, pile] of this.piles) {
+      const { set } = CARDS[name]
+      if (set === 'landmark' && !this.asked.has(name) && pile.places.some((place) => Math.hypot(place.x - x, place.z - z) - place.r < view + AHEAD)) void this.load(name, [name])
+      const reach = set === 'street' ? Math.min(view, this.streetReach) : view
       const chosen: Record<Version, Place[]> = { near: [], far: [] }
       const code: Record<Version, number> = { near: 7, far: 7 }
       pile.places.forEach((place, i) => {
         const gap = Math.hypot(place.x - x, place.z - z) - place.r
-        if (gap > view) return
+        if (gap > reach) return
         // Things outside the picture still throw shadows into it.
         if (gap > this.shadowReach) {
           ball.center.set(place.x, place.y, place.z)

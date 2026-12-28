@@ -61,6 +61,31 @@ The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are bei
 | `house-slim` | Narrow house | 3616 | 560 | built and checked |
 | `shop-row` | Shallow shop with a home above | 2438 | 334 | built and checked |
 | `house-row` | Shallow house | 2178 | 330 | built and checked |
+| `metro-station` | Raised metro station | 4480 | 668 | built and checked |
+| `metro-entrance` | Metro entrance with stairs | 2104 | 268 | built and checked |
+| `metro-bridge` | Bridge to the platform | 132 | 116 | built and checked |
+| `stadium` | Indoor stadium | 2892 | 1208 | built and checked |
+| `lake-walk` | Walkway beside the lake, 6 m | 72 | 44 | built and checked |
+| `lake-deck` | Viewing deck with a pavilion | 712 | 301 | built and checked |
+| `lake-gate` | Gate of the lake park | 568 | 182 | built and checked |
+| `bus-station` | Bus station | 14336 | 1292 | 7 faces lie on top of each other, for example at (-18.24, 74.07, 0.06) |
+| `station-1` | Station building | 7899 | 1405 | built and checked |
+| `station-2` | Railway station | 4621 | 753 | built and checked |
+| `station-3` | Station building | 3963 | 749 | built and checked |
+| `station-4` | Railway station | 3772 | 428 | 2 faces lie on top of each other, for example at (-11.22, -70.38, 3.0) |
+| `station-5` | Station building | 2389 | 813 | built and checked |
+| `temple` | Temple | 5218 | 1239 | built and checked |
+| `temple-small` | Small temple | 1642 | 710 | built and checked |
+| `church` | Church | 2229 | 729 | built and checked |
+| `street-lamp` | Street light | 168 | 63 | built and checked |
+| `street-bench` | Bench | 364 | 80 | built and checked |
+| `tree-guard` | Tree guard | 234 | 42 | built and checked |
+| `street-planter` | Planter | 32 | 12 | built and checked |
+| `street-bin` | Two bins | 180 | 54 | built and checked |
+| `bus-stop` | Bus shelter | 306 | 182 | built and checked |
+| `name-board` | Area name board | 208 | 64 | built and checked |
+| `road-plate` | Road name plate | 64 | 32 | built and checked |
+| `parked-bus` | Bus waiting at the station | 524 | 308 | built and checked |
 <!-- /models -->
 
 ## How missions work

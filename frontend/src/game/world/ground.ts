@@ -96,12 +96,12 @@ function marks(kit: CityKit, edge: Edge) {
   const line = (x: number, z: number, dx: number, dz: number, side: number, length: number, width: number) =>
     kit.add('plain', 'box', x + dz * side, 0, z - dx * side, width, top, length, PAINT, Math.atan2(dx, dz))
   if (!edge.oneway) walkLine(edge.points, start, 6, (x, z, dx, dz, along) => along < end && line(x, z, dx, dz, 0, 2.6, 0.16))
-  if (edge.half < 4.5) return
-  walkLine(edge.points, start, 4, (x, z, dx, dz, along) => {
+  if (edge.half >= 4.5) walkLine(edge.points, start, 4, (x, z, dx, dz, along) => {
     // One line only where the road really ends there, not between two joined carriageways.
     if (along < end) for (const side of [-1, 1]) if (roadGap(x + dz * side * (edge.half + 0.6), z - dx * side * (edge.half + 0.6)) > 0.3) line(x, z, dx, dz, side * (edge.half - 0.5), 4, 0.12)
   })
-  // Striped crossings where a big road meets another road.
+  // Striped crossings where a road for cars meets another road.
+  if (edge.half < 3.5) return
   for (const at of [NODE_SIZE[edge.a] + 3, edge.length - NODE_SIZE[edge.b] - 3]) {
     if (edge.length < 30) continue
     walkLine(edge.points, at, edge.length * 2, (x, z, dx, dz) => {

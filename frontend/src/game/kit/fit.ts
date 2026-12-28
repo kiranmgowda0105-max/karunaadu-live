@@ -17,7 +17,11 @@ const WISHES: Partial<Record<Kind, (levels: number, area: AreaId) => Wish>> = {
   hotel: (levels): Wish => (levels >= 6 ? { 'hotel-modern': 0, lodge: 0.1 } : { lodge: 0, 'hotel-modern': 0.08 }),
   market: (): Wish => ({ market: 0, 'shops-3': 0.12, 'shops-4': 0.12, 'shops-2': 0.12, lodge: 0.2 }),
   school: () => ({ school: 0 }),
+  hindu: () => ({ temple: 0, 'temple-small': 0.3 }),
+  christian: () => ({ church: 0 }),
 }
+/** Only one of these on each outline, and never a house in its place. */
+const SACRED: Kind[] = ['hindu', 'christian']
 /** When nothing suits the kind, anything ordinary that has the right size. */
 const ANYTHING: Wish = { ...HOUSES, 'shop-small': 0.3, 'shop-row': 0.3, 'shops-2': 0.1, 'shops-3': 0.1, 'flats-3': 0.1, 'flats-5': 0.2 }
 
@@ -95,12 +99,23 @@ export class Fitter {
     })
   }
 
+  /** Landmarks stand first, and everything else keeps clear of them. */
+  reserve(units: Unit[]) {
+    this.placed.push(...units)
+  }
+
   /** The models for one outline, or nothing when no model fits well. Then the old way of building is used. */
   fit(building: Building): Unit[] | null {
     const wish = WISHES[building.kind]?.(building.levels, this.area)
     if (!wish) return null
     const room = roomOf(building)
     // A shed that is smaller than any real house is left out, so a tree can grow there.
+    if (SACRED.includes(building.kind)) {
+      // A long narrow outline may have its front at the short side.
+      const units = this.choose(building, room, wish) ?? this.choose(building, { ...room, turn: room.turn + Math.PI / 2, w: room.d, d: room.w }, wish)
+      if (units) this.placed.push(...units)
+      return units
+    }
     const units = this.choose(building, room, wish) ?? this.choose(building, room, ANYTHING) ?? (room.w * room.d < 60 ? [] : null)
     if (units) this.placed.push(...units)
     return units
@@ -111,7 +126,7 @@ export class Fitter {
     for (const [name, dislike] of Object.entries(wish)) {
       const card = CARDS[name]
       if (!card) continue
-      for (let count = 1; count <= 8; count++) {
+      for (let count = 1; count <= (SACRED.includes(building.kind) ? 1 : 8); count++) {
         const [sx, sz] = [room.w / count / card.w, room.d / card.d]
         if (sx < SMALLEST || sz < SMALLEST) continue
         // Too much room is fine: the rest is a yard. But it is better to fill it.

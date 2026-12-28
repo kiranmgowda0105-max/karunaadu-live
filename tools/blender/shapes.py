@@ -59,7 +59,8 @@ class Shape:
         self.random = random.Random(name)
         self.points, self.normals, self.uvs, self.kinds, self.colors, self.index = [], [], [], [], [], []
         self.frames = [(0.0, 0.0, 0.0, 1.0, 0.0)]
-        self.signs, self.shops, self.plants, self.solids, self.seats = [], [], [], [], []
+        self.signs, self.shops, self.plants, self.solids = [], [], [], []
+        self.walls = []  # Solid lines, for buildings that are not boxes.
 
     # ---- where we are building ----
     @contextmanager

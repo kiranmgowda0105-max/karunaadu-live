@@ -5,6 +5,10 @@ import type { Trade } from '../buildings/names.ts'
 /** Places are in metres from the middle of the plot. The front looks to +z. */
 type Spot = { x: number; z: number; turn: number }
 export type Card = {
+  /** A landmark has its own file. Things on the street are only drawn close by. */
+  set?: 'landmark' | 'street'
+  /** How many steps the shape uses for one metre. */
+  grain: number
   w: number; d: number; h: number; floors: number
   /** Triangles of the full model and of the far-away one. */
   triangles: number[]
@@ -14,6 +18,10 @@ export type Card = {
   shops: (Spot & { w: number; trade: Trade | 'any' | 'closed' })[]
   plants: { x: number; y: number; z: number; w: number; h: number; color: string }[]
   solids: { x0: number; x1: number; z0: number; z1: number; height: number }[]
+  /** Solid lines, for a model that is not a box. */
+  walls?: [number, number, number, number][]
+  /** Models made for one outline know their place on the map. */
+  at?: [number, number]
 }
 export const CARDS = data as unknown as Record<string, Card>
 
