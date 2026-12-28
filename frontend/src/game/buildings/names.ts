@@ -34,6 +34,7 @@ export const OFFICE_SIGNS = [
 ]
 export const APARTMENT_SIGNS = [sign('ಕೆರೆ ನೋಟ', 'Lake View Homes', '#2d5f73'), sign('ಹಸಿರು ನೆಲೆ', 'Green Homes', '#3f6b45'), sign('ಹೊಂಗೆ ನೆರಳು', 'Honge Shade', '#7a4a2c')]
 export const MARKET_SIGN = sign('ಮಾರುಕಟ್ಟೆ', 'Market', '#8c1f1f', '#f4c23f')
+export const CLINIC_SIGNS = [sign('ಆರೋಗ್ಯ ಕ್ಲಿನಿಕ್', 'Arogya Clinic', '#f3efe4', '#1f7a46'), sign('ನೆಮ್ಮದಿ ಕ್ಲಿನಿಕ್', 'Nemmadi Clinic', '#1f6f7a')]
 export const SCHOOL_SIGN = sign('ಶಾಲೆ', 'School', '#27466b', '#fff3dc')
 export const TEMPLE_SIGN = sign('ದೇವಸ್ಥಾನ', 'Temple', '#8c1f1f', '#f4c23f')
 export const CHURCH_SIGN = sign('ಚರ್ಚ್', 'Church', '#3b4a63', '#fff3dc')

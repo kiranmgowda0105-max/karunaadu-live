@@ -23,6 +23,46 @@ Last update: December 28, 2026.
   incognito. If the page still can't start, it shows a *Repair and open again* button that keeps your points.
 - Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
 
+## Buildings from Blender (branch `blender-city`)
+
+The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.
+
+1. `tools/blender/surfaces.py` paints the shared surfaces: plaster, brick, stone, concrete, glass, metal, wood, tiles.
+2. `tools/blender/parts.py` holds the shared parts. `models.py` builds the 20 buildings from them, `landmarks.py` the landmarks.
+3. Build and check: `blender -b --factory-startup -P tools/blender/build.py -- [names] [--no-pictures]`.
+   Pictures land in `tools/blender/out/pictures`. The last line must say `PROBLEMS 0`.
+4. Pack for the game: `cd frontend && npm install --no-save meshoptimizer`, then `node ../tools/blender/pack.mjs`.
+5. In the game, `frontend/src/game/kit/fit.ts` chooses a model for each real outline, `repeats.ts` draws them, `stand.ts` adds words, plants and shopkeepers.
+
+<!-- models -->
+| File | Model | Triangles | Far away | State |
+|---|---|---|---|---|
+| `house-modern` | Modern house | 4000 | 746 | built and checked |
+| `shops-3` | Three shops, two floors of homes above | 5908 | 704 | built and checked |
+| `flats-5` | Apartments, 5 floors | 5490 | 1218 | built and checked |
+| `flats-3` | Apartments, 3 floors | 3914 | 1054 | built and checked |
+| `flats-9` | Apartments, 9 floors | 5798 | 2086 | built and checked |
+| `house-old` | Old tiled house | 2200 | 532 | built and checked |
+| `house-garden` | House with a garden | 3256 | 825 | built and checked |
+| `shops-2` | Two shops with homes above | 3430 | 440 | built and checked |
+| `shops-4` | Four shops with homes above | 5947 | 1020 | built and checked |
+| `office-glass` | Small glass office | 2856 | 556 | built and checked |
+| `office-tech` | Large tech office | 4272 | 756 | built and checked |
+| `cafe-corner` | Corner cafe | 3402 | 612 | built and checked |
+| `cafe-house` | Old house, now a cafe | 3400 | 582 | built and checked |
+| `darshini` | Darshini with standing tables | 2869 | 564 | built and checked |
+| `bakery` | Bakery and tea stall | 4002 | 489 | built and checked |
+| `lodge` | Old lodge | 4696 | 1052 | built and checked |
+| `hotel-modern` | Clean modern hotel | 2752 | 831 | built and checked |
+| `market` | Busy market building | 3466 | 898 | built and checked |
+| `school` | School | 4704 | 1140 | built and checked |
+| `clinic` | Clinic and medical shop | 2706 | 430 | built and checked |
+| `shop-small` | One shop with a home above | 2580 | 338 | built and checked |
+| `house-slim` | Narrow house | 3616 | 560 | built and checked |
+| `shop-row` | Shallow shop with a home above | 2438 | 334 | built and checked |
+| `house-row` | Shallow house | 2178 | 330 | built and checked |
+<!-- /models -->
+
 ## How missions work
 
 - `missions.json` holds the eight missions. `kannada-lines.json` holds their Kannada lines.

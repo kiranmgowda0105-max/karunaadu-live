@@ -22,3 +22,7 @@ Thumbs.db
 
 # Downloaded map data. The small files made from it are in frontend/src/game/map.
 scripts/map/raw/
+
+# Models and pictures made by Blender, before they are packed for the game
+tools/blender/out/
+__pycache__/

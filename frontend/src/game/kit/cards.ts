@@ -1,0 +1,28 @@
+// What the game knows about each model from Blender without loading its shape.
+import data from './cards.json' with { type: 'json' }
+import type { Trade } from '../buildings/names.ts'
+
+/** Places are in metres from the middle of the plot. The front looks to +z. */
+type Spot = { x: number; z: number; turn: number }
+export type Card = {
+  w: number; d: number; h: number; floors: number
+  /** Triangles of the full model and of the far-away one. */
+  triangles: number[]
+  /** Four versions, each with a colour for walls, trim and accents. */
+  looks: string[][]
+  signs: (Spot & { y: number; w: number; h: number; kind: string })[]
+  shops: (Spot & { w: number; trade: Trade | 'any' | 'closed' })[]
+  plants: { x: number; y: number; z: number; w: number; h: number; color: string }[]
+  solids: { x0: number; x1: number; z0: number; z1: number; height: number }[]
+}
+export const CARDS = data as unknown as Record<string, Card>
+
+/** One model standing in the city. scale is its width, height and depth. */
+export type Unit = { card: string; look: number; x: number; z: number; turn: number; scale: [number, number, number] }
+
+/** From a place on the plot to a place in the city. */
+export function placeOn(unit: Unit, x: number, z: number): [number, number] {
+  const [px, pz] = [x * unit.scale[0], z * unit.scale[2]]
+  const [c, s] = [Math.cos(unit.turn), Math.sin(unit.turn)]
+  return [unit.x + px * c + pz * s, unit.z - px * s + pz * c]
+}

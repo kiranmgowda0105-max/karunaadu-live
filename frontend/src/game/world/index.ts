@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { raise } from '../buildings/raise.ts'
+import { Fitter } from '../kit/fit.ts'
+import { Repeats } from '../kit/repeats.ts'
+import { stand } from '../kit/stand.ts'
+import { CARDS } from '../kit/cards.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { SignSheet } from '../signs.ts'
@@ -11,12 +15,15 @@ import { buildMarks, groundOf } from './ground.ts'
 import { CityKit, type Section, type Shared } from './kit.ts'
 import { DRY_ROAD, makeMaterials } from './materials.ts'
 import { PATCHES, type Patch } from './patches.ts'
-import { AREA_HALF, AREAS } from './plan.ts'
+import { AREA_HALF, AREAS, type AreaId } from './plan.ts'
+import { seededRandom } from './textures.ts'
 
 const CHUNK_REACH = 64 // Half the diagonal of one square
 /** Start building an area when its edge is this close, and finish at once when it is very close. */
 const START_WITHIN = 420
 const MUST_WITHIN = 40
+/** These areas use the buildings made in Blender. */
+const FROM_BLENDER: AreaId[] = ['indiranagar', 'koramangala', 'hsr', 'majestic']
 
 type AreaPart = { patch: Patch; x: number; z: number; work: Generator<void> | null; done: boolean }
 
@@ -36,10 +43,14 @@ export class City {
   private readonly signMaterial: THREE.MeshBasicMaterial
   private readonly sections: Section[] = []
   private readonly areas: AreaPart[]
+  private readonly repeats: Repeats
 
   constructor(high: boolean) {
     this.shared = { high, paints: makeMaterials(high), signs: new SignSheet(high ? 1 : 0.5) }
     this.signMaterial = this.shared.signs.material()
+    this.repeats = new Repeats(high)
+    this.repeats.onNew = (part) => this.onNew(part)
+    void this.repeats.load('kit', Object.keys(CARDS))
     this.areas = PATCHES.map((patch) => {
       const { x, z } = AREAS.find((area) => area.id === patch.id)!
       return { patch, x, z, work: null, done: false }
@@ -47,7 +58,7 @@ export class City {
     for (const patch of PATCHES) this.group.add(groundOf(patch, this.shared.paints.materials).group)
     const field = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x7c8a56 }))
     field.position.set(350, -0.06, 700)
-    this.group.add(field)
+    this.group.add(field, this.repeats.group)
     standStill(this.group)
   }
 
@@ -83,8 +94,16 @@ export class City {
     const kit = new CityKit(this.shared, Math.abs(Math.round(x * 7 + z * 13)) + 11)
     const counters: Counter[] = []
     // Solid things that are on the map come first, so trees and lamps keep out of their way.
+    const fitter = FROM_BLENDER.includes(patch.id) ? new Fitter(patch.id, patch.buildings, seededRandom(Math.abs(Math.round(x + z)) + 5)) : null
     for (const building of patch.buildings) {
-      raise(kit, building, patch.id, counters)
+      const units = fitter?.fit(building)
+      if (units) {
+        if (units.length) kit.cover(building.outline)
+        for (const unit of units) {
+          this.repeats.add(unit)
+          stand(kit, unit, counters)
+        }
+      } else raise(kit, building, patch.id, counters)
       yield
     }
     edgeWater(kit, patch)
@@ -109,7 +128,8 @@ export class City {
   }
 
   /** Only squares near the player are drawn, and small things only very near. The fog hides where they end. */
-  showNear(x: number, z: number, distance: number) {
+  showNear(x: number, z: number, distance: number, camera: THREE.PerspectiveCamera) {
+    this.repeats.show(camera, x, z, distance)
     for (const { x: cx, z: cz, group, small } of this.sections) {
       const far = Math.hypot(cx - x, cz - z)
       group.visible = far < distance + CHUNK_REACH

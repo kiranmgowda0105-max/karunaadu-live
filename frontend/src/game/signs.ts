@@ -40,7 +40,7 @@ export function makeSign(kannada: string, english: string, width: number, height
 }
 
 const COLUMNS = 4
-const ROWS = 32
+const ROWS = 44
 const SLOT_W = 512
 const SLOT_H = 128
 

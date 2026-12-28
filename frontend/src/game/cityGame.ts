@@ -599,7 +599,7 @@ export class CityGame {
     this.showWeather()
     this.backdrop.group.position.set(at.x, 0, at.z)
     this.city.load(at.x, at.z, 4)
-    this.city.showNear(at.x, at.z, this.quality.view)
+    this.city.showNear(at.x, at.z, this.quality.view, this.follow.camera)
     this.others.update(dt, groundHeight, this.quality.view, at)
     const top = !driving ? 2.05 : kind === 'bus' ? 3.6 : 2.3
     const { clientWidth, clientHeight } = this.container

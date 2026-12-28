@@ -73,7 +73,7 @@ export type Shared = { high: boolean; paints: ReturnType<typeof makeMaterials>; 
 
 const CHUNK = 90
 /** Shadows of repeated parts have their own paint. Sharing one with single parts makes three.js prepare it again and again. */
-const MANY_SHADOWS = new THREE.MeshDepthMaterial()
+export const MANY_SHADOWS = new THREE.MeshDepthMaterial()
 /** Things smaller than this are only drawn close by. */
 const SMALL = 1.5
 const UP = new THREE.Vector3(0, 1, 0)
