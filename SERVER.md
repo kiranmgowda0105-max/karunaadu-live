@@ -76,7 +76,7 @@ Only your partner gets these messages, never the rest of the room. If you both s
 ### 5. Your network breaks
 
 - The page sends a `ping` every 5 seconds. If the server hears nothing for 40 seconds, it closes the line.
-- You become "reconnecting" but keep your place and your talk for 20 seconds. Messages for you wait (up to 20).
+- You become "reconnecting" but keep your place and your talk for 45 seconds. Messages for you wait (up to 20).
 - Your page connects again with the same ticket. The server gives you your place back, the full picture and the waiting messages.
 - If you do not come back in time, you leave the room and your partner is told.
 
@@ -137,7 +137,7 @@ The methods in `City` are `synchronized`, so the two requests are handled one af
 The first one marks the person as busy. The second gets "They can't talk right now."
 
 **5. What happens when someone's internet drops in the middle of a talk?**
-Their place and their talk are kept for 20 seconds, and messages for them wait.
+Their place and their talk are kept for 45 seconds, and messages for them wait.
 The page reconnects with a secret ticket, so the talk continues. We tested this by switching the network off.
 
 **6. How many players can it handle?**
