@@ -4,18 +4,19 @@ import { titled, useText } from '../../text/text.ts'
 import type { Status } from '../cityGame.ts'
 import { playVoice } from './lines.ts'
 import { pickPhrase, sendMissionVoice, sendMissionWords } from './missionApi.ts'
+import type { Direction } from './missionPlace.ts'
 import PhraseRow from './PhraseRow.tsx'
 import type { Missions } from './useMissions.ts'
 
 /** The list of missions, or the card of the one being played. */
-export default function MissionPanel({ missions, status }: { missions: Missions; status: Status }) {
+export default function MissionPanel({ missions, status, onWay }: { missions: Missions; status: Status; /** Only without 3D: buttons to choose the way. */ onWay?: (way: Direction) => void }) {
   const { run, infos } = missions
   if (!run) return <MissionList missions={missions} />
   const info = infos[run.mission]
   const { title } = titled('missions', run.mission, info)
   if (run.step.done) return <MissionDone missions={missions} title={title} />
   if (missions.talking) return <MissionTalk key={run.step.number} missions={missions} title={title} name={info.person} />
-  return <MissionWay missions={missions} status={status} title={title} name={info.person} />
+  return <MissionWay missions={missions} status={status} title={title} name={info.person} onWay={onWay} />
 }
 
 function MissionList({ missions: { infos, best, start, toggle, load, busy, problem } }: { missions: Missions }) {
@@ -68,8 +69,10 @@ function Feedback({ missions: { feedback, problem } }: { missions: Missions }) {
 }
 const RESULTS = { right: 'right', close: 'notYet', wrong: 'tryAgain', picked: 'wrongPick', 'wrong-way': 'wrongWay' } as const
 
+const WAYS: [Direction, string, string][] = [['dir-left', '⬅', 'Left'], ['dir-straight', '⬆', 'Straight'], ['dir-right', '➡', 'Right']]
+
 /** On the way to the person, or following the directions they gave. */
-function MissionWay({ missions, status, title, name }: CardProps & { status: Status }) {
+function MissionWay({ missions, status, title, name, onWay }: CardProps & { status: Status; onWay?: (way: Direction) => void }) {
   const t = useText()
   const [hint, setHint] = useState(false)
   const { step } = missions.run!
@@ -90,6 +93,13 @@ function MissionWay({ missions, status, title, name }: CardProps & { status: Sta
             <button type="button" onClick={() => void playVoice(line.voice!)}>🔊 {t('listen')}</button>
             <button type="button" onClick={() => setHint(true)}>{t('hint')}</button>
           </div>
+          {onWay && (
+            <div className="mission-ways">
+              {WAYS.map(([way, arrow, name]) => (
+                <button key={way} type="button" aria-label={name} disabled={missions.busy} onClick={() => onWay(way)}>{arrow}</button>
+              ))}
+            </div>
+          )}
         </>
       ) : (
         <p>{distance === 'near' && status.mode === 'driving' ? t('comeCloser', { name }) : `${t('goTo', { name })}${metres ? ` ${metres} m` : ''}`}</p>

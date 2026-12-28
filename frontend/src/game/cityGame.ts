@@ -119,6 +119,7 @@ export class CityGame {
   private talking = false
   private sharpness: number
   private slowness = 0
+  private readonly onTrouble: (trouble: 'slow' | 'broken') => void
   /** How many times the game has made itself lighter. */
   private relief = 0
   private shadowEvery: number
@@ -130,7 +131,10 @@ export class CityGame {
   constructor(
     container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster,
     onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
+    /** Even the lightest city is too slow here, or the graphics stopped working. */
+    onTrouble: (trouble: 'slow' | 'broken') => void,
   ) {
+    this.onTrouble = onTrouble
     setPictureShare(quality === 'high' ? 1 : 0.5)
     this.roster = roster
     this.others = new OtherPlayers(roster)
@@ -148,7 +152,10 @@ export class CityGame {
     this.container = container
     this.onSpeed = onSpeed
     this.onStatus = onStatus
-    this.renderer = new THREE.WebGLRenderer({ antialias: true })
+    this.renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance' })
+    this.renderer.domElement.addEventListener('webglcontextlost', () => {
+      if (!this.closed) onTrouble('broken')
+    })
     this.sharpness = Math.min(devicePixelRatio, this.quality.pixelRatio)
     this.renderer.setPixelRatio(this.sharpness)
     this.renderer.shadowMap.enabled = true
@@ -178,11 +185,19 @@ export class CityGame {
     this.resizeWatcher = new ResizeObserver(() => this.resize())
     this.resizeWatcher.observe(container)
     this.resize()
+    void this.begin()
+    // Lets us test from the browser console. Not included in the published game.
+    if (import.meta.env.DEV) Object.assign(window, { cityGame: this })
+  }
+
+  /** The graphics driver first prepares everything in the background. Drawing at once would freeze the page for seconds. */
+  private async begin() {
+    const ready = this.renderer.compileAsync(this.scene, this.follow.camera).catch(() => {})
+    await Promise.race([ready, new Promise((done) => setTimeout(done, 12_000))])
+    if (this.closed) return
     this.renderer.setAnimationLoop((time) => {
       if (time - this.lastTime >= this.gap) this.frame(time)
     })
-    // Lets us test from the browser console. Not included in the published game.
-    if (import.meta.env.DEV) Object.assign(window, { cityGame: this })
   }
 
   /** Swaps places with another of your vehicles, so it arrives where you are. */
@@ -470,9 +485,10 @@ export class CityGame {
 
   private frame(time: number) {
     // After switching tabs a lot of time has passed. Never catch up more than 0.1 seconds.
-    const dt = Math.min(0.1, (time - this.lastTime) / 1000)
+    const passed = (time - this.lastTime) / 1000
+    const dt = Math.min(0.1, passed)
     this.lastTime = time
-    this.keepSmooth(dt)
+    this.keepSmooth(passed)
 
     // Physics always moves in equal steps, so slow phones and fast laptops behave the same.
     this.unusedTime += dt
@@ -486,7 +502,7 @@ export class CityGame {
 
   /** If pictures stay slow for about two seconds, make one thing lighter. Smooth matters more than pretty. */
   private keepSmooth(dt: number) {
-    if (dt >= 0.1) return // The tab was hidden or the city was loading.
+    if (dt > 1.5) return // The tab was hidden.
     const target = this.gap === STEADY_GAP ? 27 : this.quality.target
     this.slowness = Math.max(0, this.slowness + (dt > 1 / target ? dt : -dt * 2))
     if (this.slowness < 2) return
@@ -502,7 +518,13 @@ export class CityGame {
       this.shadowEvery = 4
       this.relief++
     } else if (this.sharpness > 0.7) this.setSharpness(Math.max(0.7, this.sharpness * 0.85))
+    else if (dt > 1 / 14 && !this.told) {
+      this.told = true
+      this.onTrouble('slow')
+    }
   }
+
+  private told = false
 
   private setSharpness(sharpness: number) {
     this.sharpness = sharpness

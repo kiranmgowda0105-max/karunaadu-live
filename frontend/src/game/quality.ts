@@ -25,7 +25,7 @@ export const QUALITY: Record<Quality, QualitySettings> = {
 
 const KEY = 'karunaadu-quality'
 
-/** What the player chose before. Otherwise Low on phones and High on laptops. */
+/** What the player chose before. Otherwise Low on phones and weak laptops, and High on the others. */
 export function startingQuality(): Quality {
   try {
     const saved = localStorage.getItem(KEY)
@@ -33,7 +33,8 @@ export function startingQuality(): Quality {
   } catch {
     // Storage is turned off in some private windows.
   }
-  return matchMedia('(pointer: coarse)').matches ? 'low' : 'high'
+  const { hardwareConcurrency = 8, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number }
+  return matchMedia('(pointer: coarse)').matches || hardwareConcurrency <= 4 || deviceMemory <= 4 ? 'low' : 'high'
 }
 
 export function rememberQuality(quality: Quality) {

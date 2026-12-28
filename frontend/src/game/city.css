@@ -276,12 +276,6 @@
   }
 }
 
-.city-problem {
-  max-width: 34rem;
-  margin: 5rem auto;
-  padding: 0 1rem;
-}
-
 /* Narrow phones: smaller buttons, and nothing on top of anything else. */
 @media (max-width: 560px) {
   .city-vehicles {
@@ -771,4 +765,90 @@
   .mission-talk .phrase-buttons button:not(:first-child) {
     display: none;
   }
+}
+
+/* --- The view without 3D --- */
+.city.simple {
+  background: linear-gradient(#3b2433, #7a3b4e 55%, #c8743f);
+}
+
+.simple-city {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 6.5rem 1rem 2rem;
+}
+
+.simple-city > * {
+  max-width: 34rem;
+  margin: 0 auto 1rem;
+}
+
+.simple-city h1 {
+  font-size: 1.6rem;
+}
+
+/* There is room for more of the talk here. */
+.city.simple .talk-panel ul {
+  max-height: 45vh;
+}
+
+.simple-city h1 span {
+  color: #f5c22e;
+}
+
+.simple-city h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.simple-city article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  background: rgb(43 28 38 / 70%);
+  border-radius: 0.9rem;
+}
+
+.simple-city article p {
+  display: grid;
+  margin: 0;
+}
+
+.city .simple-city .yes {
+  color: #14361c;
+  background: #7fd98d;
+}
+
+.city .simple-city .yes:disabled {
+  opacity: 0.45;
+}
+
+/* One card at a time, in the middle. There is no city around it to see. */
+.city.simple .talk-panel,
+.city.simple .ride-card,
+.city.simple .phrase-book {
+  top: 6.5rem;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: min(30rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 7.5rem);
+  margin: 0 auto;
+  overflow-y: auto;
+  background: rgb(43 28 38 / 92%);
+}
+
+.mission-ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.city .mission-ways button {
+  padding: 0.7rem 0;
+  font-size: 1.6rem;
 }

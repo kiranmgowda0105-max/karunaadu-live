@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { text } from '../../text/text.ts'
-import type { CityGame, Status } from '../cityGame.ts'
+import type { Status } from '../cityGame.ts'
+import type { Game } from '../game.ts'
 import type { Phrase } from './aiTalk.ts'
 import { meaningOf, playVoice, stopLine, voiceOf, type LineBook } from './lines.ts'
 import type { MissionInfo } from './mission.ts'
@@ -10,7 +11,7 @@ export type Run = { mission: string; run: string; step: Step; /** Lines answered
 export type Feedback = { result: Answer['result'] | 'wrong-way'; heard: string | null; gained: number }
 
 /** Everything about the missions that the page has to remember. The 3D part is in mission.ts, the rules are on the server. */
-export function useMissions(gameRef: RefObject<CityGame | null>, quality: string, status: Status, book: LineBook | null, paused: boolean) {
+export function useMissions(gameRef: RefObject<Game | null>, built: number, status: Status, book: LineBook | null, paused: boolean) {
   const [open, setOpen] = useState(false)
   const [infos, setInfos] = useState<Record<string, MissionInfo>>({})
   const [best, setBest] = useState<Record<string, number>>({})
@@ -99,18 +100,18 @@ export function useMissions(gameRef: RefObject<CityGame | null>, quality: string
     }
   }, [gameRef])
 
-  // Changing the quality builds a new city, so the person needs a place in it again.
-  const openedIn = useRef(quality)
+  // Changing the quality or the view builds a new game, so the person needs a place in it again.
+  const openedIn = useRef(built)
   useEffect(() => {
     const [game, now] = [gameRef.current, runRef.current]
-    if (openedIn.current === quality) return
-    openedIn.current = quality
+    if (openedIn.current === built) return
+    openedIn.current = built
     if (game && now && !now.step.done) game.openMission(now.mission, infos[now.mission], now.step.follow ? now.step.hear : null)
-  }, [quality, gameRef, infos])
+  }, [built, gameRef, infos])
 
   useEffect(() => {
     gameRef.current?.faceMission(talking)
-  }, [talking, quality, gameRef])
+  }, [talking, built, gameRef])
 
   // The player walks to one of the corners.
   const following = step?.follow === true
@@ -121,12 +122,12 @@ export function useMissions(gameRef: RefObject<CityGame | null>, quality: string
     game.mission.onWay = (way) => void answer((id) => goWay(id, way), true).then((sent) => {
       if (!sent) game.mission.forget(way)
     })
-  }, [following, quality, gameRef, answer])
+  }, [following, built, gameRef, answer])
 
   const done = step?.done === true
   useEffect(() => {
     if (done) gameRef.current?.mission.finish()
-  }, [done, quality, gameRef])
+  }, [done, built, gameRef])
 
   // The person says their line when you arrive, and after every right answer.
   const hear = step?.hear ?? null

@@ -8,6 +8,8 @@ const backend = process.env.BACKEND ?? 'localhost:8080'
 
 export default defineConfig({
   plugins: [react()],
+  // Also for phones and laptops that have not been updated since 2021.
+  build: { target: ['chrome92', 'edge92', 'firefox90', 'safari15.4'] },
   // The test page may run next to the normal one, so it keeps its own temporary files.
   cacheDir: process.env.BACKEND ? 'node_modules/.vite-test' : undefined,
   server: {

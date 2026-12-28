@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
-import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
+import { rememberView, startingView, type View } from '../device/graphics.ts'
+import type { Control, Saved, Status } from './cityGame.ts'
+import type { Game } from './game.ts'
+import { SimpleGame } from './simpleGame.ts'
+import SimpleCity from './SimpleCity.tsx'
 import AiTalkPanel from './fun/AiTalkPanel.tsx'
 import { meaningOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
 import MissionPanel from './fun/MissionPanel.tsx'
@@ -46,13 +50,6 @@ const KEYS: Record<string, Control> = {
 
 const TAPS = ['pointerdown', 'pointerup', 'click'] as const
 
-/** Very old devices, or browsers with graphics turned off, can't draw 3D. */
-function canShow3D() {
-  const test = document.createElement('canvas').getContext('webgl2')
-  test?.getExtension('WEBGL_lose_context')?.loseContext()
-  return test !== null
-}
-
 // One for the whole page, so it survives changing the quality or opening the voice test.
 const session = new LiveSession()
 
@@ -74,11 +71,15 @@ export default function CityScreen() {
   const [alone, setAlone] = useState(false)
   const worldRef = useRef<HTMLDivElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
-  const gameRef = useRef<CityGame | null>(null)
+  const gameRef = useRef<Game | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
   const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null, lesson: null, ride: null, event: null, mission: null })
   const [quality, setQuality] = useState(startingQuality)
+  const [{ view, can3D }, setGraphics] = useState(startingView)
+  const simple = view === 'simple'
+  /** Counts the games built so far. 0 means that the city is still being downloaded. */
+  const [built, setBuilt] = useState(0)
   const [muted, setMuted] = useState(false)
   const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
@@ -97,7 +98,6 @@ export default function CityScreen() {
   const wrong = misses.trip === trip ? misses.count : 0
   const asking = ride?.stage === 'asking'
   const area = AREAS.find(({ id }) => id === status.area)!
-  const [supported] = useState(canShow3D)
 
   function hold(control: Control, down: boolean) {
     const held = heldRef.current
@@ -113,12 +113,36 @@ export default function CityScreen() {
   }, [status.mode])
 
   useEffect(() => {
-    if (!worldRef.current) return
-    // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
-    gameRef.current = new CityGame(worldRef.current, quality, savedRef.current, session.roster, (kmh) => {
-      if (speedRef.current) speedRef.current.textContent = String(kmh)
-    }, setStatus, (id) => session.ask(id))
-    gameRef.current.setLook(lastDetails().look)
+    const world = worldRef.current
+    if (!world) return
+    let open = true
+    const begin = (game: Game) => {
+      gameRef.current = game
+      game.setLook(lastDetails().look)
+      setBuilt((count) => count + 1)
+    }
+    const giveUp = () => {
+      // Not remembered, so the next visit tries 3D again.
+      if (open) setGraphics((now) => ({ ...now, view: 'simple' }))
+    }
+    if (simple) begin(new SimpleGame(session.roster, setStatus))
+    else {
+      // The start screen shows first. The large 3D code comes after it, so nobody waits in front of an empty page.
+      void import('./cityGame.ts').then(async ({ CityGame }) => {
+        await new Promise((done) => setTimeout(done, 60))
+        if (!open) return
+        // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
+        begin(new CityGame(world, quality, savedRef.current, session.roster, (kmh) => {
+          if (speedRef.current) speedRef.current.textContent = String(kmh)
+        }, setStatus, (id) => session.ask(id), (trouble) => {
+          if (trouble === 'broken') giveUp()
+          else session.notify(text('slowCity'))
+        }))
+      }).catch((error: unknown) => {
+        console.error('The 3D city could not start.', error)
+        giveUp()
+      })
+    }
     session.follow(() => gameRef.current?.player ?? null)
     const wakeSound = () => {
       gameRef.current?.sound.wake()
@@ -146,32 +170,33 @@ export default function CityScreen() {
     // iPhones count lifting the finger as the tap, other browsers pressing it.
     for (const tap of TAPS) window.addEventListener(tap, wakeSound)
     return () => {
+      open = false
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', releaseAll)
       for (const tap of TAPS) window.removeEventListener(tap, wakeSound)
       // Changing the quality builds a new game, which carries on from the same place.
-      savedRef.current = gameRef.current?.save() ?? null
+      savedRef.current = gameRef.current?.save() ?? savedRef.current
       gameRef.current?.dispose()
       gameRef.current = null
     }
-  }, [quality])
+  }, [quality, simple])
 
   useEffect(() => {
     gameRef.current?.sound.setMuted(muted)
-  }, [muted, quality])
+  }, [muted, built])
 
   const talkingTo = live.partner?.id ?? null
   const talking = talkingTo !== null
   useEffect(() => {
     gameRef.current?.setTalk(talkingTo)
-  }, [talkingTo, quality])
+  }, [talkingTo, built])
 
-  const missions = useMissions(gameRef, quality, status, book, talking)
+  const missions = useMissions(gameRef, built, status, book, talking)
 
   useEffect(() => {
     if (live.stage === 'in') gameRef.current?.lineUp()
-  }, [live.stage])
+  }, [live.stage, built])
 
   useEffect(() => showLanguage(language), [language])
 
@@ -185,6 +210,18 @@ export default function CityScreen() {
     setLanguage(details.language)
     session.join(details)
     void askForMic()
+  }
+
+  function changeView(next: View) {
+    rememberView(next)
+    setGraphics({ view: next, can3D })
+    setMenuOpen(false)
+  }
+
+  /** Without 3D nobody walks, so stand next to them, and ask when the server knows it. */
+  function askFromList(id: string) {
+    if (gameRef.current instanceof SimpleGame) gameRef.current.standNear(id)
+    setTimeout(() => session.ask(id), 350)
   }
 
   /** On the map: tell the passenger's place, or jump there. */
@@ -223,16 +260,8 @@ export default function CityScreen() {
     </button>
   )
 
-  if (!supported) {
-    return (
-      <p className="city-problem">
-        This device could not show the 3D city. Try another browser, or turn on hardware acceleration.
-      </p>
-    )
-  }
-
   return (
-    <div className="city">
+    <div className={simple ? 'city simple' : 'city'}>
       <div
         ref={worldRef}
         className="city-world"
@@ -246,6 +275,18 @@ export default function CityScreen() {
           dragRef.current = { x: e.clientX, y: e.clientY }
         }}
       />
+      {simple && !live.partner && !missions.open && !lesson && !phrasesOpen && (
+        <SimpleCity
+          roster={session.roster}
+          inRoom={live.stage === 'in'}
+          canUse3D={can3D}
+          onAsk={askFromList}
+          onPractise={(local) => {
+            if (gameRef.current instanceof SimpleGame) gameRef.current.startLesson(local)
+          }}
+          on3D={() => changeView('city')}
+        />
+      )}
       <div className="city-vehicles" role="group" aria-label={t('menu')}>
         <button type="button" aria-expanded={menuOpen} onClick={(e) => { setMenuOpen(!menuOpen); e.currentTarget.blur() }}>☰ {t('menu')}</button>
         {!walking && CHOICES.map(({ kind, kannada }) => (
@@ -261,8 +302,8 @@ export default function CityScreen() {
             <span lang="kn">{kannada}</span> {t(kind)}
           </button>
         ))}
-        {(live.stage === 'in' || alone) && (
-          <button type="button" className="mode-switch" onClick={(e) => { setPhrasesOpen(false); setMenuOpen(false); missions.toggle(); e.currentTarget.blur() }}>
+        {(live.stage === 'in' || alone) && built > 0 && (
+          <button type="button" className="mode-switch" onClick={(e) => { setPhrasesOpen(false); setMenuOpen(false); gameRef.current?.endLesson(); missions.toggle(); e.currentTarget.blur() }}>
             {missions.open ? `🧭 ${t('freeRoam')}` : `🎯 ${t('missions')}`}
           </button>
         )}
@@ -270,9 +311,10 @@ export default function CityScreen() {
           <div className="city-menu">
             <label>{t('language')}<LanguagePicker value={language} onPick={changeLanguage} /></label>
             <button type="button" onClick={() => { setPhrasesOpen(true); setMenuOpen(false) }}>{t('myKannada')}</button>
-            <button type="button" onClick={() => { gameRef.current?.backToStart(); setMenuOpen(false) }}>{t('backToStart')}</button>
+            {!simple && <button type="button" onClick={() => { gameRef.current?.backToStart(); setMenuOpen(false) }}>{t('backToStart')}</button>}
+            {can3D && <button type="button" onClick={() => changeView(simple ? 'city' : 'simple')}>{t(simple ? 'cityView' : 'simpleView')}</button>}
             <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? t('soundOff') : t('soundOn')}</button>
-            <button
+            {!simple && <button
               type="button"
               onClick={() => {
                 const next = quality === 'high' ? 'low' : 'high'
@@ -281,10 +323,11 @@ export default function CityScreen() {
               }}
             >
               {quality === 'high' ? t('qualityHigh') : t('qualityLow')}
-            </button>
+            </button>}
           </div>
         )}
       </div>
+      {!simple && <>
       {/* A new key restarts the animation each time you enter another area. */}
       <p key={area.id} className="city-area" aria-live="polite">
         <strong lang="kn">{area.kannada}</strong>
@@ -313,6 +356,7 @@ export default function CityScreen() {
           ? t('helpWalk')
           : t('helpDrive')}
       </p>
+      </>}
       {live.stage === 'in' ? (
         <p className="room-info">
           <span>{live.online ? <><span className="room-name">{live.room} · </span><span className="room-people">{t('peopleHere', { count: live.people })}</span><span className="room-count" aria-hidden="true">👤 {live.people}</span></> : t('reconnecting')}</span>
@@ -339,7 +383,7 @@ export default function CityScreen() {
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
       )}
-      {missions.open && !phrasesOpen && !live.partner && <MissionPanel missions={missions} status={status} />}
+      {missions.open && !phrasesOpen && !live.partner && <MissionPanel missions={missions} status={status} onWay={simple ? (way) => gameRef.current?.mission.onWay(way) : undefined} />}
       {phrasesOpen && book && !lesson && !live.partner && (
         <PhraseBook book={book} onClose={() => setPhrasesOpen(false)} />
       )}
@@ -383,7 +427,7 @@ export default function CityScreen() {
           <kbd>F</kbd> {t('getIn')}: {t(status.vehicle)}
         </p>
       )}
-      {walking ? (
+      {simple ? null : walking ? (
         <>
           <div className="city-pads city-pads-steer">
             <Joystick

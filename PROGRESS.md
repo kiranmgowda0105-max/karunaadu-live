@@ -11,6 +11,16 @@ Last update: December 28, 2026.
 | 2. Languages | Eleven languages, all in `backend/src/main/resources/languages.json` and `texts/`. Kannada is always the language you learn. |
 | 3. Missions and score | Free Roam and Missions, with a button to switch at any time. Eight missions with four phrases or so each. |
 
+## Opens on any system
+
+- The start screen shows first. The 3D city is downloaded and prepared behind it.
+- **Simple view**: the same people, talks, AI practice and missions as a normal page without 3D. It opens by itself when a device
+  has no 3D or no graphics card, or when the graphics crash. Anyone can choose it in the menu.
+- Weak laptops start on Low quality. The published files also run in browsers from 2021 and 2022.
+- Time until the start screen, before and after: normal 14.6 to 0.9 seconds, slow internet 14.3 to 1.7, very slow processor 40 to 3.9,
+  no 3D never to 1.4. "Before" was the live site and "after" is a laptop, so part of the difference is the distance to the server.
+- Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
+
 ## How missions work
 
 - `missions.json` holds the eight missions. `kannada-lines.json` holds their Kannada lines.
