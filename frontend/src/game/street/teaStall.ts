@@ -4,6 +4,7 @@ import { groundHeight } from '../world/plan.ts'
 /** A small roadside tea cart. turn 0 means the customers stand on the south side. */
 export function teaStall(kit: CityKit, x: number, z: number, turn: number) {
   const y = groundHeight(x, z)
+  kit.claim('tea stall', x, z, 1.15)
   const [ax, az] = [Math.cos(turn), -Math.sin(turn)]
   const [ox, oz] = [Math.sin(turn), Math.cos(turn)]
   const at = (across: number, out: number): [number, number] => [x + ax * across + ox * out, z + az * across + oz * out]
@@ -24,7 +25,7 @@ export function teaStall(kit: CityKit, x: number, z: number, turn: number) {
     put('cylinder', 0.1 + i * 0.16, 1.08, 0.3, 0.09, 0.13, 0.09, 0xc98f5a)
   }
   const [lx, lz] = at(0, 0.7)
-  kit.add('glow', 'ball', lx, y + 2.05, lz, 0.2, 0.2, 0.2, 0xffe0a0)
+  kit.add('glow', 'ball', lx, y + 2.15, lz, 0.2, 0.2, 0.2, 0xffe0a0)
   const [sx, sz] = at(0, 1.13)
   kit.sign({ kannada: 'ಬಿಸಿ ಚಹಾ', english: 'Hot Tea', paint: '#c8402f', ink: '#fff3dc' }, sx, y + 2.66, sz, 2, 0.5, turn)
   put('box', 2.4, 0.42, 0.4, 1.5, 0.08, 0.4, 0x9a6b4a)

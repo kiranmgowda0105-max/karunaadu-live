@@ -104,7 +104,7 @@ const FRONTS: Record<Trade, (site: Site, across: number, w: number) => void> = {
       site.add('plain', 'box', across + a * w, 0.55, 0.82, 0.6, 0.7, 0.12, 0xb23a5c)
       site.add('plain', 'pole', across + a * w, 0, 0.55, 0.1, 0.45, 0.1, 0x9aa0a4)
     }
-    for (let i = 0; i < 5; i++) site.add('plain', 'cylinder', across + w * 0.42, 1 + i * 0.2, 0.34, 0.2, 0.2, 0.2, [0xd2483f, 0xf6ead2, 0x35608f][i % 3])
+    for (let i = 0; i < 5; i++) site.add('plain', 'cylinder', across + w * 0.42, 1 + i * 0.2, 0.18, 0.2, 0.2, 0.2, [0xd2483f, 0xf6ead2, 0x35608f][i % 3])
   },
   fruit(site, across, w) {
     for (let i = 0; i < 4; i++) {

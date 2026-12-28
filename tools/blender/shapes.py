@@ -362,4 +362,29 @@ class Shape:
                     first = first or tuple(round(float(t), 2) for t in m[np.argmax(hits)])
         if clash:
             found.append(f'{clash} faces lie on top of each other, for example at {first}')
+        found += self.floating(p, tri)
+        return found
+
+    def floating(self, p, tri, touch=.12):
+        """Parts that nothing holds up. Faces that touch belong together, and every group must reach the ground."""
+        low, high = p[tri].min(1) - touch / 2, p[tri].max(1) + touch / 2
+        left = np.ones(len(tri), bool)
+        def spread(work):
+            group = list(work)
+            left[work] = False
+            while work:
+                i = work.pop()
+                near = np.where(left & (low <= high[i]).all(1) & (high >= low[i]).all(1))[0]
+                left[near] = False
+                work.extend(near)
+                group.extend(near)
+            return group
+
+        # The platforms and bridges of the metro stand on the pillars that the game adds.
+        spread(list(np.where(low[:, 2] < (10 if self.name in ('metro-station', 'metro-bridge') else .1))[0]))
+        found = []
+        while left.any():
+            group = spread([int(np.argmax(left))])
+            a, b = low[group].min(0), high[group].max(0)
+            found.append(f'floating: {np.round(b - a, 1)} at {np.round((a + b) / 2, 1)}')
         return found

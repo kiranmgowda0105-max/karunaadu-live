@@ -10,6 +10,7 @@ const PETALS = [0xe2653a, 0xf08fb0, 0xf2c14e, 0xfaf3e0, 0xb0305a, 0xf2a03c]
 /** A round bed of flowers with a brick edge. */
 export function flowerBed(kit: CityKit, x: number, z: number, r: number) {
   const petal = kit.pick(PETALS)
+  kit.claim('flowers', x, z, r)
   kit.add('plain', 'cylinder', x, KERB, z, r * 2, 0.22, r * 2, 0xb5654a)
   const count = Math.max(3, Math.round(r * 6))
   for (let i = 0; i < count; i++) {

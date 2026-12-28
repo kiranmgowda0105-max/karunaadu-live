@@ -22,6 +22,7 @@ const OPEN_BEHIND = 46
 
 export function buildKempegowda(kit: CityKit, x: number, z: number) {
   const [fx, fz] = [Math.sin(TURN), Math.cos(TURN)]
+  kit.claim('statue', x, z, PAVED)
 
   kit.clearings.push((px, pz) => {
     const ahead = (px - x) * fx + (pz - z) * fz

@@ -96,9 +96,9 @@ def metro_station(m):
             for i in range(n):
                 u = -half + bay * i
                 if i % 3 == 1:
-                    m.box(u + .6, u + bay - .6, .02, .08, top + 1.25, top + 2.5, 'glassblue', skip='')
+                    m.box(u + .6, u + bay - .6, .02, .08, top + 1.1, top + 2.5, 'glassblue', skip='')
             for i in (1, 5, 8):
-                signboard(m, -half + bay * i + .8, -half + bay * i + 7.2, top + 1.2, top + 2.65, .1)
+                signboard(m, -half + bay * i + .8, -half + bay * i + 7.2, top + 1.05, top + 2.65, .1)
         # Steel arches carry the roof
         for i in range(n + 1):
             u = -half + bay * i + (.2 if i == 0 else -.2 if i == n else 0)
@@ -112,6 +112,8 @@ def metro_station(m):
                     for v in (-.9, .9):
                         m.box(v - .04, v + .04, -.18, .18, 0, .42, 'iron', skip='td')
                 m.box(u - 1.6, u + 1.6, s * 6.6 - .06, s * 6.6 + .06, top + 3.55, top + 3.62, 'lamp', skip='t')
+                for v in (-1.2, 1.2):
+                    m.stick((u + v, s * 6.6, top + 3.6), (u + v, s * 6.6, top + 4.5), .02, 'steel', 3)
     # The roof: a shallow curve in long sheets, open over the tracks for light
     def arch(o):
         t = o / 9.7
@@ -168,7 +170,7 @@ def metro_entrance(m):
         m.panel(-6.3, 6.3, .02, 3.6, -5.2, 'offwhite')
         m.floor(-6.3, 6.3, -5.2, 0, .03, 'floor')
         for u in (-4, -1.3, 1.4, 4.1):
-            m.box(u - .7, u + .7, -2.4, -2.28, 3.3, 3.36, 'lamp', skip='t') if not m.far else None
+            m.box(u - .7, u + .7, -2.4, -2.28, 3.52, 3.59, 'lamp', skip='t') if not m.far else None
         if not m.far:
             for k in range(6):  # Gates for the tickets
                 u = -3 + k * 1.15
@@ -439,7 +441,7 @@ def bus_station(m):
                         signboard(m, u - 2.2, u + 2.2, up - .95, up - .08, -.5)
                     if i % 2 == 1:  # Seats that look at the buses
                         m.box(u + 1.6, u + 4.0, -2.9, -2.5, .55, .61, 'steel', skip='')
-                        m.box(u + 1.6, u + 4.0, -2.95, -2.9, .75, 1.05, 'steel', skip='')
+                        m.box(u + 1.6, u + 4.0, -2.95, -2.9, .58, 1.05, 'steel', skip='')
                         for v in (1.8, 3.8):
                             m.box(u + v - .04, u + v + .04, -2.85, -2.55, .05, .55, 'iron', skip='td')
         for x, z, w, turn in edges(floor):
@@ -495,7 +497,7 @@ def hall(m, ring, floors, f, style, sign_walls=3, porch=True):
                 continue
             done += 1
             if done % 2:
-                m.box(u - 1.4, u + 1.4, o - 1, o + 1, H + .2, H + 1.7, 'white metal', skip='d')
+                m.box(u - 1.4, u + 1.4, o - 1, o + 1, H + .02, H + 1.7, 'white metal', skip='d')
             else:
                 tank(m, u, o, H + .02)
     for x, z, w, turn in sides:

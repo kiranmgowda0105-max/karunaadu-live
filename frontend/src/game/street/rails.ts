@@ -46,6 +46,7 @@ function metro(kit: CityKit, points: Point[]) {
 
 function pillar(kit: CityKit, x: number, z: number) {
   if (kit.blocked(x, z, 0.9)) return // The neighbouring track already has one here.
+  kit.claim('metro pillar', x, z, 0.75)
   kit.add('plain', 'cylinder', x, 0, z, 1.2, DECK - 0.9, 1.2, CONCRETE)
   kit.add('plain', 'cylinder', x, 0, z, 1.5, 0.8, 1.5, 0xe2c23f)
 }
@@ -101,6 +102,7 @@ function memorial(kit: CityKit, x: number, z: number, name: string) {
   if (/Kempegowda/.test(name)) return buildKempegowda(kit, x, z)
   const known = NAMES.find(([match]) => match.test(name))
   if (!known || roadGap(x, z) < 2 || kit.blocked(x, z, 2)) return
+  kit.claim('statue', x, z, 2.2)
   for (let i = 0; i < 3; i++) kit.add('plain', 'box', x, KERB + i * 0.2, z, 4.4 - i * 0.8, 0.2, 4.4 - i * 0.8, 0xd8c2a4)
   kit.add('plain', 'box', x, KERB + 0.6, z, 1.9, 2.1, 1.9, 0x9a6b52)
   kit.add('plain', 'box', x, KERB + 2.7, z, 2.2, 0.2, 2.2, 0xd8c2a4)

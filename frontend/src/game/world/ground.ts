@@ -5,7 +5,7 @@ import type { MaterialName } from './materials.ts'
 import { LAND, NODE_SIZE, roadGap, walkLine, type Edge } from './network.ts'
 import type { Patch } from './patches.ts'
 import { edgesOf } from '../street/dressRoads.ts'
-import { areaAt, AREAS, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, KERB, ROAD_TOP, SPEED_BREAKERS } from './plan.ts'
+import { areaAt, AREAS, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, groundHeight, KERB, ROAD_TOP, SPEED_BREAKERS } from './plan.ts'
 
 const PAINT = 0xe8e6de
 /** Shapes are triangles, so ask for one flat colour per area: warm earth, or paving in busy places. */
@@ -95,7 +95,9 @@ function marks(kit: CityKit, edge: Edge) {
   const top = ROAD_TOP + 0.012
   const line = (x: number, z: number, dx: number, dz: number, side: number, length: number, width: number) =>
     kit.add('plain', 'box', x + dz * side, 0, z - dx * side, width, top, length, PAINT, Math.atan2(dx, dz))
-  if (!edge.oneway) walkLine(edge.points, start, 6, (x, z, dx, dz, along) => along < end && line(x, z, dx, dz, 0, 2.6, 0.16))
+  // The paint stops at a speed breaker.
+  const flat = (x: number, z: number, dx: number, dz: number) => [-1.3, 0, 1.3].every((a) => groundHeight(x + dx * a, z + dz * a) <= ROAD_TOP)
+  if (!edge.oneway) walkLine(edge.points, start, 6, (x, z, dx, dz, along) => along < end && flat(x, z, dx, dz) && line(x, z, dx, dz, 0, 2.6, 0.16))
   if (edge.half >= 4.5) walkLine(edge.points, start, 4, (x, z, dx, dz, along) => {
     // One line only where the road really ends there, not between two joined carriageways.
     if (along < end) for (const side of [-1, 1]) if (roadGap(x + dz * side * (edge.half + 0.6), z - dx * side * (edge.half + 0.6)) > 0.3) line(x, z, dx, dz, side * (edge.half - 0.5), 4, 0.12)

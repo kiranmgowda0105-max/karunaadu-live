@@ -1,10 +1,10 @@
 // The buildings, parks and water of each area, read from the map files.
-import centre from '../map/centre.json'
-import hsr from '../map/hsr.json'
-import indiranagar from '../map/indiranagar.json'
-import koramangala from '../map/koramangala.json'
-import majestic from '../map/majestic.json'
-import mgroad from '../map/mgroad.json'
+import centre from '../map/centre.json' with { type: 'json' }
+import hsr from '../map/hsr.json' with { type: 'json' }
+import indiranagar from '../map/indiranagar.json' with { type: 'json' }
+import koramangala from '../map/koramangala.json' with { type: 'json' }
+import majestic from '../map/majestic.json' with { type: 'json' }
+import mgroad from '../map/mgroad.json' with { type: 'json' }
 import type { AreaId } from './plan.ts'
 import { unpack, type Point } from './network.ts'
 

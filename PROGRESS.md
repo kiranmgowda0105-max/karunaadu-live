@@ -36,6 +36,20 @@ Last update: December 28, 2026.
 - **F3** shows the shapes. Green can be stepped on, red is a wall, blue is a pole or pillar, yellow is a building.
 - Checked: 945 runs into random things in all areas, on foot and in each vehicle. Nobody stayed inside anything.
 
+**Stage 2: a check of every place.** `node tools/check-city.ts [area] [--all]` in `frontend` fills every area the same way as the game
+(`world/area.ts`) and lists what is floating, buried, on a road, in a building, overlapping, unsupported or not solid. It takes 4 seconds.
+For the parts inside a model, `build.py` now reports everything that does not reach the ground.
+
+What it found, and the causes that were fixed:
+
+- 8 houses and 2 flats stood in the metro line: the choice of a model did not know about the rails.
+- Trees reached into walls: only the trunk kept its distance. A tree now gets as big as its place allows.
+- Lines on the road went through speed breakers, and the map has a house drawn on another one.
+- Lamps, machines on roofs, seats and solar panels hung a little in the air in 9 models.
+- Still in the list: the loose pillars of the old Vidhana Soudha and the old memorials. Stages 3 and 4 replace them.
+
+City Centre and MG Road now use the Blender buildings too.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.
@@ -72,11 +86,11 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `flats-3` | Apartments, 3 floors | 3914 | 1054 | built and checked |
 | `flats-9` | Apartments, 9 floors | 5798 | 2086 | built and checked |
 | `house-old` | Old tiled house | 2200 | 532 | built and checked |
-| `house-garden` | House with a garden | 3256 | 825 | built and checked |
+| `house-garden` | House with a garden | 3276 | 845 | built and checked |
 | `shops-2` | Two shops with homes above | 3430 | 440 | built and checked |
 | `shops-4` | Four shops with homes above | 5947 | 1020 | built and checked |
 | `office-glass` | Small glass office | 2856 | 556 | built and checked |
-| `office-tech` | Large tech office | 4272 | 756 | built and checked |
+| `office-tech` | Large tech office | 4336 | 772 | built and checked |
 | `cafe-corner` | Corner cafe | 3402 | 612 | built and checked |
 | `cafe-house` | Old house, now a cafe | 3400 | 582 | built and checked |
 | `darshini` | Darshini with standing tables | 2869 | 564 | built and checked |
@@ -90,7 +104,7 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `house-slim` | Narrow house | 3616 | 560 | built and checked |
 | `shop-row` | Shallow shop with a home above | 2438 | 334 | built and checked |
 | `house-row` | Shallow house | 2178 | 330 | built and checked |
-| `metro-station` | Raised metro station | 4480 | 668 | built and checked |
+| `metro-station` | Raised metro station | 4720 | 668 | built and checked |
 | `metro-entrance` | Metro entrance with stairs | 2104 | 268 | built and checked |
 | `metro-bridge` | Bridge to the platform | 132 | 116 | built and checked |
 | `stadium` | Indoor stadium | 2892 | 1208 | built and checked |

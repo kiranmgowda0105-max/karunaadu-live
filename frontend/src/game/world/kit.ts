@@ -213,8 +213,12 @@ export class CityKit {
     for (const i of trianglesOf([outline]).index) s.index.push(start + i)
   }
 
-  /** Keeps a round place free, so that nothing else is put there. It is not solid by itself. */
-  claim(x: number, z: number, r: number) {
+  /** What stands where. crown is how wide it is higher up. Used by tools/check-city.ts. */
+  readonly things: { kind: string; x: number; z: number; r: number; crown: number }[] = []
+
+  /** Says what stands here, and keeps the place free, so that nothing else is put there. It is not solid by itself. */
+  claim(kind: string, x: number, z: number, r: number, crown = r) {
+    if (!this.pretending) this.things.push({ kind, x, z, r, crown })
     this.remember({ kind: 'circle', x, z, r })
   }
 
@@ -231,6 +235,13 @@ export class CityKit {
   /** Would something this wide touch a building? */
   covered(x: number, z: number, r = 0.01) {
     return this.covers.some((c) => overlap(x, z, r, c) !== null)
+  }
+
+  /** How much room there is around this place before the next building, at most `most`. */
+  roomAt(x: number, z: number, most: number) {
+    let room = most
+    while (room > 0.4 && this.covered(x, z, room)) room -= 0.2
+    return room
   }
 
   /** Does the work without building anything. It still uses the same random numbers and space, so the rest of the city doesn't change. */

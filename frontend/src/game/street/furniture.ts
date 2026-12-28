@@ -5,6 +5,7 @@ const METAL = 0x565a5c
 
 /** A street light that leans over the road. toX and toZ point towards the road. */
 export function lamp(kit: CityKit, x: number, z: number, toX: number, toZ: number) {
+  kit.claim('lamp', x, z, 0.3)
   if (kit.model('street-lamp', x, z, Math.atan2(toX, toZ))) return
   const y = groundHeight(x, z)
   kit.add('plain', 'pole', x, y, z, 0.16, 6, 0.16, METAL)
@@ -14,7 +15,7 @@ export function lamp(kit: CityKit, x: number, z: number, toX: number, toZ: numbe
 }
 
 export function bench(kit: CityKit, x: number, z: number, turn = 0) {
-  kit.claim(x, z, 1)
+  kit.claim('bench', x, z, 1)
   if (kit.model('street-bench', x, z, turn)) return
   const y = groundHeight(x, z)
   kit.add('plain', 'box', x, y + 0.42, z, 1.8, 0.09, 0.5, 0x9a6b4a, turn)
@@ -28,6 +29,7 @@ export function areaBoard(kit: CityKit, id: AreaId, x: number, z: number, turn: 
   const text = { kannada: area.kannada, english: area.english, paint: '#1f5a43', ink: '#fff6df' }
   const y = groundHeight(x, z)
   const [ax, az] = [Math.cos(turn), -Math.sin(turn)]
+  for (const side of [-2.6, 2.6]) kit.claim('board', x + ax * side, z + az * side, 0.35)
   if (kit.model('name-board', x, z, turn)) {
     for (const back of [0, Math.PI]) kit.sign(text, x + Math.sin(turn + back) * 0.1, y + 3.64, z + Math.cos(turn + back) * 0.1, 5.7, 1.7, turn + back)
     return
@@ -46,6 +48,7 @@ export function busStop(kit: CityKit, x: number, z: number, turn: number) {
   // turn 0 means the open side faces south.
   const [ax, az] = [Math.cos(turn), -Math.sin(turn)]
   const [ox, oz] = [Math.sin(turn), Math.cos(turn)]
+  kit.claim('bus stop', x, z, 1)
   const text = { kannada: 'ಬಸ್ ನಿಲ್ದಾಣ', english: 'Bus Stop', paint: '#c8402f', ink: '#fff3dc' }
   if (kit.model('bus-stop', x, z, turn)) {
     kit.sign(text, x + ox * 1.02, y + 3.45, z + oz * 1.02, 3.7, 0.84, turn)
