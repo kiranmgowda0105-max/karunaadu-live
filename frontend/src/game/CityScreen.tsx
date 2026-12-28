@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FullMap, MiniMap } from './CityMap.tsx'
+import { useNewVersion } from '../device/freshPage.ts'
 import { rememberView, startingView, type View } from '../device/graphics.ts'
 import type { Control, Saved, Status } from './cityGame.ts'
 import type { Game } from './game.ts'
@@ -69,6 +70,7 @@ export default function CityScreen() {
   const [menuOpen, setMenuOpen] = useState(false)
   const live = useSyncExternalStore(session.subscribe, session.snapshot)
   const [alone, setAlone] = useState(false)
+  const newVersion = useNewVersion(live.stage !== 'out' || alone)
   const worldRef = useRef<HTMLDivElement>(null)
   const speedRef = useRef<HTMLSpanElement>(null)
   const gameRef = useRef<Game | null>(null)
@@ -307,6 +309,7 @@ export default function CityScreen() {
             {missions.open ? `🧭 ${t('freeRoam')}` : `🎯 ${t('missions')}`}
           </button>
         )}
+        {newVersion && <button type="button" className="mode-switch" onClick={() => location.reload()}>🔄 {t('newVersion')}</button>}
         {menuOpen && (
           <div className="city-menu">
             <label>{t('language')}<LanguagePicker value={language} onPick={changeLanguage} /></label>

@@ -24,6 +24,7 @@ export const ENGLISH = {
 
   // Around the screen
   menu: 'Menu',
+  newVersion: 'New version',
   close: 'Close',
   language: 'Language',
   backToStart: 'Back to start',

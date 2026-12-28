@@ -30,7 +30,7 @@ class PageCacheTests {
     void anOldPageIsAlwaysReplaced() throws Exception {
         var page = get("/cache-check.html");
         assertThat(page.statusCode()).isEqualTo(200);
-        assertThat(page.headers().firstValue("Cache-Control")).hasValue("no-cache");
+        assertThat(page.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(page.headers().firstValue("Last-Modified")).isEmpty();
     }
 
