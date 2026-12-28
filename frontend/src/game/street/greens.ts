@@ -35,11 +35,16 @@ export function* plantGreens(kit: CityKit, patch: Patch): Generator<void> {
       const [x, z] = [kit.between(minX, maxX), kit.between(minZ, maxZ)]
       if (!inside(region, x, z) || roadGap(x, z) < (yard ? 4 : 1.5) || kit.blocked(x, z, 1.6) || kit.covered(x, z)) continue
       planted++
-      const dice = kit.random()
-      if (dice < 0.14) flowerBed(kit, x, z, kit.between(0.8, 1.9))
-      else if (dice < 0.2) bench(kit, x, z, kit.random() * 6)
-      else if (dice < 0.27) palm(kit, x, z, kit.between(6, 9))
-      else tree(kit, x, z, kit.between(0.9, 1.5), kit.pick([DEEP_GREEN, DEEP_GREEN, DEEP_GREEN, GREEN, GREEN, GREEN, GREEN, PINK, FLAME]))
+      const plant = () => {
+        const dice = kit.random()
+        if (dice < 0.14) flowerBed(kit, x, z, kit.between(0.8, 1.9))
+        else if (dice < 0.2) bench(kit, x, z, kit.random() * 6)
+        else if (dice < 0.27) palm(kit, x, z, kit.between(6, 9))
+        else tree(kit, x, z, kit.between(0.9, 1.5), kit.pick([DEEP_GREEN, DEEP_GREEN, DEEP_GREEN, GREEN, GREEN, GREEN, GREEN, PINK, FLAME]))
+      }
+      // Around the statue nothing grows, but the dice are still thrown, so every other tree stays where it was.
+      if (kit.clearings.some((clear) => clear(x, z))) kit.pretend(plant)
+      else plant()
       if (planted % 25 === 0) yield
     }
   }

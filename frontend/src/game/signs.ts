@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 // The phone or laptop's own Kannada font is used, so there is no font file to license.
-const FONT = '"Nirmala UI", "Noto Sans Kannada", "Kannada Sangam MN", Tunga, sans-serif'
+export const FONT = '"Nirmala UI", "Noto Sans Kannada", "Kannada Sangam MN", Tunga, sans-serif'
 
 export type SignText = { kannada: string; english: string; paint: string; ink: string }
 

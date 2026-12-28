@@ -11,6 +11,8 @@ import { seededRandom } from './textures.ts'
 // Every simple shape stands on y = 0 and is 1 metre in size, so it can be stretched to fit.
 const SHAPES = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  /** Smoother than a cylinder, for big round floors. */
+  disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 72).translate(0, 0.5, 0),
   cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0),
   pole: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0),
   cone: () => new THREE.ConeGeometry(0.5, 1, 9).translate(0, 0.5, 0),
@@ -88,7 +90,10 @@ export class CityKit {
   private readonly covers: { outline: Point[]; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
   private readonly solid = new Map<string, Obstacle[]>()
   private readonly chunks = new Map<string, Chunk>()
-  private readonly high: boolean
+  readonly high: boolean
+  /** Places where the parks must stay open. */
+  readonly clearings: ((x: number, z: number) => boolean)[] = []
+  private pretending = false
 
   private readonly paints: Shared['paints']
 
@@ -218,8 +223,15 @@ export class CityKit {
     return this.covers.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && inside([c.outline], x, z))
   }
 
+  /** Does the work without building anything. It still uses the same random numbers and space, so the rest of the city doesn't change. */
+  pretend(work: () => void) {
+    this.pretending = true
+    work()
+    this.pretending = false
+  }
+
   private solidThing(o: Obstacle) {
-    this.obstacles.push(o)
+    if (!this.pretending) this.obstacles.push(o)
     const [minX, maxX, minZ, maxZ] = boundsOf(o)
     for (let cx = Math.floor((minX - 3) / 10); cx <= Math.floor((maxX + 3) / 10); cx++) {
       for (let cz = Math.floor((minZ - 3) / 10); cz <= Math.floor((maxZ + 3) / 10); cz++) {
@@ -283,6 +295,7 @@ export class CityKit {
   }
 
   private addMatrix(material: MaterialName, shape: Shape, matrix: THREE.Matrix4, color: number) {
+    if (this.pretending) return
     const { pieces } = this.chunkAt(matrix.elements[12], matrix.elements[14])
     const e = matrix.elements
     const size = shape.startsWith('scooter') ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))

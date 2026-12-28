@@ -19,7 +19,10 @@ Every library, font, sound and model used in Karunaadu Live.
 | Noto Sans (through Fontsource) | Letters of nine Indian scripts | SIL Open Font License 1.1 | https://fontsource.org/?q=noto+sans |
 | Microsoft Rocketbox | The bodies, clothes and recorded motions of the people, the cow and the dogs | MIT, © 2020 Microsoft | https://github.com/microsoft/Microsoft-Rocketbox |
 | Poly Haven | Photos of asphalt, plaster, paving, grass, roof tiles and bark, and the sky (`asphalt_02`, `painted_plaster_wall`, `patterned_paving`, `leafy_grass`, `clay_roof_tiles`, `bark_brown_02`, `kloofendal_48d_partly_cloudy_puresky`) | CC0 (public domain) | https://polyhaven.com |
+| meshoptimizer | Making the statue lighter on our computer (not part of the game) | MIT | https://github.com/zeux/meshoptimizer |
 
 What we changed: the Rocketbox people were made smaller, given browner skin and darker hair, and turned into web files. The sarees and veshtis they wear are our own work. The full MIT licence text is in `frontend/public/models/LICENSE.txt`.
+
+The bronze statue of Nadaprabhu Kempegowda is our own design. It is built on the Rocketbox model `Male_Adult_15`, which the MIT licence allows. The pose, turban, moustache, clothes, cloak, sword and town plan are made by us in `frontend/tools`. It does not copy any existing statue.
 
 Buildings, vehicles, trees, street things, signboards, and all sounds except voices are made by us in code. The Kannada voices are made by Sarvam AI. The road and building shapes come from OpenStreetMap; we joined six areas with shortened roads. Heights, colours, shops and shop names are invented. The map files in `frontend/src/game/map` are available under the ODbL. Signs use the player's own font, or Noto Sans if it has no Kannada letters.

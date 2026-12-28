@@ -2,6 +2,7 @@ import type { CityKit } from '../world/kit.ts'
 import { roadGap, walkLine, type Point } from '../world/network.ts'
 import type { Patch } from '../world/patches.ts'
 import { KERB } from '../world/plan.ts'
+import { buildKempegowda } from './kempegowda.ts'
 
 const CONCRETE = 0xc9bfb4
 export const DECK = 8.8
@@ -93,13 +94,14 @@ function track(kit: CityKit, points: Point[]) {
 }
 
 const NAMES: [RegExp, string, string][] = [
-  [/Ambedkar/, 'ಡಾ. ಬಿ.ಆರ್. ಅಂಬೇಡ್ಕರ್', 'Dr. B.R. Ambedkar'], [/Gandhi/, 'ಮಹಾತ್ಮ ಗಾಂಧಿ', 'Mahatma Gandhi'], [/Kempegowda/, 'ಕೆಂಪೇಗೌಡ', 'Kempegowda'],
+  [/Ambedkar/, 'ಡಾ. ಬಿ.ಆರ್. ಅಂಬೇಡ್ಕರ್', 'Dr. B.R. Ambedkar'], [/Gandhi/, 'ಮಹಾತ್ಮ ಗಾಂಧಿ', 'Mahatma Gandhi'],
   [/Basaveshwara/, 'ಬಸವೇಶ್ವರ', 'Basaveshwara'], [/Nehru/, 'ಜವಾಹರಲಾಲ್ ನೆಹರು', 'Jawaharlal Nehru'], [/Bose/, 'ಸುಭಾಷ್ ಚಂದ್ರ ಬೋಸ್', 'Subhash Chandra Bose'],
   [/Bhuvaneshwari/, 'ಭುವನೇಶ್ವರಿ', 'Bhuvaneshwari'], [/Vivekananda/, 'ಸ್ವಾಮಿ ವಿವೇಕಾನಂದ', 'Swami Vivekananda'],
 ]
 
-/** A plain stone memorial with the name on it. We don't try to copy the statue. */
+/** A plain stone memorial with the name on it. We don't try to copy the statue. Kempegowda has a statue that we designed. */
 function memorial(kit: CityKit, x: number, z: number, name: string) {
+  if (/Kempegowda/.test(name)) return buildKempegowda(kit, x, z)
   const known = NAMES.find(([match]) => match.test(name))
   if (!known || roadGap(x, z) < 2 || kit.blocked(x, z, 2)) return
   for (let i = 0; i < 3; i++) kit.add('plain', 'box', x, KERB + i * 0.2, z, 4.4 - i * 0.8, 0.2, 4.4 - i * 0.8, 0xd8c2a4)
