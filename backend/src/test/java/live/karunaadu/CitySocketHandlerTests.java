@@ -403,9 +403,11 @@ class CitySocketHandlerTests {
 			asha.send("{\"type\":\"judge\",\"yes\":true}");
 			asha.expect("error"); // Nobody can judge themselves.
 			ravi.send("{\"type\":\"judge\",\"yes\":true}");
+			// Every phrase was right at once: 20 points for the newcomer and 10 Guru points for the local.
+			assertEquals(20 * (i + 1), asha.expect("rewards").path("rewards").path("kannada").asInt());
+			assertEquals(10 * (i + 1), ravi.expect("rewards").path("rewards").path("guru").asInt());
 			if (i == 2) {
 				assertEquals(1, asha.expect("rewards").path("rewards").path("stamps").asInt());
-				assertEquals(30, ravi.expect("rewards").path("rewards").path("guru").asInt());
 			}
 			expectStage(asha, i == 2 ? "done" : "say");
 			expectStage(ravi, i == 2 ? "done" : "say");

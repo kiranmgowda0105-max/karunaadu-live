@@ -930,3 +930,66 @@
     bottom: 11.6rem;
   }
 }
+
+.line-memory {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.line-memory p {
+  margin: 0;
+}
+
+.line-memory > p:first-child {
+  padding-right: 2.6rem;
+}
+
+.line-heard {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.line-right {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffd98a;
+}
+
+.city .line-test {
+  width: 100%;
+  margin-top: 0.5rem;
+  color: #1f3a26;
+  background: #7ddb8f;
+}
+
+/* --- Points --- */
+.points {
+  position: absolute;
+  top: 4.1rem;
+  left: 0.8rem;
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+  margin: 0;
+  pointer-events: none;
+}
+
+.points span {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #3b2433;
+  background: #ffd98a;
+  border-radius: 1rem;
+  animation: points-jump 0.6s ease-out;
+}
+
+.points span[data-guru] {
+  background: #9be5a8;
+}
+
+@keyframes points-jump {
+  40% {
+    transform: scale(1.22);
+  }
+}

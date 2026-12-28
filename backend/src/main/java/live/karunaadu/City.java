@@ -40,7 +40,10 @@ public class City {
 	/** The page offers the mic within 8 metres. A little more is allowed because both may be moving. */
 	private static final double ASK_DISTANCE = 14;
 	private static final long MAX_SILENCE_MS = 40_000;
-	private static final int GURU_POINTS = 30;
+	/** For the local, for each phrase that the newcomer learned from them. */
+	private static final int GURU_POINTS = 10;
+	/** For the newcomer, for each phrase that was right on the first try. */
+	private static final int KANNADA_POINTS = 20;
 	private static final int MOST_REWARDS = 9999;
 
 	private final JsonMapper json;
@@ -367,9 +370,14 @@ public class City {
 		if (lesson == null || lesson.teacher != player) {
 			throw new VoiceException("Only the teacher can decide that.");
 		}
-		lesson.judge(correct);
-		if (lesson.stage() == Lesson.Stage.DONE) {
+		Lesson.Result result = lesson.judge(correct);
+		if (result != Lesson.Result.NOTHING) {
 			reward(lesson.teacher, "guru", GURU_POINTS);
+		}
+		if (result == Lesson.Result.LEARNED_AT_ONCE) {
+			reward(lesson.learner, "kannada", KANNADA_POINTS);
+		}
+		if (lesson.stage() == Lesson.Stage.DONE) {
 			reward(lesson.learner, "stamps", 1);
 		}
 		tellBoth(lesson, lesson.card());

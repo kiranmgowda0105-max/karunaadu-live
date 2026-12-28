@@ -92,4 +92,18 @@ class LessonTests {
 		assertEquals(Lesson.Stage.DONE, lesson.stage());
 		assertThrows(VoiceException.class, () -> lesson.taught(3));
 	}
+
+	@Test
+	void onlyThePhraseThatNeededNoHelpCountsAsLearnedAtOnce() {
+		tryPhrase(true);
+		assertEquals(Lesson.Result.LEARNED_AT_ONCE, lesson.judge(true));
+		tryPhrase(false);
+		assertEquals(Lesson.Result.NOTHING, lesson.judge(true));
+		lesson.repeated(1, "words", true);
+		assertEquals(Lesson.Result.LEARNED, lesson.judge(true));
+		lesson.taught(2);
+		tryPhrase(true); // The local said it twice.
+		assertEquals(Lesson.Result.LEARNED, lesson.judge(true));
+		assertEquals(Lesson.Result.NOTHING, lesson.judge(true));
+	}
 }

@@ -34,7 +34,7 @@ export type Lesson = {
   match: boolean
 }
 
-export type Rewards = { stamps?: number; guru?: number }
+export type Rewards = { stamps?: number; guru?: number; kannada?: number }
 
 export type ServerMessage =
   | { type: 'joined'; you: string; players: PlayerCard[]; talkingTo?: string; asking?: string; askedBy?: string; rewards?: Rewards; vehicles: SharedVehicle[] }

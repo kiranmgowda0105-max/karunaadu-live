@@ -228,3 +228,13 @@ letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read 
 - Each shows one phrase to learn (*Learn this*). The story of each scene is one function, `acts()`, read from top to bottom.
 - Dancing, arguing, bowling and batting are our own arm movements (`people/moves.ts`). All new sounds are made in code (`sound.ts`).
 - On weak devices each scene has 4 to 6 people.
+
+**Stage 4: points.** Two numbers at the top left, both counted by the server.
+
+- **Kannada points** (newcomer): 20 for a phrase that is right *without help*. Two ways to earn them:
+  - Alone: tap a line, then *Say it without help*. Only the meaning is shown. *Show me* is told to the server first, and then the phrase
+    brings no points. Each phrase counts once (`Recall.java`).
+  - With a local: a lesson phrase that is right on the first try. After "Again", or when the local had to repeat it, there are no points.
+- **Guru points** (local): 10 for each phrase the newcomer learned from them, so 30 for a lesson, as before.
+- Points stay in the browser on a signed card. **Without `SCORE_SECRET` on the server they start at 0 after every restart.**
+- *Say it without help* uses speech-to-text (about ₹0.04 a try), at most 200 tries a day.

@@ -11,6 +11,7 @@ import { meaningOf, phraseOf, sayLine, unlockVoice, useLines } from './fun/lines
 import MissionPanel from './fun/MissionPanel.tsx'
 import LineCard from './fun/LineCard.tsx'
 import type { Phrase } from './fun/aiTalk.ts'
+import Points from './fun/Points.tsx'
 import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
 import { useMissions } from './fun/useMissions.ts'
@@ -83,6 +84,7 @@ export default function CityScreen() {
   const [phrasesOpen, setPhrasesOpen] = useState(false)
   /** What someone said, after the player tapped it. */
   const [tapped, setTapped] = useState<Phrase | null>(null)
+  const [testNow, setTestNow] = useState(false)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
   const getRoute = useCallback(() => {
     const game = gameRef.current
@@ -138,7 +140,10 @@ export default function CityScreen() {
           },
           onStatus: setStatus,
           onAsk: (id) => session.ask(id),
-          onPhrase: setTapped,
+          onPhrase: (phrase) => {
+            setTestNow(false)
+            setTapped(phrase)
+          },
           onTrouble: (trouble) => {
             if (trouble === 'broken') giveUp()
             else session.notify(text('slowCity'))
@@ -385,6 +390,7 @@ export default function CityScreen() {
           onLook={(look) => gameRef.current?.setLook(look)}
         />
       )}
+      {(live.stage === 'in' || alone) && built > 0 && <Points rewards={live.rewards} language={language} />}
       {event && book && (
         // A new key plays the message again for each event.
         <p key={event} className="event-news" role="status">
@@ -409,7 +415,7 @@ export default function CityScreen() {
       )}
       {missions.open && !phrasesOpen && !live.partner && <MissionPanel missions={missions} status={status} onWay={simple ? (way) => gameRef.current?.mission.onWay(way) : undefined} />}
       {phrasesOpen && book && !lesson && !live.partner && (
-        <PhraseBook book={book} onClose={() => setPhrasesOpen(false)} />
+        <PhraseBook book={book} onClose={() => setPhrasesOpen(false)} onTest={language === 'kn-IN' ? undefined : (phrase) => { setTapped(phrase); setTestNow(true) }} />
       )}
       {lesson && !live.partner && (
         <AiTalkPanel
@@ -424,7 +430,7 @@ export default function CityScreen() {
       {ride && book && !live.partner && ride.stage !== 'waiting' && ride.stage !== 'close' && (
         <RideCard ride={ride} wrong={wrong} book={book} onMap={() => setMapOpen(true)} onCancel={() => gameRef.current?.ride.cancel()} />
       )}
-      {tapped && <LineCard key={tapped.kannada} phrase={tapped} book={book} onClose={() => setTapped(null)} />}
+      {tapped && !live.partner && !lesson && <LineCard key={`${tapped.kannada} ${testNow}`} phrase={tapped} book={book} language={language} test={testNow} onClose={() => { setTapped(null); setTestNow(false) }} />}
       {live.notice && <p className="live-notice" role="status">{live.notice}</p>}
       {live.request && (
         <div className="talk-request" role="alertdialog" aria-label="Talk request">

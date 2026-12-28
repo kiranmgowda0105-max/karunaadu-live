@@ -22,6 +22,13 @@ class Lesson {
 		DONE
 	}
 
+	/** What one press of "Correct" or "Again" brought. */
+	enum Result {
+		NOTHING, LEARNED,
+		/** Right on the first try, after hearing it only once. */
+		LEARNED_AT_ONCE
+	}
+
 	/** Ids from kannada-lines.json. */
 	static final List<String> PHRASES = List.of("how-much", "reduce", "thanks");
 
@@ -35,6 +42,8 @@ class Lesson {
 	private String heard = "";
 	/** Were those words close enough to the phrase? */
 	private boolean wordsMatch;
+	/** Did the newcomer need the phrase more than once? */
+	private boolean helped;
 
 	Lesson(Player teacher, Player learner) {
 		this.teacher = teacher;
@@ -56,6 +65,7 @@ class Lesson {
 	/** The local said the phrase. They may say it again at any time, and then the newcomer tries again. */
 	void taught(int phrase) {
 		checkStillOn(phrase);
+		helped = helped || stage != Stage.SAY;
 		stage = Stage.REPEAT;
 		heard = "";
 		wordsMatch = false;
@@ -75,14 +85,15 @@ class Lesson {
 	/**
 	 * The local pressed "Correct" or "Again". A phrase counts only when the local AND speech-to-text agree.
 	 */
-	void judge(boolean correct) {
+	Result judge(boolean correct) {
 		if (stage != Stage.JUDGE) {
-			return; // Nothing to judge now. The local may have tapped twice.
+			return Result.NOTHING; // Nothing to judge now. The local may have tapped twice.
 		}
 		boolean bothAgree = correct && wordsMatch;
 		if (!bothAgree) {
 			stage = Stage.REPEAT; // The same phrase once more.
-			return;
+			helped = true;
+			return Result.NOTHING;
 		}
 		// Learned! Go to the next phrase, and forget the last try.
 		number++;
@@ -90,6 +101,9 @@ class Lesson {
 		wordsMatch = false;
 		boolean wasLast = number == PHRASES.size();
 		stage = wasLast ? Stage.DONE : Stage.SAY;
+		Result result = helped ? Result.LEARNED : Result.LEARNED_AT_ONCE;
+		helped = false;
+		return result;
 	}
 
 	/** Turning speech into words takes a moment, and the lesson may have moved on meanwhile. */
