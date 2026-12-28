@@ -136,7 +136,6 @@ function boundary(kit: CityKit, id: AreaId) {
       const [x, z] = [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t]
       if (areaAt(x, z).id !== id) continue
       const turn = Math.atan2(-(z2 - z1), x2 - x1)
-      kit.fence([[x1 + ((x2 - x1) * s) / steps, z1 + ((z2 - z1) * s) / steps], [x1 + ((x2 - x1) * (s + 1)) / steps, z1 + ((z2 - z1) * (s + 1)) / steps]], 2.3, false)
       kit.add('plain', 'box', x, 0, z, length / steps, 2.3, 0.3, colors[(i + s) % 4], turn)
       kit.add('plain', 'box', x, 2.3, z, length / steps, 0.14, 0.5, 0xf3e6cd, turn)
       if ((i + s) % 3 === 0) mural(kit, x, z, turn)

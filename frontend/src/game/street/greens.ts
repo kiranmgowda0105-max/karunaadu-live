@@ -16,7 +16,6 @@ export function flowerBed(kit: CityKit, x: number, z: number, r: number) {
     const [a, far] = [i * 2.4, r * 0.8 * Math.sqrt((i + 0.5) / count)]
     kit.add('leaves', 'ball', x + Math.cos(a) * far, KERB + 0.12, z + Math.sin(a) * far, 0.5, 0.45, 0.5, i % 3 ? petal : 0x5f8f4a)
   }
-  kit.post(x, z, r)
 }
 
 /** Trees, flower beds and benches inside every park on the map. */
@@ -33,7 +32,7 @@ export function* plantGreens(kit: CityKit, patch: Patch): Generator<void> {
     let planted = 0
     for (let tries = 0; tries < wanted * 5 && planted < wanted; tries++) {
       const [x, z] = [kit.between(minX, maxX), kit.between(minZ, maxZ)]
-      if (!inside(region, x, z) || roadGap(x, z) < (yard ? 4 : 1.5) || kit.blocked(x, z, 1.6) || kit.covered(x, z)) continue
+      if (!inside(region, x, z) || roadGap(x, z) < (yard ? 4 : 1.5) || kit.blocked(x, z, 1.6) || kit.covered(x, z, 3.6)) continue
       planted++
       const plant = () => {
         const dice = kit.random()

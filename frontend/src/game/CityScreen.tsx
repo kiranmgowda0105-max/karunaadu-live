@@ -158,6 +158,10 @@ export default function CityScreen() {
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
       if (event.code === 'Escape') setMapOpen(false)
+      if (event.code === 'F3' && event.type === 'keydown') {
+        event.preventDefault() // The browser would open its search box.
+        if (!event.repeat) gameRef.current?.showShapes()
+      }
       if (event.code === 'KeyR' && event.type === 'keydown' && !event.ctrlKey) gameRef.current?.backToStart()
       const control = KEYS[event.code]
       if (!control || event.ctrlKey || event.metaKey || event.altKey) return

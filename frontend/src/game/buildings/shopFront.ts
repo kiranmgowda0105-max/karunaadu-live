@@ -67,7 +67,6 @@ const FRONTS: Record<Trade, (site: Site, across: number, w: number) => void> = {
     site.add('plain', 'pole', across - w * 0.32, 0, 1.25, 0.09, 1.05, 0.09, 0x6c6a70)
     site.add('plain', 'cylinder', across - w * 0.32, 1.05, 1.25, 0.8, 0.05, 0.8, 0xdfe3e4)
     for (const a of [-0.18, 0.16]) site.add('plain', 'cylinder', across - w * 0.32 + a, 1.1, 1.25, 0.28, 0.03, 0.28, 0x5f8f4a)
-    site.post(across - w * 0.32, 1.25, 0.4)
   },
   medical(site, across, w) {
     counter(site, across, w, 0xf3efe4)

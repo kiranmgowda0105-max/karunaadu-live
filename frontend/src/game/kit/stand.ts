@@ -31,10 +31,7 @@ export function stand(kit: CityKit, unit: Unit, counters: Counter[]) {
   const card = CARDS[unit.card]
   const [sx, sy, sz] = unit.scale
   const [c, s] = [Math.cos(unit.turn), Math.sin(unit.turn)]
-  for (const { x0, x1, z0, z1, height } of card.solids) {
-    kit.fence([placeOn(unit, x0, z0), placeOn(unit, x1, z0), placeOn(unit, x1, z1), placeOn(unit, x0, z1)], height * sy)
-  }
-  for (const [x1, z1, x2, z2] of card.walls ?? []) kit.fence([placeOn(unit, x1, z1), placeOn(unit, x2, z2)], card.h, false)
+  kit.solidUnit(unit)
   grow(kit, unit)
   const boards = card.signs.map((sign) => ({ ...sign, used: false }))
   const write = (sign: (typeof boards)[number], text: SignText) => {

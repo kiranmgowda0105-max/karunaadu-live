@@ -77,7 +77,7 @@ export function shell(kit: CityKit, outline: Point[], top: number, levels: numbe
     kit.face('plain', from, to, top, top + 0.85, [1, 1], edge)
   })
   kit.roof(outline, top + 0.02, new THREE.Color(0xcdbca4))
-  kit.fence(outline, top)
+  kit.block(outline, top)
 }
 
 export function middleOf(outline: Point[]): Point {
@@ -89,7 +89,7 @@ export function middleOf(outline: Point[]): Point {
 export function siteOf(kit: CityKit, outline: Point[], i: number) {
   const [[x1, z1], [x2, z2]] = [outline[i], outline[(i + 1) % outline.length]]
   const width = Math.hypot(x2 - x1, z2 - z1)
-  return new Site(kit, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2((z2 - z1) / width, -(x2 - x1) / width), width)
+  return new Site(kit, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2((z2 - z1) / width, -(x2 - x1) / width), width, true)
 }
 
 /** What you see on almost every Bengaluru roof: a stair room, black water tanks and a solar heater. */
@@ -197,7 +197,6 @@ const FRONT: Partial<Record<Kind, Front>> = {
       site.add('plain', 'pole', a * w, 0, 1.25, 0.07, 0.72, 0.07, 0x565a5c)
       site.add('plain', 'cylinder', a * w, 0.72, 1.25, 0.75, 0.05, 0.75, 0x9a6b4a)
       for (const s of [-0.6, 0.6]) site.add('plain', 'cylinder', a * w + s, 0, 1.25, 0.34, 0.45, 0.34, kit.pick([0xc8402f, 0x2f7d8a, 0xe8a33d]))
-      site.post(a * w, 1.25, 0.5)
     }
     const [x, z] = site.at(0, 0.7)
     counters.push({ x, z, turn: site.turn, trade: 'tea' })

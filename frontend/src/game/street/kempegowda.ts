@@ -22,12 +22,7 @@ const OPEN_BEHIND = 46
 
 export function buildKempegowda(kit: CityKit, x: number, z: number) {
   const [fx, fz] = [Math.sin(TURN), Math.cos(TURN)]
-  /** A place to his left and in front of him, in metres. */
-  const at = (left: number, ahead: number): Point => [x + fz * left + fx * ahead, z - fx * left + fz * ahead]
 
-  // The trees of the park are planted after this. The rest of the park must stay as it was, so the
-  // space that the old memorial took is still counted.
-  kit.pretend(() => kit.post(x, z, 2))
   kit.clearings.push((px, pz) => {
     const ahead = (px - x) * fx + (pz - z) * fz
     const side = Math.abs((px - x) * fz - (pz - z) * fx)
@@ -62,20 +57,6 @@ export function buildKempegowda(kit: CityKit, x: number, z: number) {
   kit.extra(extras, x, z)
   void raiseStatue(statue, kit.high)
 
-  // Solid from the lowest step. The outline is for people and vehicles, the middle is there to be safe.
-  const half = STEPS[0][0] / 2
-  const corners = [at(-half, -half), at(-half, half), at(half, half), at(half, -half)]
-  kit.obstacles.push({ kind: 'circle', x, z, r: half })
-  corners.forEach(([x1, z1], i) => {
-    const [x2, z2] = corners[(i + 1) % 4]
-    kit.obstacles.push({ kind: 'wall', x1, z1, x2, z2, height: 0.6 })
-  })
-  // The camera must not go through the stone block either.
-  const block = [at(-1.6, -1.5), at(-1.6, 1.5), at(1.6, 1.5), at(1.6, -1.5)]
-  block.forEach(([x1, z1], i) => {
-    const [x2, z2] = block[(i + 1) % 4]
-    kit.obstacles.push({ kind: 'wall', x1, z1, x2, z2, height: y })
-  })
 }
 
 /** Four low curved flower beds, with a path between them in front, behind and at the sides. */
@@ -97,7 +78,6 @@ function flowerRing(kit: CityKit, x: number, z: number) {
         const [qx, qz] = spot(BED.middle + out)
         kit.add('leaves', 'ball', qx, KERB + 0.16, qz, 0.96, 0.42, 0.96, (i + row) % 3 === 2 ? 0x6f9a52 : PETALS[(bed + row) % 4], a)
       })
-      kit.obstacles.push({ kind: 'circle', x: px, z: pz, r: BED.wide / 2 })
     }
   }
 }

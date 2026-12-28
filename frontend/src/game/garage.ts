@@ -1,5 +1,5 @@
-import type { Obstacle } from './collisions.ts'
-import { overlap } from './collisions.ts'
+import type { Ground, Obstacle } from './collisions.ts'
+import { floorBelow, inTheWay, overlap, PERSON } from './collisions.ts'
 import { VEHICLES, type VehicleKind } from './driving.ts'
 import { Vehicle } from './vehicles/index.ts'
 import { BODY_RADIUS } from './walking.ts'
@@ -39,16 +39,19 @@ export class Garage {
 
 function circlesOf({ car, kind }: Vehicle) {
   const { bumpers, halfWidth } = VEHICLES[kind]
+  const { height } = VEHICLES[kind]
   return bumpers.map((along) => ({
     kind: 'circle' as const,
     x: car.x - Math.sin(car.heading) * along,
     z: car.z - Math.cos(car.heading) * along,
     r: halfWidth,
+    bottom: car.y - 0.1,
+    top: car.y + height,
   }))
 }
 
 /** A free place to stand beside the vehicle: driver's side first, then the other side, then behind. */
-export function placeToStepOut(vehicle: Vehicle, obstacles: Obstacle[]) {
+export function placeToStepOut(vehicle: Vehicle, obstacles: Obstacle[], ground: Ground) {
   const { car, kind } = vehicle
   const { halfWidth, bumpers } = VEHICLES[kind]
   const side = halfWidth + BODY_RADIUS + 0.35
@@ -61,7 +64,8 @@ export function placeToStepOut(vehicle: Vehicle, obstacles: Obstacle[]) {
   for (const { right, along } of tries) {
     const x = car.x + Math.cos(car.heading) * right - Math.sin(car.heading) * along
     const z = car.z - Math.sin(car.heading) * right - Math.cos(car.heading) * along
-    if (!obstacles.some((o) => overlap(x, z, BODY_RADIUS, o))) return { x, z }
+    const y = floorBelow(x, z, car.y, PERSON, obstacles, ground)
+    if (!obstacles.some((o) => inTheWay(o, y, PERSON) && overlap(x, z, BODY_RADIUS, o))) return { x, y, z }
   }
   return null
 }

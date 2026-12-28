@@ -61,6 +61,7 @@ class Shape:
         self.frames = [(0.0, 0.0, 0.0, 1.0, 0.0)]
         self.signs, self.shops, self.plants, self.solids = [], [], [], []
         self.walls = []  # Solid lines, for buildings that are not boxes.
+        self.parts = []  # Every box and pillar, so that what you see is also what you bump into.
 
     # ---- where we are building ----
     @contextmanager
@@ -132,6 +133,7 @@ class Shape:
     def box(self, u0, u1, o0, o1, z0, z1, paint, bevel=0.0, skip=''):
         """skip leaves out hidden sides: f front, b back, l left, r right, t top, d down."""
         low, high = (u0, o0, z0), (u1, o1, z1)
+        self.part((u0 + u1) / 2, (o0 + o1) / 2, abs(u1 - u0), abs(o1 - o0), z0, z1)
         bevel = 0 if self.far or self.lite else min(bevel, *(abs(high[i] - low[i]) * .45 for i in range(3)))
         names = {'l': (0, 0), 'r': (0, 1), 'b': (1, 0), 'f': (1, 1), 'd': (2, 0), 't': (2, 1)}
         gone = {names[c] for c in skip}
@@ -192,6 +194,7 @@ class Shape:
         """An upright cylinder, or a cone when r2 is different."""
         sides = max(5, sides // 2) if self.far else sides
         r2 = r if r2 is None else r2
+        self.part(u, o, max(r, r2) * 1.8, max(r, r2) * 1.8, z0, z1)
         ring = [(math.cos(i / sides * math.tau), math.sin(i / sides * math.tau)) for i in range(sides + 1)]
         slope = (r - r2) / max(.001, z1 - z0)
         paint = P[paint] if isinstance(paint, str) else paint
@@ -251,6 +254,38 @@ class Shape:
         corners = [self.place(p) for p in ((u0, o0, 0), (u1, o0, 0), (u1, o1, 0), (u0, o1, 0))]
         xs, zs = [c[0] for c in corners], [-c[1] for c in corners]
         self.solids.append({'x0': min(xs), 'x1': max(xs), 'z0': min(zs), 'z1': max(zs), 'height': height})
+
+    def part(self, u, o, w, d, z0, z1):
+        """Remembers a box as something solid: its middle, size, heights and turn, as in the game."""
+        x, y, low = self.place((u, o, z0))
+        if not self.far:
+            self.parts.append((x, -y, w, d, low, low + z1 - z0, self.heading()))
+
+    def shapes(self):
+        """The collision shapes: the ones written by hand, and every part that a person could touch and that is not inside another."""
+        kept = [((s['x0'] + s['x1']) / 2, (s['z0'] + s['z1']) / 2, s['x1'] - s['x0'], s['z1'] - s['z0'], -9, s['height'], 0) for s in self.solids]
+        count = len(kept)
+        for x, z, w, d, low, top, turn in sorted(self.parts, key=lambda p: -p[2] * p[3] * (p[5] - p[4])):
+            wide, thin = max(w, d), min(w, d)
+            if low > 2.1 or top < .05 or (top < .35 and thin < .3) or (wide < .3 and top - low < .5) or thin < .02 or (top - low < .1 and thin < .3):
+                continue
+            c, s = math.cos(turn), math.sin(turn)
+            corners = [(x + a * w / 2 * c + b * d / 2 * s, z - a * w / 2 * s + b * d / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+            def holds(k):
+                kx, kz, kw, kd, k0, k1, kt = k
+                kc, ks = math.cos(kt), math.sin(kt)
+                return k0 <= low + .3 and k1 >= top - .03 and all(
+                    abs((px - kx) * kc - (pz - kz) * ks) < kw / 2 + .13 and abs((px - kx) * ks + (pz - kz) * kc) < kd / 2 + .13 for px, pz in corners)
+            if not any(holds(k) for k in kept):
+                kept.append((x, z, w, d, low, top, turn))
+        out = list(self.solids)
+        for x, z, w, d, low, top, turn in kept[count:]:
+            quarter = round(turn / (math.pi / 2))
+            if abs(turn - quarter * math.pi / 2) < .001:
+                w, d, turn = (d, w, 0) if quarter % 2 else (w, d, 0)
+            out.append({'x0': x - w / 2, 'x1': x + w / 2, 'z0': z - d / 2, 'z1': z + d / 2, 'height': top, **({'from': low} if low > .05 else {}), **({'turn': turn} if turn else {})})
+        return out
 
     # ---- finishing ----
     @property

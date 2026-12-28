@@ -17,7 +17,7 @@ export type Card = {
   signs: (Spot & { y: number; w: number; h: number; kind: string })[]
   shops: (Spot & { w: number; trade: Trade | 'any' | 'closed' })[]
   plants: { x: number; y: number; z: number; w: number; h: number; color: string }[]
-  solids: { x0: number; x1: number; z0: number; z1: number; height: number }[]
+  solids: { x0: number; x1: number; z0: number; z1: number; height: number; /** Where it starts, for what hangs above the ground. */ from?: number; /** How far the box is turned around its own middle. */ turn?: number }[]
   /** Solid lines, for a model that is not a box. */
   walls?: [number, number, number, number][]
   /** Models made for one outline know their place on the map. */

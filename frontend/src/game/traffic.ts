@@ -159,7 +159,7 @@ export class Traffic {
     const list: Obstacle[] = []
     for (const mover of this.movers) {
       if (Math.abs(mover.spot.x - x) > 14 || Math.abs(mover.spot.z - z) > 14) continue
-      for (const circle of circlesOf(mover)) list.push({ kind: 'circle', ...circle })
+      for (const circle of circlesOf(mover)) list.push({ kind: 'circle', ...circle, bottom: 0, top: 2.2 })
     }
     return list
   }

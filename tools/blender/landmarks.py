@@ -244,6 +244,7 @@ def stadium(m):
             turn += 180
         front = cy > ry * .8 - 2.5 and abs(cx) < 9
         with m.at(cx, cy, 0, turn):
+            m.part(0, -.4, w, .8, 0, H)
             if front:
                 m.panel(-w / 2, w / 2, 0, 4.2, 0, 'glasswarm')
                 if not m.far:
@@ -265,6 +266,7 @@ def stadium(m):
         d = (ux / k, uy / k)
         if not (a[1] > ry * .8 - 2.5 and abs(a[0]) < 8.5):
             with m.at(a[0], a[1], 0, math.degrees(math.atan2(d[0], d[1]))):
+                m.part(0, 1, .6, 1.8, 0, H - .3)
                 m.face([(-.3, 1.9, 0), (.3, 1.9, 0), (.3, .7, H - .2), (-.3, .7, H - .2)], 'concrete', (0, 1, .1))
                 for s in (-1, 1):
                     m.face([(s * .3, .05, 0), (s * .3, 1.9, 0), (s * .3, .7, H - .2), (s * .3, .05, H - .2)], 'concrete', (s, 0, 0))
@@ -325,6 +327,7 @@ def lake_walk(m):
     for u in (-2.0, 0, 2.0):
         m.box(u - .05, u + .05, -1.6, -1.5, .22, 1.2, 'iron', skip='td')
     m.box(-3, 3, -1.59, -1.51, 1.2, 1.27, 'accentwood', skip='lr')
+    m.part(0, -1.55, 6, .1, 0, 1.27)
     if m.far:
         return
     for z in (.45, .7, .95):
@@ -781,6 +784,7 @@ def street_bench(m):
 @model('tree-guard', 'Tree guard', 1.7, 1.7, 1, STREET, 'street')
 def tree_guard(m):
     """A square of earth with a stone edge, and a low iron ring around the trunk."""
+    m.solid(-.5, .5, -.5, .5, 1.14)
     m.floor(-.7, .7, -.7, .7, .03, 'soil')
     for turn in (0, 90, 180, 270):
         with m.at(0, 0, 0, turn):

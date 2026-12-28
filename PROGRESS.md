@@ -23,6 +23,19 @@ Last update: December 28, 2026.
   incognito. If the page still can't start, it shows a *Repair and open again* button that keeps your points.
 - Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
 
+## Solid world (branch `solid-world`)
+
+**Stage 1: one collision system.** `frontend/src/game/collisions.ts` holds all of it.
+
+- Every solid thing is a box, a circle, a wall or the outline of a building, with a **bottom and a top**.
+- `world/solids.ts` gives every part its shape at the moment it is drawn, so nothing can be forgotten. Models from Blender do the same:
+  `shapes.py` remembers every box and pillar, and `cards.json` carries them to the game.
+- People climb up to 0.4 m, slide along walls, and fall from edges. Wheels climb 0.16 m, so a kerb is fine and steps are not.
+- AI people and other players ask `floorAt` for the height of the step or platform they are on.
+- Below the world, inside something, or shut in on all sides: back to the nearest footpath.
+- **F3** shows the shapes. Green can be stepped on, red is a wall, blue is a pole or pillar, yellow is a building.
+- Checked: 945 runs into random things in all areas, on foot and in each vehicle. Nobody stayed inside anything.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.

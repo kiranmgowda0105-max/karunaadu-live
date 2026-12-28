@@ -61,6 +61,8 @@ export class SimpleGame implements Game {
     this.tell()
   }
 
+  showShapes() {}
+
   openMission(): Direction[] {
     this.lesson = null
     this.mission.actor = true

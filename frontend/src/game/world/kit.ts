@@ -1,12 +1,13 @@
 import * as THREE from 'three'
-import { boundsOf, overlap, type Obstacle } from '../collisions.ts'
+import { boundsOf, boxAt, overlap, prismOf, type Obstacle } from '../collisions.ts'
 import { parkedScooter } from '../street/parkedScooter.ts'
 import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
 import type { Point } from './network.ts'
-import { inside } from './patches.ts'
-import type { Unit } from '../kit/cards.ts'
+import { KERB } from './plan.ts'
+import { CARDS, placeOn, type Unit } from '../kit/cards.ts'
 import { trianglesOf } from './flat.ts'
+import { solidOf } from './solids.ts'
 import { seededRandom } from './textures.ts'
 
 // Every simple shape stands on y = 0 and is 1 metre in size, so it can be stretched to fit.
@@ -88,7 +89,7 @@ export class CityKit {
   readonly obstacles: Obstacle[] = []
   readonly random: () => number
   readonly signs: SignSheet
-  private readonly covers: { outline: Point[]; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
+  private readonly covers: Obstacle[] = []
   private readonly solid = new Map<string, Obstacle[]>()
   private readonly chunks = new Map<string, Chunk>()
   readonly high: boolean
@@ -115,8 +116,10 @@ export class CityKit {
     return min + this.random() * (max - min)
   }
 
-  /** x, y, z is the middle of the base. turn is in radians. */
-  add(material: MaterialName, shape: Shape, x: number, y: number, z: number, w: number, h: number, d: number, color = 0xffffff, turn = 0) {
+  /** x, y, z is the middle of the base. turn is in radians. What you can see here you can also bump into, unless it is soft. */
+  add(material: MaterialName, shape: Shape, x: number, y: number, z: number, w: number, h: number, d: number, color = 0xffffff, turn = 0, soft = false) {
+    const solid = soft ? null : solidOf(material, shape, x, y, z, w, h, d, turn)
+    if (solid) this.solidThing(solid)
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromAxisAngle(UP, turn),
@@ -161,17 +164,22 @@ export class CityKit {
     corner(-1, 1, on.left, on.top)
   }
 
-  /** A box you can't walk or drive through. */
-  wall(x: number, z: number, w: number, d: number, height?: number) {
-    this.solidThing({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height })
+  /** An invisible box you can't walk or drive through. */
+  wall(x: number, z: number, w: number, d: number, turn = 0, top?: number, bottom?: number) {
+    this.solidThing(boxAt(x, z, w, d, turn, bottom, top))
   }
 
-  /** Straight walls around a shape. The corners go round so that the outside is on the right. */
-  fence(corners: Point[], height?: number, closed = true) {
+  /** Thin straight walls along a line, for example around water. */
+  fence(corners: Point[], top?: number, closed = true) {
     for (let i = 0; i + (closed ? 0 : 1) < corners.length; i++) {
       const [[x1, z1], [x2, z2]] = [corners[i], corners[(i + 1) % corners.length]]
-      this.solidThing({ kind: 'wall', x1, z1, x2, z2, height })
+      this.solidThing({ kind: 'wall', x1, z1, x2, z2, top })
     }
+  }
+
+  /** A solid block in the real shape of a building. You can stand on its roof. */
+  block(outline: Point[], top: number, bottom?: number) {
+    this.solidThing(prismOf(outline, bottom, top))
   }
 
   /** One upright wall of a building, with cells windows across and up. */
@@ -205,9 +213,9 @@ export class CityKit {
     for (const i of trianglesOf([outline]).index) s.index.push(start + i)
   }
 
-  /** A round thing you can't go through, such as a tree trunk. */
-  post(x: number, z: number, r: number) {
-    this.solidThing({ kind: 'circle', x, z, r })
+  /** Keeps a round place free, so that nothing else is put there. It is not solid by itself. */
+  claim(x: number, z: number, r: number) {
+    this.remember({ kind: 'circle', x, z, r })
   }
 
   /** Is something solid already here? */
@@ -215,15 +223,14 @@ export class CityKit {
     return (this.solid.get(`${Math.floor(x / 10)},${Math.floor(z / 10)}`) ?? []).some((o) => overlap(x, z, r, o))
   }
 
-  /** Remembers the inside of a building, so nothing grows there. */
+  /** Remembers the whole place that a building takes, with its steps, so nothing grows there. */
   cover(outline: Point[]) {
-    const xs = outline.map(([x]) => x)
-    const zs = outline.map(([, z]) => z)
-    this.covers.push({ outline, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) })
+    this.covers.push(prismOf(outline))
   }
 
-  covered(x: number, z: number) {
-    return this.covers.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && inside([c.outline], x, z))
+  /** Would something this wide touch a building? */
+  covered(x: number, z: number, r = 0.01) {
+    return this.covers.some((c) => overlap(x, z, r, c) !== null)
   }
 
   /** Does the work without building anything. It still uses the same random numbers and space, so the rest of the city doesn't change. */
@@ -236,12 +243,30 @@ export class CityKit {
   /** One model for the street, such as a lamp. Says no when this area is built from simple parts. */
   model(card: string, x: number, z: number, turn: number, size = 1) {
     if (!this.place) return false
-    if (!this.pretending) this.place({ card, look: 0, x, z, turn, scale: [size, size, size] })
+    const unit: Unit = { card, look: 0, x, z, turn, scale: [size, size, size] }
+    if (!this.pretending) this.place(unit)
+    this.solidUnit(unit)
     return true
+  }
+
+  /** A model from Blender brings its own shapes. */
+  solidUnit(unit: Unit) {
+    const { solids, walls, h } = CARDS[unit.card]
+    const [sx, sy, sz] = unit.scale
+    const floor = KERB - 0.02
+    for (const { x0, x1, z0, z1, height, from, turn = 0 } of solids) {
+      const [x, z] = placeOn(unit, (x0 + x1) / 2, (z0 + z1) / 2)
+      this.solidThing(boxAt(x, z, (x1 - x0) * sx, (z1 - z0) * sz, unit.turn + turn, from ? floor + from * sy : undefined, floor + height * sy))
+    }
+    for (const [x1, z1, x2, z2] of walls ?? []) this.fence([placeOn(unit, x1, z1), placeOn(unit, x2, z2)], floor + h * sy, false)
   }
 
   private solidThing(o: Obstacle) {
     if (!this.pretending) this.obstacles.push(o)
+    this.remember(o)
+  }
+
+  private remember(o: Obstacle) {
     const [minX, maxX, minZ, maxZ] = boundsOf(o)
     for (let cx = Math.floor((minX - 3) / 10); cx <= Math.floor((maxX + 3) / 10); cx++) {
       for (let cz = Math.floor((minZ - 3) / 10); cz <= Math.floor((maxZ + 3) / 10); cz++) {

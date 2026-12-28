@@ -21,17 +21,17 @@ export class Vehicle {
 
   constructor(kind: VehicleKind, x: number, z: number, heading: number) {
     this.kind = kind
-    this.car = { x, z, heading, speed: 0, steer: 0, pedal: 0 }
+    this.car = { x, y: 0, z, fall: 0, heading, speed: 0, steer: 0, pedal: 0 }
     this.model = MAKERS[kind]()
   }
 
   /** Puts it somewhere else, standing still. */
-  moveTo(place: { x: number; z: number; heading: number }) {
-    Object.assign(this.car, place, { speed: 0, steer: 0, pedal: 0 })
+  moveTo(place: { x: number; y: number; z: number; heading: number }) {
+    Object.assign(this.car, place, { fall: 0, speed: 0, steer: 0, pedal: 0 })
     this.lastSpeed = this.push = 0
     this.model.body.rotation.set(0, 0, 0)
     for (const holder of this.model.front) holder.rotation.y = 0
-    this.draw(place, this.model.root.position.y, 0)
+    this.draw(place, place.y, 0)
   }
 
   /** Moves the 3D model to a position, and makes it lean, dip and roll its wheels. */

@@ -48,7 +48,6 @@ function pillar(kit: CityKit, x: number, z: number) {
   if (kit.blocked(x, z, 0.9)) return // The neighbouring track already has one here.
   kit.add('plain', 'cylinder', x, 0, z, 1.2, DECK - 0.9, 1.2, CONCRETE)
   kit.add('plain', 'cylinder', x, 0, z, 1.5, 0.8, 1.5, 0xe2c23f)
-  kit.post(x, z, 0.75)
 }
 
 /** A curved white roof over the tracks where the station is. */
@@ -88,8 +87,6 @@ function track(kit: CityKit, points: Point[]) {
     kit.add('plain', 'box', x, KERB + 3.6, z, 2.7, 0.35, 14.4, 0xb9b4ac, turn)
     for (let i = -5; i <= 5; i++) kit.add('glass', 'box', x + dx * i * 1.2, KERB + 2.25, z + dz * i * 1.2, 3, 0.55, 0.75, 0x3c4a58, turn)
     for (const end of [-5, 5]) kit.add('plain', 'box', x + dx * end, KERB + 0.2, z + dz * end, 2.2, 0.8, 2.6, 0x3a343c, turn)
-    const at = (a: number, o: number): Point => [x + dx * a + dz * o, z + dz * a - dx * o]
-    kit.fence([at(-7.3, -1.5), at(7.3, -1.5), at(7.3, 1.5), at(-7.3, 1.5)], 3.8)
   })
 }
 
@@ -111,5 +108,4 @@ function memorial(kit: CityKit, x: number, z: number, name: string) {
   kit.add('plain', 'ball', x, KERB + 5.7, z, 0.9, 0.9, 0.9, 0xf2b63c)
   const text = { kannada: known[1], english: known[2], paint: '#6b3a2a', ink: '#ffe9b8' }
   for (const turn of [0, 1, 2, 3]) kit.sign(text, x + Math.sin(turn * 1.5708) * 0.97, KERB + 1.8, z + Math.cos(turn * 1.5708) * 0.97, 1.8, 0.6, turn * 1.5708)
-  kit.post(x, z, 2)
 }

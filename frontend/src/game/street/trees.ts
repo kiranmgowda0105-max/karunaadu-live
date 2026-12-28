@@ -20,7 +20,6 @@ export function tree(kit: CityKit, x: number, z: number, size = 1, leaves: reado
     const wide = kit.between(2.8, 3.8) * s
     kit.add('leaves', 'ball', x + Math.cos(a) * 1.6 * s, y + (2.9 + (i % 2) * 1.3) * s, z + Math.sin(a) * 1.6 * s, wide, wide * 0.8, wide, kit.pick(leaves), a)
   }
-  kit.post(x, z, 0.35 * s)
 }
 
 export function palm(kit: CityKit, x: number, z: number, height = 7) {
@@ -31,5 +30,4 @@ export function palm(kit: CityKit, x: number, z: number, height = 7) {
     kit.add('leaves', 'ball', x + Math.cos(a) * 1.4, y + height - 0.4, z + Math.sin(a) * 1.4, 3.1, 0.45, 0.7, 0x7da653, -a)
     kit.stick('plain', [x + Math.cos(a) * 2.6, y + height - 0.2, z + Math.sin(a) * 2.6], [x + Math.cos(a) * 3.5, y + height - 1.3, z + Math.sin(a) * 3.5], 0.3, 0x5f8f4a)
   }
-  kit.post(x, z, 0.3)
 }

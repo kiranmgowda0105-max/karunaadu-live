@@ -64,7 +64,6 @@ export function outsideStairs(site: Site, across: number, color: number) {
   for (let i = 0; i < count; i++) site.add('plain', 'box', across + i * 0.27, 0, 0.45, 0.28, ((i + 1) * LEVEL) / count, 0.86, color)
   site.add('plain', 'box', across + count * 0.27 + 0.5, LEVEL - 0.14, 0.45, 1.2, 0.14, 0.86, color)
   site.add('plain', 'box', across + count * 0.27 + 0.5, LEVEL, 0.84, 1.2, 0.9, 0.06, color)
-  site.wall(across + (count * 0.27) / 2, 0.45, count * 0.27, 0.86, LEVEL)
 }
 
 /** A painted compound wall with a gate, for buildings that stand back from the footpath. */
@@ -76,9 +75,7 @@ export function compound(site: Site, out: number, color: number, coping: number)
     const middle = s * (gap + side / 2)
     site.add('plain', 'box', middle, 0, out, side, 1.15, 0.2, color)
     site.add('plain', 'box', middle, 1.15, out, side + 0.06, 0.1, 0.32, coping)
-    site.wall(middle, out, side, 0.2, 1.2)
     site.add('plain', 'box', s * (site.width / 2), 0, out / 2, 0.2, 1.15, out, color)
-    site.wall(s * (site.width / 2), out / 2, 0.2, out, 1.2)
     // Plants look over the wall.
     for (let a = 0.6; a < side; a += 1.3) site.add('leaves', 'ball', s * (gap + a), 0.6, out - 0.6, 1.1, 1, 0.9, a % 2 < 1 ? 0x5f8f4a : site.kit.pick([0xd9577a, 0xe88a3c, 0x729f4e]))
   }

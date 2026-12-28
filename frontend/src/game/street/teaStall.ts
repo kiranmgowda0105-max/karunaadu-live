@@ -29,6 +29,4 @@ export function teaStall(kit: CityKit, x: number, z: number, turn: number) {
   kit.sign({ kannada: 'ಬಿಸಿ ಚಹಾ', english: 'Hot Tea', paint: '#c8402f', ink: '#fff3dc' }, sx, y + 2.66, sz, 2, 0.5, turn)
   put('box', 2.4, 0.42, 0.4, 1.5, 0.08, 0.4, 0x9a6b4a)
   put('box', 2.4, 0, 0.4, 1.2, 0.42, 0.1, 0x6b4634)
-  kit.post(...at(0, 0), 1.15)
-  kit.post(...at(2.4, 0.4), 0.5)
 }

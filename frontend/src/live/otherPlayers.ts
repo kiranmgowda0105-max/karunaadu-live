@@ -21,7 +21,7 @@ export class OtherPlayers {
     this.roster = roster
   }
 
-  update(dt: number, groundHeight: (x: number, z: number) => number, view: number, from: { x: number; z: number }) {
+  update(dt: number, floorAt: (x: number, z: number, from: number) => number, view: number, from: { x: number; z: number }) {
     for (const [id, body] of this.bodies) {
       if (this.roster.players.has(id)) continue
       this.group.remove(body.person.root, ...[...body.vehicles.values()].map((v) => v.model.root))
@@ -32,7 +32,7 @@ export class OtherPlayers {
     for (const other of this.roster.players.values()) {
       const body = this.bodies.get(other.id) ?? this.make(other.id, other.look)
       const spot = other.track.at(now)
-      const ground = groundHeight(spot.x, spot.z)
+      const ground = floorAt(spot.x, spot.z, body.height)
       body.height += (ground - body.height) * Math.min(1, 14 * dt)
       const distance = Math.hypot(spot.x - from.x, spot.z - from.z)
       const near = distance < view

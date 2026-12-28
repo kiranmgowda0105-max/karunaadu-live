@@ -72,7 +72,6 @@ export function vidhanaSoudha(kit: CityKit, building: Building) {
   }
   // Forty-odd wide steps on the real one. Ten here.
   for (let i = 0; i < 10; i++) site.add('plain', 'box', 0, 0, front + 13 - i * 0.7, 34, 0.28 * (i + 1), 8, i % 2 ? GRANITE : 0xdcc8ab)
-  site.wall(0, front + 6.5, 34, 15, 3)
   for (let i = 0; i < 12; i++) site.add('plain', 'cylinder', -14.3 + i * 2.6, 2.8, front + 8, 1.25, 13, 1.25, GRANITE)
   site.add('glow', 'box', 0, 2.8, front + 0.3, 7, 8, 0.3, 0xd9944a)
   site.add('plain', 'box', 0, 15.8, front + 4.5, 33, 1.6, 9.5, GRANITE_DARK)
@@ -210,7 +209,6 @@ export function busCanopy(kit: CityKit, outline: Point[]) {
       // A little inside the edge.
       const [px, pz] = [x - ((to[1] - from[1]) / length) * 0.5, z + ((to[0] - from[0]) / length) * 0.5]
       kit.add('plain', 'cylinder', px, 0, pz, 0.3, height, 0.3, 0xe9dcc6)
-      kit.post(px, pz, 0.18)
     }
   })
   kit.roof(outline, height + 0.5, new THREE.Color(0xf0e2c8))
