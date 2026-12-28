@@ -247,3 +247,7 @@ letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read 
 - **4 to 8** play the street scenes: cricket, wedding, argument, tea stall, cow. **Esc** goes back to the list.
 - Every key starts its shot from the first moment, as often as you like. The camera paths are plain numbers in `film/shots.ts`.
 - Bug fixed on the way: turning the neck twisted the shoulders (they hang from the neck in this skeleton). Now only the head turns.
+
+**Stage 6: video maker.** `node tools/make-video.mjs` joins the clips in `video/raw` in number order, adds `video/narration.*` and
+`video/subtitles.txt`, and writes a 1080p MP4. Phone clips get blurred sides, and the clips become quieter while you speak.
+It needs ffmpeg (`winget install Gyan.FFmpeg`). How to record everything: [RECORDING.md](RECORDING.md).
