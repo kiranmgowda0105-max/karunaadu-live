@@ -80,10 +80,10 @@ export class City {
   /** Builds what is needed around this place. budget is how many milliseconds it may take. */
   load(x: number, z: number, budget: number) {
     const near = this.areas
-      .filter((area) => !area.done)
       .map((area) => ({ area, gap: Math.max(Math.abs(x - area.x), Math.abs(z - area.z)) - AREA_HALF }))
-      .filter(({ gap }) => gap < START_WITHIN)
       .sort((a, b) => a.gap - b.gap)
+      .slice(0, 2) // Only the area you are in and the next one.
+      .filter(({ area, gap }) => !area.done && gap < START_WITHIN)
     const until = performance.now() + budget
     for (const { area, gap } of near) {
       area.work ??= this.build(area)

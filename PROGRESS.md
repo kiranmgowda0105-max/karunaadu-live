@@ -33,6 +33,22 @@ The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are bei
    Pictures land in `tools/blender/out/pictures`. The last line must say `PROBLEMS 0`.
 4. Pack for the game: `cd frontend && npm install --no-save meshoptimizer`, then `node ../tools/blender/pack.mjs`.
 5. In the game, `frontend/src/game/kit/fit.ts` chooses a model for each real outline, `repeats.ts` draws them, `stand.ts` adds words, plants and shopkeepers.
+   `landmarks.ts` places the landmarks. Street things go through `kit.model(...)` in `street/`.
+
+All stages are done. Measured on December 28 on Kiran's laptop, in Edge without a window:
+
+| | Indiranagar | Koramangala | HSR Layout | Majestic |
+|---|---|---|---|---|
+| Laptop, High, 1280 x 720 (pictures a second) | 86 | 83 | 85 | 83 |
+| Phone-sized window, processor slowed 4 times | 46 | 44 | 45 | 52 |
+| Extra download when you go there | 0.3 MB | 0.1 MB | under 0.1 MB | 0.7 MB |
+
+- Before you can move: 10.9 MB of models and pictures and 0.5 MB of code (was 17.9). Another 7 MB, mostly passers-by, comes a few seconds later.
+- Only the area you are in and the next one are built.
+- Known: the bus station has 7 tiny overlaps in its yellow edge, and one railway building has 2 hidden ones. Neither is visible.
+- Known: about 17 oddly shaped outlines keep the old simple buildings (shops, houses, flats, one cafe), and so do the small roofs beside the railway.
+- Known: Koramangala's stadium is not on its real place. That lies outside our map, so it stands on an open plot. Its look and the look
+  of the lake gate, the station and the bus station are simple believable versions.
 
 <!-- models -->
 | File | Model | Triangles | Far away | State |

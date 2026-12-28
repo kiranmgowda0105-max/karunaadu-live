@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { PLAYER_LOOKS } from './looks.ts'
 
 // Loads the realistic people and animals from public/models. Each file is fetched once and shared by everyone who uses it.
 // They come from the Microsoft Rocketbox library (MIT). The sarees and veshtis are ours. See CREDITS.md.
@@ -34,7 +35,18 @@ async function loadPicture(name: string) {
   return picture
 }
 
+/** The first few people come at once. The others wait a moment, so that the city and the road arrive before them. */
+const AT_ONCE = 8
+const players = new Set(PLAYER_LOOKS.map(({ look }) => look.model))
+let asked = 0
+let moment: Promise<void> | null = null
+function takeTurn(name: string) {
+  moment ??= new Promise((done) => setTimeout(done, 5000))
+  return players.has(name) || asked++ < AT_ONCE ? null : moment
+}
+
 async function loadOriginal(name: string) {
+  await takeTurn(name)
   const [file, map] = await Promise.all([files.loadAsync(`${FOLDER}${name}.glb`), loadPicture(name)])
   // One material for the whole body. Hair is cut out of the picture where it is see-through.
   const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, roughness: 0.86, side: THREE.DoubleSide })

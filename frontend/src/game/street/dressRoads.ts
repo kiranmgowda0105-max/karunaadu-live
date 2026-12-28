@@ -77,6 +77,8 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
         i++
         const [px, pz] = at(0.75)
         if (!free(px, pz, 0.4)) return
+        // Between two carriageways there is no footpath, so things stand on a raised strip.
+        if (kit.place && roadGap(...at(1.7)) < 1) kit.add('plain', 'box', px, 0, pz, 1.3, KERB + 0.02, 4.4, 0xb9b3a8, Math.atan2(dx, dz))
         if (i % 2) lamp(kit, px, pz, -ox, -oz)
         else if (edge.half >= 3.5 || kit.random() < 0.6) {
           tree(kit, px, pz, edge.half >= 4.5 ? 0.95 : 0.72, kit.pick(mood.trees))

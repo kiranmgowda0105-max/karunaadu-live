@@ -209,7 +209,10 @@ async function raiseStatue(statue: THREE.LOD, high: boolean) {
     const simple = await load('Kempegowda')
     show(simple, 'near', high ? 20 : 0)
     show(simple, 'far', high ? 65 : 38)
-    if (high) show(await load('Kempegowda-close'), 'close', 0)
+    if (!high) return
+    // The finest version is large, so it comes after everything else.
+    await new Promise((done) => setTimeout(done, 6000))
+    show(await load('Kempegowda-close'), 'close', 0)
   } catch {
     // Without the network there is only the pedestal. The game goes on.
   }
