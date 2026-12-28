@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { boundsOf, boxAt, overlap, prismOf, type Obstacle } from '../collisions.ts'
-import { parkedScooter } from '../street/parkedScooter.ts'
-import { parkedBike } from '../vehicles/bike.ts'
+import { parkedShape } from '../vehicles/makers.ts'
 import type { VehicleKind } from '../driving.ts'
 import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
@@ -26,11 +25,11 @@ const SHAPES = {
   dome: () => new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
   crown: () => makeCrown(),
   ball: () => new THREE.IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0),
-  scooterRed: () => parkedScooter(0xb8402f),
-  scooterBlue: () => parkedScooter(0x35608f),
-  scooterCream: () => parkedScooter(0xe6dcc6),
-  bikeBlack: () => parkedBike(0),
-  bikeRed: () => parkedBike(1),
+  scooterRed: () => parkedShape('scooter', 0),
+  scooterBlue: () => parkedShape('scooter', 1),
+  scooterCream: () => parkedShape('scooter', 2),
+  bikeBlack: () => parkedShape('bike', 0),
+  bikeRed: () => parkedShape('bike', 1),
 }
 export type Shape = keyof typeof SHAPES
 

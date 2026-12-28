@@ -13,8 +13,8 @@ const REACH = 1.7
 /** One vehicle that stands somewhere. The id is the same in every browser, so the server knows which one is meant. */
 export type Claim = { id: string; kind: VehicleKind; paint: number; x: number; z: number; heading: number }
 
-/** These wait at the kerb behind the place where people arrive: which one, its paint and how many metres behind. */
-const WAITING: [VehicleKind, number, number][] = [['auto', 0, 9], ['bike', 1, 14], ['car', 1, 19.5], ['van', 1, 26], ['scooter', 3, 31], ['bus', 0, 40]]
+/** These wait at the kerb behind the place where people arrive: which one, its paint and how many metres behind. There is room to pull out. */
+const WAITING: [VehicleKind, number, number][] = [['auto', 0, 9], ['bike', 1, 13.5], ['car', 1, 21], ['van', 1, 31], ['scooter', 3, 37], ['bus', 0, 51]]
 
 /** The vehicles at the kerb in each area. Always the same ones, so all players see them in the same place. */
 export function waitingVehicles(): Claim[] {

@@ -26,6 +26,7 @@ import { Traffic } from './traffic.ts'
 import { SignalPosts } from './street/signalPosts.ts'
 import type { Vehicle } from './vehicles/index.ts'
 import { seatedPerson, setRider } from './vehicles/model.ts'
+import { setVehicleDetail } from './vehicles/parts.ts'
 import { BODY_RADIUS, RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { nearestRoad, type OnRoad } from './world/network.ts'
@@ -112,7 +113,7 @@ export class CityGame {
   readonly voices: StreetVoices
   private readonly signals = new SignalPosts()
   /** Sits in the back of the auto during a trip. */
-  private readonly passenger = seatedPerson(0.62, 0.5, { model: 'Saree_1', female: true }, { reach: false })
+  private readonly passenger = seatedPerson(0.62, 0.8, { model: 'Saree_1', female: true }, { reach: false, feet: [[-0.1, -0.24, -0.5], [0.1, -0.24, -0.5]] })
   private lesson: Local | null = null
   private lessonLine: Phrase | null = null
   private readonly backdrop = makeBackdrop(() => this.reflectSky())
@@ -150,6 +151,7 @@ export class CityGame {
   constructor(container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster, page: Page) {
     this.page = page
     setPictureShare(quality === 'high' ? 1 : 0.5)
+    setVehicleDetail(quality === 'high')
     this.roster = roster
     this.others = new OtherPlayers(roster)
     this.overhead = new Overhead(roster, (id) => this.pressTag(id, page.onAsk), page.onPhrase)

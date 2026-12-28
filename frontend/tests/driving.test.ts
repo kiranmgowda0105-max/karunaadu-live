@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { boxAt, clearShare, ObstacleGrid, type Obstacle } from '../src/game/collisions.ts'
-import { drive, VEHICLES, type Car, type DriveInput, type VehicleKind } from '../src/game/driving.ts'
+import { drive, turnRadiusAt, VEHICLES, wheelAngle, type Car, type DriveInput, type VehicleKind } from '../src/game/driving.ts'
 
 const KINDS = Object.keys(VEHICLES) as VehicleKind[]
 const go: DriveInput = { throttle: 1, steer: 0, handbrake: false }
@@ -120,4 +120,28 @@ test('a scooter never ends up inside a bench or a tree when the gap is too narro
 test('driving tells when the vehicle is inside something, so it can be rescued', () => {
   const car = { x: 0, y: 0, z: 0, fall: 0, heading: 0, speed: 0, steer: 0, pedal: 0 }
   assert.ok(drive(car, { throttle: 0, steer: 0, handbrake: false }, VEHICLES.bus, [boxAt(-1.2, 0, 1, 20), boxAt(1.2, 0, 1, 20)], 1 / 60) > 0.3)
+})
+
+test('the back wheels never slide sideways, because only the front wheels steer', () => {
+  for (const kind of KINDS) {
+    const { back } = VEHICLES[kind].axles
+    const car: Car = { x: 0, y: 0, z: 0, fall: 0, heading: 0.4, speed: 5, steer: 1, pedal: 0 }
+    for (let i = 0; i < 60; i++) {
+      const rear = (c: Car) => [c.x + Math.sin(c.heading) * back, c.z + Math.cos(c.heading) * back]
+      const [x, z] = rear(car)
+      drive(car, { ...go, steer: 1 }, VEHICLES[kind], [], 1 / 60)
+      const [dx, dz] = [rear(car)[0] - x, rear(car)[1] - z]
+      const sideways = dx * Math.cos(car.heading) - dz * Math.sin(car.heading)
+      assert.ok(Math.abs(sideways) < 1e-6, `${kind} slides ${sideways}`)
+    }
+  }
+})
+
+test('no turn pulls harder to the side than the tyres can hold', () => {
+  for (const kind of KINDS) {
+    const spec = VEHICLES[kind]
+    for (let speed = 1; speed <= spec.topSpeed; speed++) assert.ok((speed * speed) / turnRadiusAt(speed, spec) <= 14.001, `${kind} at ${speed}`)
+    assert.ok(wheelAngle(1, 0, spec) > wheelAngle(1, spec.topSpeed, spec), 'the front wheels turn less at high speed')
+    assert.equal(wheelAngle(0, 5, spec), 0)
+  }
 })

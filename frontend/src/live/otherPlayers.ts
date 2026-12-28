@@ -4,7 +4,7 @@ import { Vehicle } from '../game/vehicles/index.ts'
 import { PLAYER_LOOKS } from '../game/people/looks.ts'
 import { restWhileHidden } from '../game/still.ts'
 import { setRider } from '../game/vehicles/model.ts'
-import { VEHICLES, type VehicleKind } from '../game/driving.ts'
+import { turnRadiusAt, VEHICLES, type VehicleKind } from '../game/driving.ts'
 import type { Roster } from './roster.ts'
 
 type Body = { look: number; person: Person; vehicles: Map<string, Vehicle>; height: number }
@@ -44,6 +44,11 @@ export class OtherPlayers {
       if (driving && other.vehicle) {
         const vehicle = this.vehicle(body, other.vehicle, this.roster.vehicleOf(other.id)?.paint ?? 0)
         vehicle.model.root.visible = near
+        // They send only where they are, so the steering is worked out from how fast they turn.
+        const turned = spot.heading - vehicle.model.root.rotation.y
+        const turnRate = Math.atan2(Math.sin(turned), Math.cos(turned)) / Math.max(dt, 0.001)
+        const steer = Math.abs(spot.speed) > 1 ? (turnRate * turnRadiusAt(spot.speed, VEHICLES[other.vehicle])) / spot.speed : 0
+        vehicle.car.steer += (Math.max(-1, Math.min(1, steer)) - vehicle.car.steer) * Math.min(1, 8 * dt)
         vehicle.car.speed = spot.speed
         vehicle.draw(spot, body.height, dt)
       } else {

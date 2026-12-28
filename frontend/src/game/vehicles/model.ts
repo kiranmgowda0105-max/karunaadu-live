@@ -1,55 +1,33 @@
 import * as THREE from 'three'
 import { ModelBuilder } from '../modelBuilder.ts'
 import type { Look } from '../people/looks.ts'
-import { loadSeated } from '../people/models.ts'
+import { loadSeated, type Feet } from '../people/models.ts'
 
 /** Every vehicle model faces north (-z) and stands on y = 0. */
 export type VehicleModel = {
   root: THREE.Group
-  /** Leans and dips. The wheels are not in it, so they stay on the road. */
+  /** Everything, with the wheels. A bike leans over with it. */
+  tilt: THREE.Group
+  /** Everything above the springs. It dips and bounces while the wheels stay on the road. */
   body: THREE.Group
-  /** Spin while driving. */
+  /** Roll while driving. */
   wheels: THREE.Object3D[]
-  /** Turn with the steering. */
+  /** Turn with the steering: the front wheels of a car, or the whole handlebar of a bike. */
   front: THREE.Object3D[]
   /** The person driving. Hidden when the vehicle is parked. */
   rider: THREE.Object3D
+  /** The bright brake light. Hidden when it is off. */
+  brake: THREE.Object3D
+  /** The side stand of a bike. Folded away while riding. */
+  stand: THREE.Object3D | null
   wheelRadius: number
 }
 
-export const DARK = 0x2a2730
-export const CHROME = 0xcfc9c0
-
-export function startModel(rider: THREE.Object3D, wheelRadius: number): VehicleModel {
-  const root = new THREE.Group()
-  const body = new THREE.Group()
-  root.add(body)
-  body.add(rider)
-  return { root, body, wheels: [], front: [], rider, wheelRadius }
-}
-
-export function addWheel(model: VehicleModel, x: number, z: number, width: number, steers: boolean) {
-  const r = model.wheelRadius
-  const sideways = { rz: Math.PI / 2 }
-  const spinning = new ModelBuilder()
-    .rod(0, 0, 0, r, width, DARK, sideways, 18)
-    .rod(0, 0, 0, r * 0.62, width + 0.02, CHROME, sideways, 12)
-    .rod(0, 0, 0, r * 0.22, width + 0.05, DARK, sideways)
-    .box(0, 0, 0, width + 0.03, r * 1.15, r * 0.16, DARK)
-    .build()
-  const holder = new THREE.Group()
-  holder.position.set(x, r, z)
-  holder.add(spinning)
-  model.root.add(holder)
-  model.wheels.push(spinning)
-  if (steers) model.front.push(holder)
-}
-
 export type Rider = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
-type Seat = { reach?: boolean; helmet?: boolean; /** Traffic uses a simpler body. */ simple?: boolean }
+type Seat = { reach?: boolean; /** Where the feet stand, seen from the hips. */ feet?: Feet; helmet?: boolean; /** Traffic uses a simpler body. */ simple?: boolean }
 
 /** Someone sitting with their hands on the handlebar. y is the top of the seat. The body appears once it is loaded. */
-export function seatedPerson(y: number, z: number, look: Look, { reach = true, helmet = false, simple = false }: Seat = {}): Rider {
+export function seatedPerson(y: number, z: number, look: Look, { reach = true, helmet = false, simple = false, feet }: Seat = {}): Rider {
   const material = new THREE.MeshStandardMaterial({ alphaTest: 0.4, roughness: 0.86, side: THREE.DoubleSide })
   const rider: Rider = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]), material)
   rider.position.set(0, y + 0.1, z)
@@ -59,7 +37,7 @@ export function seatedPerson(y: number, z: number, look: Look, { reach = true, h
     shell.name = 'helmet'
     rider.add(shell)
   }
-  rider.userData.seat = { reach, simple }
+  rider.userData.seat = { reach, simple, feet }
   setRider(rider, look)
   return rider
 }
@@ -68,9 +46,9 @@ export function seatedPerson(y: number, z: number, look: Look, { reach = true, h
 export function setRider(person: THREE.Object3D, look: Look) {
   if (!person.userData.seat) return
   const rider = person as Rider
-  const { reach, simple } = rider.userData.seat as Seat
+  const { reach, simple, feet } = rider.userData.seat as Seat
   rider.userData.model = look.model
-  loadSeated(look.model, look.female === true, reach === true).then(({ near, far, map, crown }) => {
+  loadSeated(look.model, look.female === true, reach === true, feet).then(({ near, far, map, crown }) => {
     if (rider.userData.model !== look.model) return // Changed again while loading.
     const shape = simple ? far : near
     for (const name of ['position', 'normal', 'uv']) rider.geometry.setAttribute(name, shape.getAttribute(name))
@@ -85,22 +63,4 @@ export function setRider(person: THREE.Object3D, look: Look) {
     helmet.geometry.translate(to.x - was.x, to.y - was.y, to.z - was.z)
     rider.userData.crown = to
   }).catch((problem) => console.warn('A rider could not be loaded.', problem))
-}
-
-/** A made-up number plate. District 00 does not exist, so it can't be anyone's real number. */
-export function numberPlate(text: string, yellow: boolean) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 32
-  const pen = canvas.getContext('2d')!
-  pen.fillStyle = yellow ? '#f2c230' : '#f5f2ea'
-  pen.fillRect(0, 0, 128, 32)
-  pen.fillStyle = '#1d1a20'
-  pen.font = 'bold 19px sans-serif'
-  pen.textAlign = 'center'
-  pen.textBaseline = 'middle'
-  pen.fillText(text, 64, 17)
-  const map = new THREE.CanvasTexture(canvas)
-  map.colorSpace = THREE.SRGBColorSpace
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.115), new THREE.MeshBasicMaterial({ map, color: 0xd8c8c0 }))
 }

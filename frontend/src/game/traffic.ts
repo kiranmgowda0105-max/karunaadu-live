@@ -3,13 +3,10 @@ import type { Obstacle } from './collisions.ts'
 import { gapAhead, laneOf, Trail, wayAround, type Spot, type Thing } from './route.ts'
 import type { Heavy } from './people/crowd.ts'
 import type { VehicleKind } from './driving.ts'
-import type { Character, Look } from './people/looks.ts'
-import { makeAuto } from './vehicles/auto.ts'
-import { makeBike } from './vehicles/bike.ts'
-import { COLORS, isTaxi } from './vehicles/index.ts'
-import { setRider, type VehicleModel } from './vehicles/model.ts'
-import { makeScooter } from './vehicles/scooter.ts'
-import { makeCar, makeCityBus, makeCycle, makeVan } from './vehicles/trafficModels.ts'
+import type { Character } from './people/looks.ts'
+import { leanFor } from './vehicles/index.ts'
+import { makeVehicle, onTwoWheels } from './vehicles/makers.ts'
+import type { VehicleModel } from './vehicles/model.ts'
 import { lightFor, signalClock } from './signals.ts'
 import { EDGES, nearestRoad, type Way } from './world/network.ts'
 import { groundHeight } from './world/plan.ts'
@@ -19,17 +16,26 @@ const LOOK_AHEAD = 18
 const WIDE_ROAD = 4
 /** The first eight are a good mix for phones too. */
 const MIX: VehicleKind[] = ['auto', 'scooter', 'car', 'bus', 'bike', 'cycle', 'car', 'van', 'scooter', 'auto', 'car', 'bike', 'auto', 'bus', 'car', 'cycle', 'scooter', 'auto', 'bike', 'van']
-/** paint is the one of vehicles/index.ts, so a vehicle keeps its colour when a player takes it. */
-type Type = { models: { model: VehicleModel; paint: number; driver: Character }[]; cruise: number; halfWidth: number; nose: number; wide?: boolean }
+/** paint is the one of vehicles/makers.ts, so a vehicle keeps its colour when a player takes it. */
+type Type = { cruise: number; halfWidth: number; nose: number; wide?: boolean }
 
 const man = (name: string, model: string): Character => ({ role: 'uncle', name, look: { model } })
 const woman = (name: string, model: string): Character => ({ role: 'student', name, look: { model, female: true, height: 0.96 } })
 /** Who drives. On two wheels you can see them, so the same person gets out. */
-const DRIVERS = {
-  auto: man('Manju', 'Male_Adult_11'), scooter: [man('Raju', 'Male_Adult_11'), woman('Sneha', 'Female_Adult_07')],
+const DRIVERS: Record<VehicleKind, Character[]> = {
+  auto: [man('Manju', 'Male_Adult_11')], scooter: [man('Raju', 'Male_Adult_11'), woman('Sneha', 'Female_Adult_07')],
   bike: [man('Kiccha', 'Male_Adult_09'), man('Ganesh', 'Male_Adult_20')], cycle: [man('Mohan', 'Business_Male_07'), man('Shivanna', 'Wood_Male_01')],
   car: [man('Prakash', 'Business_Male_07'), woman('Deepa', 'Female_Adult_15'), man('Naveen', 'Male_Adult_03'), man('Siddu', 'Male_Adult_15')],
-  van: [man('Nagaraj', 'Wood_Male_01'), man('Santhu', 'Delivery_Male_01')], bus: man('Kumar', 'Business_Male_06'),
+  van: [man('Nagaraj', 'Wood_Male_01'), man('Santhu', 'Delivery_Male_01')], bus: [man('Kumar', 'Business_Male_06')],
+}
+const TYPES: Record<VehicleKind, Type> = {
+  auto: { cruise: 7, halfWidth: 0.72, nose: 1.4 },
+  scooter: { cruise: 8.4, halfWidth: 0.42, nose: 0.9 },
+  bike: { cruise: 9.2, halfWidth: 0.42, nose: 1 },
+  cycle: { cruise: 3.7, halfWidth: 0.32, nose: 0.85 },
+  car: { cruise: 8.8, halfWidth: 0.82, nose: 1.9 },
+  van: { cruise: 7.2, halfWidth: 0.82, nose: 2.1, wide: true },
+  bus: { cruise: 6.6, halfWidth: 1.25, nose: 4.7, wide: true },
 }
 /** The furthest to the right that anyone moves over, as a share of the road's half width. */
 const RIGHT_LIMIT = 1.45
@@ -64,6 +70,11 @@ export type Mover = {
   waiting: number
   body: THREE.Object3D
   wheels: THREE.Object3D[]
+  wheelRadius: number
+  tilt: THREE.Object3D
+  brake: THREE.Object3D
+  /** How long the brake light stays on, in seconds, so that it doesn't flicker. */
+  braking: number
 }
 
 /** Vehicles that drive around near the player, keep left and stop for people. Far ones are moved closer and used again. */
@@ -73,23 +84,15 @@ export class Traffic {
   private readonly counts = new Map<VehicleKind, number>()
 
   constructor(amount: number) {
-    const auto = makeAuto()
-    setRider(auto.rider, DRIVERS.auto.look)
-    const two = (make: (color: number, look: Look, simple: boolean) => VehicleModel, colors: number[], drivers: Character[]) =>
-      drivers.map((driver, paint) => ({ model: make(colors[paint], driver.look, true), paint, driver }))
-    const types: Record<VehicleKind, Type> = {
-      auto: { models: [{ model: auto, paint: 0, driver: DRIVERS.auto }], cruise: 7, halfWidth: 0.72, nose: 1.4 },
-      scooter: { models: two(makeScooter, COLORS.scooter, DRIVERS.scooter), cruise: 8.4, halfWidth: 0.42, nose: 0.9 },
-      bike: { models: two(makeBike, COLORS.bike, DRIVERS.bike), cruise: 9.2, halfWidth: 0.42, nose: 1 },
-      cycle: { models: DRIVERS.cycle.map((driver) => ({ model: makeCycle(driver.look), paint: 0, driver })), cruise: 3.7, halfWidth: 0.32, nose: 0.85 },
-      car: { models: DRIVERS.car.map((driver, paint) => ({ model: makeCar(COLORS.car[paint], isTaxi(paint)), paint, driver })), cruise: 8.8, halfWidth: 0.82, nose: 1.9 },
-      van: { models: DRIVERS.van.map((driver, paint) => ({ model: makeVan(COLORS.van[paint]), paint, driver })), cruise: 7.2, halfWidth: 0.82, nose: 2.1, wide: true },
-      bus: { models: [{ model: makeCityBus(), paint: 0, driver: DRIVERS.bus }], cruise: 6.6, halfWidth: 1.25, nose: 4.7, wide: true },
-    }
+    const models = new Map<string, VehicleModel>()
     for (let i = 0; i < amount; i++) {
       const kind = MIX[i % MIX.length]
-      const type = types[kind]
-      const { model, paint, driver } = type.models[(this.counts.get(kind) ?? 0) % type.models.length]
+      const type = TYPES[kind]
+      const paint = (this.counts.get(kind) ?? 0) % DRIVERS[kind].length
+      const driver = DRIVERS[kind][paint]
+      const name = `${kind} ${paint}`
+      const model = models.get(name) ?? makeVehicle(kind, { paint, look: driver.look, simple: true })
+      models.set(name, model)
       this.counts.set(kind, (this.counts.get(kind) ?? 0) + 1)
       const copy = copyOf(model)
       this.group.add(copy.body)
@@ -97,7 +100,7 @@ export class Traffic {
       this.movers.push({
         kind, paint, driver, held: false, shift: 0, trail, ...copy, speed: 0, spot: { x: 1e6, z: 1e6, heading: 0 },
         cruise: type.cruise * (1 + ((i * 7) % 5) * 0.045),
-        halfWidth: type.halfWidth, nose: type.nose, wide: type.wide ?? false, waiting: 0,
+        halfWidth: type.halfWidth, nose: type.nose, wide: type.wide ?? false, waiting: 0, braking: 0,
       })
     }
   }
@@ -187,7 +190,9 @@ export class Traffic {
       const wanted = me.held ? 0 : Math.min(me.cruise * (1 - Math.min(0.6, bend * 0.6)), Math.max(0, (gap - 2) * 0.9))
       const change = wanted < me.speed ? 12 : 2.4
       me.waiting = me.speed < 0.2 ? me.waiting + dt : 0
+      const before = me.speed
       me.speed += Math.max(-change * dt, Math.min(change * dt, wanted - me.speed))
+      me.braking = me.speed < 0.2 || before - me.speed > 1.5 * dt ? 0.25 : me.braking - dt
       me.trail.move(me.speed * dt)
       const lane = me.trail.at()
       const around = Math.min(wayAround(lane, me.halfWidth, parked, me.nose + 9 + me.speed, me.nose + 0.5), Math.max(0, me.trail.way.edge.half * RIGHT_LIMIT - me.halfWidth))
@@ -197,8 +202,14 @@ export class Traffic {
       me.spot = { x: lane.x + Math.cos(lane.heading) * me.shift, z: lane.z - Math.sin(lane.heading) * me.shift, heading: lane.heading }
 
       me.body.position.set(me.spot.x, groundHeight(me.spot.x, me.spot.z), me.spot.z)
+      if (onTwoWheels(me.kind) && dt > 0) {
+        const turned = me.spot.heading - me.body.rotation.y
+        const sidePull = (me.speed * Math.atan2(Math.sin(turned), Math.cos(turned))) / dt
+        me.tilt.rotation.z += (leanFor(sidePull) - me.tilt.rotation.z) * Math.min(1, 5 * dt)
+      }
       me.body.rotation.y = me.spot.heading
-      for (const wheel of me.wheels) wheel.rotation.x -= (me.speed * dt) / 0.25
+      me.brake.visible = me.braking > 0
+      for (const wheel of me.wheels) wheel.rotation.x -= (me.speed * dt) / me.wheelRadius
     })
   }
 
@@ -247,5 +258,6 @@ function copyOf(original: VehicleModel) {
   const after: THREE.Object3D[] = []
   original.root.traverse((part) => before.push(part))
   body.traverse((part) => after.push(part))
-  return { body, wheels: original.wheels.map((wheel) => after[before.indexOf(wheel)]) }
+  const same = (part: THREE.Object3D) => after[before.indexOf(part)]
+  return { body, wheels: original.wheels.map(same), wheelRadius: original.wheelRadius, tilt: same(original.tilt), brake: same(original.brake) }
 }

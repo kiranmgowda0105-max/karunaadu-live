@@ -4,9 +4,9 @@ window.makeNext = async (sharp) => {
   const text = await (await fetch('/src/game/modelBuilder.ts')).text()
   const THREE = await import(text.match(/from "([^"]*three\.js[^"]*)"/)[1])
   const jsm = (p) => import(`/node_modules/three/examples/jsm/${p}.js`)
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { RoomEnvironment }, { mergeGeometries, mergeVertices }, { makeAuto }, { setRider, seatedPerson }, { Person }, looks] = await Promise.all([
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { RoomEnvironment }, { mergeGeometries, mergeVertices }, { makeVehicle }, { setRider, seatedPerson }, { Person }, looks] = await Promise.all([
     jsm('postprocessing/EffectComposer'), jsm('postprocessing/RenderPass'), jsm('postprocessing/UnrealBloomPass'), jsm('postprocessing/OutputPass'), jsm('environments/RoomEnvironment'), jsm('utils/BufferGeometryUtils'),
-    import('/src/game/vehicles/auto.ts'), import('/src/game/vehicles/model.ts'), import('/src/game/person.ts'), import('/src/game/people/looks.ts')])
+    import('/src/game/vehicles/makers.ts'), import('/src/game/vehicles/model.ts'), import('/src/game/person.ts'), import('/src/game/people/looks.ts')])
 
   let seed = 5
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -177,8 +177,8 @@ window.makeNext = async (sharp) => {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: roadUniforms, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float t,head,power; varying vec2 u; void main(){ float left=head-u.y; float on=smoothstep(0.,22.,left); if(on<=0.) discard; float e=abs(u.x-.5)*2.; float edge=smoothstep(.86,.93,e); float dash=step(.5,fract(u.y/8.))*smoothstep(.055,.03,e); float run=pow(fract(u.y/46.-t*1.7),12.); float tip=smoothstep(22.,0.,left)*smoothstep(0.,3.,left); vec3 c=vec3(.16,.09,.2)+vec3(1.,.66,.2)*edge*(1.6+run*3.)+vec3(1.,.93,.75)*dash*1.7+vec3(1.,.75,.35)*(run*.35+tip*2.5); gl_FragColor=vec4(c*power,on*(edge>.1||dash>.1?1.:.8)); }' })); m.renderOrder = 3; scene.add(m) }
 
   // --- The auto with Aman, its sparks, and people who dance
-  const auto = makeAuto(); setRider(auto.rider, looks.PEOPLE.find((p) => p.name === 'Santhosh').look ?? looks.PLAYER_LOOKS[2].look); auto.rider.visible = true
-  auto.body.add(seatedPerson(0.68, 0.78, looks.PLAYER_LOOKS[2].look, { reach: false }))
+  const auto = makeVehicle('auto'); setRider(auto.rider, looks.PEOPLE.find((p) => p.name === 'Santhosh').look ?? looks.PLAYER_LOOKS[2].look); auto.rider.visible = true
+  auto.body.add(seatedPerson(0.62, 0.8, looks.PLAYER_LOOKS[2].look, { reach: false, feet: [[-0.12, -0.24, -0.5], [0.12, -0.24, -0.5]] }))
   const ride = new THREE.Group(); ride.scale.setScalar(2.4); ride.add(auto.root); scene.add(ride)
   const lamp = new THREE.PointLight(0xffd08a, 0, 60, 1.6); lamp.position.set(0, 1.6, -4); ride.add(lamp)
   const sparkCount = 900, sparkPoints = Array.from({ length: sparkCount }, () => V()), sparks = lights(sparkPoints, () => 0, (p, i) => [0xffc24d, 0xff7a3c, 0xfff0c0][i % 3], 420, scene), sparkRandom = sparkPoints.map(() => [rnd() - 0.5, rnd(), rnd() - 0.5, rnd()])
