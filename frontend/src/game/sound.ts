@@ -291,7 +291,8 @@ export class Sound {
   }
 
   private note(type: OscillatorType, from: number, to: number, loud: number, seconds: number, later = 0) {
-    if (!this.audio) return
+    // Browsers refuse a ramp to volume 0, for example of a street scene that is too far away to hear.
+    if (!this.audio || loud < 0.0002) return
     const now = this.audio.currentTime + later
     const volume = this.audio.createGain()
     volume.gain.value = 0 // Silent until its moment comes.
