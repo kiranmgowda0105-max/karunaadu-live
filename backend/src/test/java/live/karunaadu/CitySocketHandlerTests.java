@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 		properties = { "city.away-ms=900", "city.answer-ms=900", "voice.limit.per-player-per-day=2" })
 class CitySocketHandlerTests {
 
-	private static final byte[] WAV = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 1, 2 };
+	private static final byte[] WAV = AudioClipTests.wav(1, 100);
 
 	@LocalServerPort
 	private int port;
