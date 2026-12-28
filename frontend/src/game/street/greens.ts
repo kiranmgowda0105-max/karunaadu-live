@@ -33,7 +33,7 @@ export function* plantGreens(kit: CityKit, patch: Patch): Generator<void> {
     let planted = 0
     for (let tries = 0; tries < wanted * 5 && planted < wanted; tries++) {
       const [x, z] = [kit.between(minX, maxX), kit.between(minZ, maxZ)]
-      if (!inside(region, x, z) || roadGap(x, z) < (yard ? 4 : 1.5) || kit.blocked(x, z, 1.6) || kit.covered(x, z, 3.6)) continue
+      if (!inside(region, x, z) || roadGap(x, z) < (yard ? 4 : 1.5) || kit.blocked(x, z, 2.3) || kit.covered(x, z, 3.6)) continue
       planted++
       const plant = () => {
         const dice = kit.random()

@@ -197,10 +197,13 @@ export function floorBelow(x: number, z: number, feet: number, body: Body, solid
   return floor
 }
 
-/** Moves the feet: up and down small steps at once, and off a high edge by falling. */
+/** How fast feet follow small steps, in metres a second. Quicker than anyone runs up stairs, slow enough to look smooth. */
+const STEPPING = 4.5
+
+/** Moves the feet: smoothly up and down small steps, and off a high edge by falling. */
 export function settle(me: { x: number; y: number; z: number; fall: number }, body: Body, solids: Obstacle[], ground: Ground = FLAT, dt: number) {
   const floor = floorBelow(me.x, me.z, me.y, body, solids, ground)
-  if (me.fall === 0 && me.y - floor <= body.climb + HAIR) me.y = floor
+  if (me.fall === 0 && me.y - floor <= body.climb + HAIR) me.y += clamp(floor - me.y, -STEPPING * dt, STEPPING * dt)
   else {
     me.fall = Math.min(FASTEST_FALL, me.fall + GRAVITY * dt)
     me.y -= me.fall * dt

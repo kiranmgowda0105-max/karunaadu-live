@@ -1,4 +1,4 @@
-import { CAFE_SIGNS, APARTMENT_SIGNS, BUS_SIGN, CHURCH_SIGN, CLINIC_SIGNS, HOTEL_SIGNS, LAKE_SIGN, MARKET_SIGN, METRO_SIGN, OFFICE_SIGNS, RAIL_SIGN, SCHOOL_SIGN, SHOPS, STADIUM_SIGN, TEMPLE_SIGN, type Trade } from '../buildings/names.ts'
+import { CAFE_SIGNS, APARTMENT_SIGNS, BUS_SIGN, CHURCH_SIGN, CLINIC_SIGNS, HOTEL_SIGNS, LAKE_SIGN, MARKET_SIGN, METRO_SIGN, OFFICE_SIGNS, RAIL_SIGN, SCHOOL_SIGN, SHOPS, STADIUM_SIGN, TEMPLE_SIGN, VIDHANA_SIGN, type Trade } from '../buildings/names.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import type { SignText } from '../signs.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -8,7 +8,7 @@ import { CARDS, placeOn, type Unit } from './cards.ts'
 const LEAVES: Record<string, number[]> = { green: [0x5f7c44, 0x6a8648, 0x567444], flower: [0xd9577a, 0xe2653a, 0xf08fb0, 0xf2c14e], yellow: [0xf2c14e, 0xe8a33d], palm: [0x7da653] }
 const NAMES: Record<string, SignText[]> = {
   cafe: CAFE_SIGNS, flats: APARTMENT_SIGNS, hotel: HOTEL_SIGNS, lodge: HOTEL_SIGNS, office: OFFICE_SIGNS, school: [SCHOOL_SIGN], market: [MARKET_SIGN], clinic: CLINIC_SIGNS,
-  metro: [METRO_SIGN], stadium: [STADIUM_SIGN], lake: [LAKE_SIGN], bus: [BUS_SIGN], temple: [TEMPLE_SIGN], church: [CHURCH_SIGN],
+  metro: [METRO_SIGN], stadium: [STADIUM_SIGN], lake: [LAKE_SIGN], bus: [BUS_SIGN], temple: [TEMPLE_SIGN], church: [CHURCH_SIGN], vidhana: [VIDHANA_SIGN],
 }
 /** Boards come in a few shapes, so the same words can share one picture. */
 const SHAPES = [2.2, 4.4]

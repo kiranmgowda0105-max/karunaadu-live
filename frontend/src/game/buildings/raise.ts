@@ -9,7 +9,7 @@ import { Site } from '../world/site.ts'
 import { APARTMENT_SIGNS, CAFE_SIGNS, HOTEL_SIGNS, MARKET_SIGN, OFFICE_SIGNS, SCHOOL_SIGN } from './names.ts'
 import { airConditioner, awning, balcony, board, compound, door, flowerBox, LEVEL, outsideStairs, steps, windowShade } from './parts.ts'
 import { shopFront, type Counter } from './shopFront.ts'
-import { busCanopy, courtHouse, church, mainAxis, stationHall, temple, vidhanaSoudha } from './landmarks.ts'
+import { busCanopy, courtHouse, church, mainAxis, stationHall, temple } from './landmarks.ts'
 
 /** Wall colours that belong to each area. */
 const WALLS: Record<AreaId, number[]> = {
@@ -31,7 +31,6 @@ export function raise(kit: CityKit, building: Building, area: AreaId, counters: 
   const { kind, outline, street, name } = building
   kit.cover(outline)
   if (kind === 'roof') return busCanopy(kit, outline)
-  if (name === 'Vidhana Soudha') return vidhanaSoudha(kit, building)
   if (name.includes('High Court')) return courtHouse(kit, building)
   if (kind === 'hindu') return temple(kit, building)
   if (kind === 'christian') return church(kit, building)

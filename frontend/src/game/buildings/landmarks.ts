@@ -9,8 +9,6 @@ import { CHURCH_SIGN, TEMPLE_SIGN } from './names.ts'
 import { board, steps } from './parts.ts'
 import { middleOf, shell, siteOf } from './raise.ts'
 
-const GRANITE = 0xe6d3b8
-const GRANITE_DARK = 0xc7ae90
 const GOLD = 0xf2b63c
 
 /** The longest wall that faces a street, or the longest wall of all. */
@@ -38,55 +36,6 @@ export function mainAxis(outline: Point[], towards: Point) {
   // Turn it so the front looks at the street.
   if ((towards[0] - best.x) * Math.sin(best.turn) + (towards[1] - best.z) * Math.cos(best.turn) < 0) best.turn += Math.PI
   return best
-}
-
-function dome(site: Site, across: number, y: number, out: number, size: number, color = GRANITE) {
-  const { kit } = site
-  site.add('plain', 'cylinder', across, y, out, size * 0.95, size * 0.35, size * 0.95, color)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2
-    const [x, z] = site.at(across + Math.cos(a) * size * 0.48, out + Math.sin(a) * size * 0.48)
-    kit.add('plain', 'cylinder', x, y + 0.16, z, size * 0.09, size * 0.38, size * 0.09, GRANITE_DARK)
-  }
-  site.add('plain', 'cylinder', across, y + size * 0.35, out, size * 1.1, size * 0.06, size * 1.1, GRANITE_DARK)
-  site.add('plain', 'dome', across, y + size * 0.41, out, size, size * 0.52, size, color)
-  site.add('plain', 'cylinder', across, y + size * 0.9, out, size * 0.1, size * 0.14, size * 0.1, GOLD)
-  site.add('plain', 'cone', across, y + size * 1.02, out, size * 0.09, size * 0.3, size * 0.09, GOLD)
-}
-
-/**
- * The seat of the state government, on its real outline. The grand steps, the tall pillars, the four
- * corner domes and the big middle dome are modelled by us. The state emblem is left out.
- */
-export function vidhanaSoudha(kit: CityKit, building: Building) {
-  const height = 15
-  shell(kit, building.outline, height, 4, 'stone', GRANITE, GRANITE_DARK)
-  const axis = mainAxis(building.outline, [150, 0])
-  const site = new Site(kit, axis.x, axis.z, axis.turn, axis.width)
-  const front = axis.depth / 2
-  // Pillars along the whole front.
-  for (let a = -axis.width / 2 + 3; a <= axis.width / 2 - 3; a += 4.2) {
-    if (Math.abs(a) < 15) continue
-    site.add('plain', 'cylinder', a, 1.5, front + 0.4, 0.9, height - 2.5, 0.9, GRANITE)
-    site.add('plain', 'box', a, height - 1.2, front + 0.4, 1.4, 0.5, 1.4, GRANITE_DARK)
-  }
-  // Forty-odd wide steps on the real one. Ten here.
-  for (let i = 0; i < 10; i++) site.add('plain', 'box', 0, 0, front + 13 - i * 0.7, 34, 0.28 * (i + 1), 8, i % 2 ? GRANITE : 0xdcc8ab)
-  for (let i = 0; i < 12; i++) site.add('plain', 'cylinder', -14.3 + i * 2.6, 2.8, front + 8, 1.25, 13, 1.25, GRANITE)
-  site.add('glow', 'box', 0, 2.8, front + 0.3, 7, 8, 0.3, 0xd9944a)
-  site.add('plain', 'box', 0, 15.8, front + 4.5, 33, 1.6, 9.5, GRANITE_DARK)
-  site.add('plain', 'box', 0, 17.4, front + 2, 30, 3.4, 14, GRANITE)
-  const text = { kannada: 'ವಿಧಾನ ಸೌಧ', english: 'Vidhana Soudha', paint: '#c7ae90', ink: '#5a3420' }
-  site.sign(text, 0, 19.1, front + 9.1, 14, 2.8)
-  // The square tower that carries the big dome.
-  site.add('plain', 'box', 0, 14, front - 10, 24, 8, 20, GRANITE)
-  site.add('plain', 'box', 0, 22, front - 10, 25.4, 1, 21.4, GRANITE_DARK)
-  site.add('plain', 'box', 0, 23, front - 10, 19, 3, 16, GRANITE)
-  dome(site, 0, 26, front - 10, 16)
-  for (const a of [-1, 1]) {
-    for (const out of [front - 6, -front + 6]) dome(site, a * (axis.width / 2 - 7), height + 0.6, out, 7)
-    dome(site, a * 21, height + 0.6, front - 6, 6)
-  }
 }
 
 /** The High Court, called Attara Kacheri: a long brick-red building with white pillars. */

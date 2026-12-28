@@ -46,9 +46,13 @@ What it found, and the causes that were fixed:
 - Trees reached into walls: only the trunk kept its distance. A tree now gets as big as its place allows.
 - Lines on the road went through speed breakers, and the map has a house drawn on another one.
 - Lamps, machines on roofs, seats and solar panels hung a little in the air in 9 models.
-- Still in the list: the loose pillars of the old Vidhana Soudha and the old memorials. Stages 3 and 4 replace them.
 
 City Centre and MG Road now use the Blender buildings too.
+
+**Stage 3: Vidhana Soudha.** `tools/blender/vidhana.py` builds it as one connected model of 39,940 triangles: stone base, 18 wide steps with side
+walls, three floors, pillars with a foot and a lotus head, the beam and roof on them, corner domes, and the central dome on its drum.
+Our own simplified design, without the state emblem. The old building, its loose pillars, its dome and its steps are gone.
+People walk up the steps; the risers are 17 cm, so vehicles stay below.
 
 ## Buildings from Blender (branch `blender-city`)
 
@@ -129,6 +133,7 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `name-board` | Area name board | 208 | 64 | built and checked |
 | `road-plate` | Road name plate | 64 | 32 | built and checked |
 | `parked-bus` | Bus waiting at the station | 524 | 308 | built and checked |
+| `vidhana-soudha` | Vidhana Soudha | 39940 | 6851 | built and checked |
 <!-- /models -->
 
 ## How missions work

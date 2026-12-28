@@ -295,7 +295,7 @@ class Shape:
     def shade(self, rays=20, reach=2.6):
         """How much sky each corner sees. Corners under balconies and behind frames become darker."""
         ground = len(self.points)
-        points = self.points + [(-99, -99, -.02), (99, -99, -.02), (99, 99, -.02), (-99, 99, -.02)]
+        points = self.points + [(-300, -300, -.02), (300, -300, -.02), (300, 300, -.02), (-300, 300, -.02)]
         tree = BVHTree.FromPolygons(points, self.index + [(ground, ground + 1, ground + 2), (ground, ground + 2, ground + 3)])
         middle = {}
         for tri in self.index:
@@ -369,15 +369,28 @@ class Shape:
         """Parts that nothing holds up. Faces that touch belong together, and every group must reach the ground."""
         low, high = p[tri].min(1) - touch / 2, p[tri].max(1) + touch / 2
         left = np.ones(len(tri), bool)
+        # Faces sorted into cubes of 2 metres, so that each one is only compared with its neighbours.
+        cubes, places = {}, []
+        for i, (a, b) in enumerate(zip(np.floor(low / 2).astype(int).tolist(), np.floor(high / 2).astype(int).tolist())):
+            mine = [(x, y, z) for x in range(a[0], b[0] + 1) for y in range(a[1], b[1] + 1) for z in range(a[2], b[2] + 1)]
+            places.append(mine)
+            for cube in mine:
+                cubes.setdefault(cube, []).append(i)
+        cubes = {k: np.array(v) for k, v in cubes.items()}
+
         def spread(work):
             group = list(work)
             left[work] = False
             while work:
                 i = work.pop()
-                near = np.where(left & (low <= high[i]).all(1) & (high >= low[i]).all(1))[0]
-                left[near] = False
-                work.extend(near)
-                group.extend(near)
+                for cube in places[i]:
+                    near = cubes[cube][left[cubes[cube]]]
+                    if not len(near):
+                        continue
+                    near = near[((low[near] <= high[i]) & (high[near] >= low[i])).all(1)]
+                    left[near] = False
+                    work.extend(near.tolist())
+                    group.extend(near.tolist())
             return group
 
         # The platforms and bridges of the metro stand on the pillars that the game adds.
