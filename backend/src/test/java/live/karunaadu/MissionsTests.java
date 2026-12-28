@@ -46,7 +46,7 @@ class MissionsTests {
 
 	@Test
 	void everyMissionIsComplete() {
-		assertThat(missions.all().propertyNames()).hasSize(8);
+		assertThat(missions.all().propertyNames()).hasSize(9);
 		for (JsonNode mission : missions.all()) {
 			for (String part : new String[] { "title", "goal", "person", "job", "place" }) {
 				assertThat(mission.path(part).asString("")).isNotBlank();

@@ -5,13 +5,14 @@ import type { Animals } from '../../people/animals.ts'
 import type { Crowd, Member } from '../../people/crowd.ts'
 import { PEOPLE, SHOPKEEPERS } from '../../people/looks.ts'
 import type { Person, Pose } from '../../person.ts'
+import type { Thing } from '../../route.ts'
 import type { Sound } from '../../sound.ts'
 import type { Hangout } from '../../street/dressRoads.ts'
 import { nearestRoad } from '../../world/network.ts'
 import { groundHeight, KERB } from '../../world/plan.ts'
 import type { StreetVoices } from '../streetVoices.ts'
 
-export type SceneKind = 'cricket' | 'wedding' | 'fight' | 'tea' | 'cow'
+export type SceneKind = 'cricket' | 'wedding' | 'fight' | 'tea' | 'cow' | 'rally'
 export type Player = { x: number; z: number; heading: number; person?: Person }
 export type Spot = { x: number; z: number; heading: number }
 /** The parts of the game that a scene may use. */
@@ -60,7 +61,7 @@ export abstract class Scene {
     for (const me of this.cast) this.parts.crowd.removeActor(me)
     this.cast = []
     this.group.removeFromParent()
-    this.group.traverse((part) => part instanceof THREE.Mesh && part.geometry.dispose())
+    this.group.traverse((part) => part instanceof THREE.Mesh && !part.geometry.userData.shared && part.geometry.dispose())
   }
 
   /** People and props of the scene are solid too. */
@@ -68,6 +69,11 @@ export abstract class Scene {
     return [...this.cast.filter((me) => !me.hidden).map((me) => ({ kind: 'circle' as const, x: me.x, z: me.z, r: 0.27, bottom: me.height, top: me.height + 1.7 })), ...this.props]
   }
   protected props: Obstacle[] = []
+
+  /** What stands or walks on the road. Traffic drives around it. */
+  things(): Thing[] {
+    return []
+  }
 
   /** 1 next to the scene, 0 from far away. */
   protected get loud() {

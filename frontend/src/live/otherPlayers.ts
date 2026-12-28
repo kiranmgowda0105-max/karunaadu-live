@@ -17,6 +17,10 @@ export class OtherPlayers {
   private readonly bodies = new Map<string, Body>()
   private readonly roster: Roster
 
+  get people() {
+    return [...this.bodies.values()].map(({ person }) => person)
+  }
+
   constructor(roster: Roster) {
     this.roster = roster
   }

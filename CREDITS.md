@@ -32,4 +32,6 @@ All 24 buildings, the landmarks (metro station, indoor stadium, lake front, bus 
 
 The seven vehicles (auto, scooter, motorbike, bicycle, car, van and bus) are our own models too, made by our scripts for Blender: `tools/blender/forge.py` and `vehicles.py`. The file is `frontend/public/models/vehicles.glb`. They copy no real brand, and their number plates (KA 00) are invented. The letters on the plates use the font that comes with Blender.
 
+The PG houses, the Rajyotsava truck, the dollu drum, the flagpoles and the flags are our own models as well (`tools/blender/hostels.py` and `culture.py`, files `culture.glb` and `cloths.bin`). The golden Bhuvaneshwari on the truck is our own statue. The yellow and red flag is the flag people use for Karnataka. It is drawn by us, as two plain colours.
+
 Trees, street things, signboards, and all sounds except voices are made by us in code. The Kannada voices are made by Sarvam AI. The road and building shapes come from OpenStreetMap; we joined six areas with shortened roads. Heights, colours, shops and shop names are invented. The map files in `frontend/src/game/map` are available under the ODbL. Signs use the player's own font, or Noto Sans if it has no Kannada letters.

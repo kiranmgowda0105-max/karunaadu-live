@@ -9,7 +9,7 @@ export type Texts = {
   /** The meanings of the Kannada lines. */
   lines?: Record<string, string>
   situations?: Record<string, { title: string; goal: string }>
-  missions?: Record<string, { title: string; goal: string }>
+  missions?: Record<string, { title: string; goal: string; know?: string[] }>
 }
 
 let texts: Texts = {}
@@ -53,7 +53,8 @@ export const currentTexts = () => texts
 export const useTexts = () => useSyncExternalStore(subscribe, () => texts)
 
 /** The name and goal of a talk or mission. English comes with the thing itself. */
-export function titled(kind: 'situations' | 'missions', id: string, english: { title: string; goal: string }) {
+type Titled = { title: string; goal: string; /** What is good to know before you do this in real life. */ know?: string[] }
+export function titled(kind: 'situations' | 'missions', id: string, english: Titled): Titled {
   return texts[kind]?.[id] ?? english
 }
 

@@ -16,6 +16,7 @@ import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import landmarks  # noqa: E402, F401
+import hostels  # noqa: E402, F401
 import vidhana  # noqa: E402, F401
 import models  # noqa: E402
 from shapes import Shape  # noqa: E402
@@ -265,7 +266,7 @@ def write(entry, near, far):
         'w': entry['w'], 'd': entry['d'], 'h': round(float(high[2]), 2), 'floors': entry['floors'], 'triangles': [near.triangles, far.triangles],
         'looks': [[f'#{c:06x}' for c in look] for look in entry['looks']],
         'signs': [tidy(s) for s in near.signs], 'shops': [tidy(s) for s in near.shops], 'plants': [tidy(s) for s in near.plants], 'solids': [tidy(s) for s in near.shapes()], 'grain': GRAIN[entry['set']], **({'set': entry['set']} if entry['set'] != 'building' else {}),
-        **({'walls': [[round(v, 1) for v in (a, -b, c, -d)] for a, b, c, d in near.walls]} if near.walls else {}), **({'at': [round(v, 2) for v in entry['at']]} if 'at' in entry else {}),
+        **({'spots': [tidy(s) for s in near.spots]} if near.spots else {}), **({'walls': [[round(v, 1) for v in (a, -b, c, -d)] for a, b, c, d in near.walls]} if near.walls else {}), **({'at': [round(v, 2) for v in entry['at']]} if 'at' in entry else {}),
     }
     with open(os.path.join(folder, entry['name'] + '.bin'), 'wb') as f:
         f.write(blob)

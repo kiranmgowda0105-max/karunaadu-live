@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { loadModel, loadMotions } from './people/models.ts'
+import { HANDLE, loadModel, loadMotions, withClosedHand } from './people/models.ts'
 import { restWhileHidden } from './still.ts'
 import { PLAYER_LOOKS, type Look } from './people/looks.ts'
-import { isMade, MOVES, type Direction, type MadePose } from './people/moves.ts'
+import { isMade, MOVES, type Direction, type Grip, type MadePose } from './people/moves.ts'
 
 /** What people do while standing still. */
 export type Pose = RecordedPose | MadePose
@@ -22,13 +22,24 @@ const RUN = 'run_neutral_01'
 /** How fast the recorded people moved, in metres per second. Playing at the right rate stops the feet from sliding. */
 const RECORDED = { m: { walk: 0.96, run: 3.3 }, f: { walk: 1.15, run: 3.1 } }
 
+/** A fast walk takes longer steps, not only quicker ones. The recorded people walked slowly. */
+const LONGEST_STEP = 1.45
+/** How high the ankle is while the foot stands on the ground. */
+const ANKLE = 0.1
+/** The right arm that holds an umbrella: elbow down and close to the body, hand in front of the shoulder. */
+const HOLDING = { upper: [0.36, -0.86, -0.28], fore: [0.02, 0.58, -0.8] } satisfies Record<string, Direction>
+
 const UP = new THREE.Vector3(0, 1, 0)
+
+type Held = { at: THREE.Vector3; to: THREE.Vector3 }
 
 /** One person: a realistic body that walks, runs, talks and waits with recorded motions. */
 export class Person {
   readonly root = new THREE.Group()
   /** The bat in the hands: where the right hand is, and where the bat points. Null when there is none. */
   tool: { at: THREE.Vector3; to: THREE.Vector3 } | null = null
+  /** Things in closed hands: where the hand is, and where the thing points, in the world. */
+  readonly held: { left: Held | null; right: Held | null } = { left: null, right: null }
   private doing: Pose = 'rest'
   /** Seconds since the pose changed. */
   private clock = 0
@@ -36,7 +47,7 @@ export class Person {
   private made = 0
   private lastMade: MadePose | null = null
   private readonly look: Look
-  private readonly choice = Math.floor(Math.random() * 8)
+  readonly choice = Math.floor(Math.random() * 8)
   private body: Awaited<ReturnType<typeof loadModel>> | null = null
   private mixer: THREE.AnimationMixer | null = null
   private readonly actions = new Map<string, THREE.AnimationAction>()
@@ -44,6 +55,14 @@ export class Person {
   private shadow = true
   private skipped = 0
   private turn = Math.floor(Math.random() * 3)
+  /** Where they are in one pair of steps, from 0 to 1. Walking and running share it, so the legs never disagree. */
+  private phase = Math.random()
+  /** Holds an umbrella in the right hand. The left arm goes on swinging. */
+  umbrella = false
+  private holding = 0
+  private open: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null
+  /** Where the umbrella is, seen from the person. */
+  private readonly grip = new THREE.Matrix4()
 
   /** A number is one of the four player looks. */
   constructor(look: number | Look = 0) {
@@ -110,16 +129,107 @@ export class Person {
 
     const recorded = RECORDED[this.look.female ? 'f' : 'm']
     const moving = THREE.MathUtils.smoothstep(speed, 0.1, 0.5)
-    const running = THREE.MathUtils.smoothstep(speed, 2, 3.4)
+    const running = THREE.MathUtils.smoothstep(speed, 2.7, 3.8)
+    const longer = THREE.MathUtils.clamp(1 + (speed - 1.2) * 0.36, 1, LONGEST_STEP)
     const { doing } = this
     const options = MOTION[isMade(doing) ? 'rest' : doing]
     this.play(options[this.choice % options.length], 1 - moving, 1, passed)
-    this.play(WALK, moving * (1 - running), Math.min(2, speed / recorded.walk), passed)
-    this.play(RUN, moving * running, Math.min(1.7, speed / recorded.run), passed)
+    this.play(WALK, moving * (1 - running), 0, passed)
+    this.play(RUN, moving * running, 0, passed)
+    const [walk, run] = [this.actions.get(WALK), this.actions.get(RUN)]
+    if (walk && run) {
+      // How far one pair of steps goes decides how quickly the legs move, so the feet do not slide.
+      const [slow, quick] = [walk.getClip().duration, run.getClip().duration]
+      const far = THREE.MathUtils.lerp(recorded.walk * slow * longer, recorded.run * quick, running)
+      this.phase = (this.phase + (speed * passed) / far) % 1
+      walk.time = this.phase * slow
+      run.time = this.phase * quick
+    }
     for (const [name, action] of this.actions) if (!this.wanted.has(name)) this.fade(action, 0, passed)
     this.wanted.clear()
     this.mixer.update(passed)
+    if (this.every === 1 && moving > 0) this.lengthen((longer - 1) * (1 - running) * moving, moving * (1 - running))
     this.addMove(passed)
+    this.holdUmbrella(passed)
+  }
+
+  /** Swings the legs and arms further than recorded, then lowers the body until the standing foot is on the ground. */
+  private lengthen(more: number, walking: number) {
+    const { root } = this
+    root.updateMatrixWorld(true)
+    const spot = (part: string) => this.bone(part).getWorldPosition(new THREE.Vector3())
+    const [side, ahead] = [new THREE.Vector3(1, 0, 0).applyQuaternion(root.quaternion), new THREE.Vector3(0, 0, -1).applyQuaternion(root.quaternion)]
+    for (const [from, to, share] of [['L_Thigh', 'L_Calf', 1], ['R_Thigh', 'R_Calf', 1], ['L_UpperArm', 'L_Forearm', 0.6], ['R_UpperArm', 'R_Forearm', 0.6]] as const) {
+      const limb = spot(to).sub(spot(from))
+      const angle = Math.atan2(limb.dot(ahead), -limb.y)
+      this.turnBone(this.bone(from), new THREE.Quaternion().setFromAxisAngle(side, angle * more * share))
+    }
+    const lowest = Math.min(spot('L_Foot').y, spot('R_Foot').y) - root.position.y
+    root.position.y -= THREE.MathUtils.clamp(lowest - ANKLE, 0, 0.14) * walking
+  }
+
+  /** One hand lifts the umbrella, whatever the rest of the body does. */
+  private holdUmbrella(dt: number) {
+    const { root, body } = this
+    this.holding = THREE.MathUtils.clamp(this.holding + (this.umbrella ? dt * 5 : -dt * 4), 0, 1)
+    if (!body) return
+    this.closeHands(this.holding > 0.5 ? 'right' : this.held.left ? 'both' : this.held.right ? 'right' : null)
+    if (!this.holding) return
+    root.updateMatrixWorld(true)
+    const [upper, fore, hand] = ['R_UpperArm', 'R_Forearm', 'R_Hand'].map((part) => this.bone(part))
+    this.aim(upper, fore, HOLDING.upper, this.holding)
+    this.aim(fore, hand, HOLDING.fore, this.holding)
+    // The stick leans back and a little to the side, so the cloth is above the head. The fingers go around it.
+    const wrist = root.worldToLocal(hand.getWorldPosition(new THREE.Vector3()))
+    const stick = new THREE.Vector3(-wrist.x * 0.7, 0.86, 0.2).normalize()
+    this.turnHand('right', stick, this.holding)
+    this.grip.makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, stick)).setPosition(root.worldToLocal(hand.localToWorld(HANDLE.clone())))
+  }
+
+  /** Turns a hand so that the thing in it points along the stick. The fingers go around it, and look forward as well as they can. */
+  private turnHand(side: 'left' | 'right', stick: THREE.Vector3, share: number) {
+    const hand = this.bone(side === 'left' ? 'L_Hand' : 'R_Hand')
+    const fingers = new THREE.Vector3(0, 0, -1).addScaledVector(stick, stick.z).normalize()
+    const along = stick.clone().multiplyScalar(side === 'left' ? -1 : 1)
+    const goal = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fingers, along.clone().cross(fingers), along))
+    const above = hand.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()
+    hand.quaternion.slerp(above.multiply(this.root.quaternion).multiply(goal), share)
+    hand.updateMatrixWorld(true)
+    return hand
+  }
+
+  private hold(side: 'left' | 'right', grip: Grip): Held {
+    const { root } = this
+    const at = () => this.bone(side === 'left' ? 'L_Hand' : 'R_Hand').localToWorld(HANDLE.clone())
+    const point = () => {
+      const { x, y, z } = root.worldToLocal(at())
+      const tall = this.look.height ?? 1
+      return new THREE.Vector3(...grip([x / tall, y / tall, z / tall])).normalize()
+    }
+    // Turning the hand moves the thing a little, so the second time is exact.
+    this.turnHand(side, point(), this.made)
+    const stick = point()
+    this.turnHand(side, stick, this.made)
+    return { at: at(), to: stick.applyQuaternion(root.quaternion) }
+  }
+
+  /** Opens and closes the fingers. */
+  private closed: 'right' | 'both' | null = null
+  private closeHands(which: 'right' | 'both' | null) {
+    const { body } = this
+    if (which === this.closed || !body) return
+    this.open ??= [body.near.geometry, body.far.geometry]
+    const [near, far] = this.open
+    body.near.geometry = which ? withClosedHand(body.near, near, which) : near
+    body.far.geometry = which ? withClosedHand(body.far, far, which) : far
+    this.closed = which
+  }
+
+  /** Where the umbrella is in the world, or null until the arm is up. */
+  umbrellaPlace() {
+    if (!this.body || this.holding < 0.6) return null
+    this.root.updateMatrixWorld(true)
+    return new THREE.Matrix4().multiplyMatrices(this.root.matrixWorld, this.grip)
   }
 
   /** Bends the arms and the neck after the recorded motion has set every bone. */
@@ -127,7 +237,7 @@ export class Person {
     const { doing, root, body } = this
     if (isMade(doing)) this.lastMade = doing
     this.made = isMade(doing) ? Math.min(1, this.made + dt * 7) : Math.max(0, this.made - dt * 5)
-    this.tool = null
+    this.tool = this.held.left = this.held.right = null
     if (!this.made || !this.lastMade || !body) return
     const move = MOVES[this.lastMade](this.clock)
     root.position.y += (move.lift ?? 0) * this.made
@@ -139,6 +249,10 @@ export class Person {
       if (!arm) continue
       this.aim(this.bone(`${side}_UpperArm`), this.bone(`${side}_Forearm`), arm.upper)
       this.aim(this.bone(`${side}_Forearm`), this.bone(`${side}_Hand`), arm.fore)
+    }
+    for (const side of ['left', 'right'] as const) {
+      const grip = move.grip?.[side]
+      if (grip && this.made > 0.5) this.held[side] = this.hold(side, grip)
     }
     if (move.tool) this.tool = { at: this.bone('R_Hand').getWorldPosition(new THREE.Vector3()), to: new THREE.Vector3(...move.tool).normalize().applyQuaternion(root.quaternion) }
   }
@@ -155,10 +269,10 @@ export class Person {
   }
 
   /** Turns a bone so that its end points in this direction. */
-  private aim(bone: THREE.Object3D, end: THREE.Object3D, direction: Direction) {
+  private aim(bone: THREE.Object3D, end: THREE.Object3D, direction: Direction, share = this.made) {
     const now = end.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize()
     const goal = new THREE.Vector3(...direction).normalize().applyQuaternion(this.root.quaternion)
-    const turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, goal), this.made)
+    const turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, goal), share)
     this.turnBone(bone, turn)
   }
 

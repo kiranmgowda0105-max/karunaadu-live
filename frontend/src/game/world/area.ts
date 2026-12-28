@@ -57,6 +57,7 @@ export function* fillArea(kit: CityKit, patch: Patch, add: (unit: Unit) => void)
   }
   for (const building of done) kit.cover(building.outline)
   yield
+  const residents: Hangout[] = []
   for (const building of patch.buildings) {
     if (done.has(building)) continue
     const units = fitter.fit(building)
@@ -66,6 +67,11 @@ export function* fillArea(kit: CityKit, patch: Patch, add: (unit: Unit) => void)
         add(unit)
         stand(kit, unit, counters)
         kit.cover(plotOf(unit))
+        // Friends who live in a PG stand and talk in front of it.
+        if (unit.card.startsWith('pg-')) {
+          const [px, pz] = placeOn(unit, -1.9, CARDS[unit.card].d / 2 - 1)
+          residents.push({ kind: 'pg', x: px, z: pz, turn: unit.turn })
+        }
       }
     } else if (!fitter.underLine(building) && !inAnother(kit, building.outline)) raise(kit, building, patch.id, counters)
     yield
@@ -78,5 +84,5 @@ export function* fillArea(kit: CityKit, patch: Patch, add: (unit: Unit) => void)
   yield
   const hangouts = yield* dressRoads(kit, patch.id)
   yield* plantGreens(kit, patch)
-  return { counters, hangouts }
+  return { counters, hangouts: [...residents, ...hangouts] }
 }

@@ -4,6 +4,7 @@ import { CARDS } from '../kit/cards.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { SignSheet } from '../signs.ts'
+import { Life } from '../culture/index.ts'
 import type { Hangout } from '../street/dressRoads.ts'
 import { standStill } from '../still.ts'
 import { fillArea } from './area.ts'
@@ -41,11 +42,14 @@ export class City {
   private readonly sections: Section[] = []
   private readonly areas: AreaPart[]
   private readonly repeats: Repeats
+  /** Flags in the wind, and people on balconies. */
+  readonly life: Life
 
   constructor(high: boolean) {
     this.shared = { high, paints: makeMaterials(high), signs: new SignSheet(high ? 1 : 0.5) }
     this.signMaterial = this.shared.signs.material()
     this.repeats = new Repeats(high)
+    this.life = new Life(high)
     this.repeats.onNew = (part) => this.onNew(part)
     // Landmarks have their own files, and those come when you are near.
     void this.repeats.load('kit', Object.keys(CARDS).filter((name) => CARDS[name].set !== 'landmark'))
@@ -58,6 +62,7 @@ export class City {
     field.position.set(350, -0.06, 700)
     this.group.add(field, this.repeats.group)
     standStill(this.group)
+    this.group.add(this.life.group)
   }
 
   /** Someone took this parked vehicle, so its drawn copy disappears. */
@@ -97,7 +102,11 @@ export class City {
 
   private *build({ patch, x, z }: AreaPart): Generator<void> {
     const kit = new CityKit(this.shared, Math.abs(Math.round(x * 7 + z * 13)) + 11)
-    const { counters, hangouts } = yield* fillArea(kit, patch, (unit) => this.repeats.add(unit))
+    const { counters, hangouts } = yield* fillArea(kit, patch, (unit) => {
+      this.repeats.add(unit)
+      this.life.add(unit)
+    })
+    this.life.hang(kit.strings)
     yield
     for (const section of kit.build(this.signMaterial)) {
       section.group.visible = false

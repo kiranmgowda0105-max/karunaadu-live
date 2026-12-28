@@ -4,9 +4,12 @@ import type { SignText } from '../signs.ts'
 const sign = (kannada: string, english: string, paint: string, ink = '#fff3dc'): SignText => ({ kannada, english, paint, ink })
 
 /** What a shop sells decides what stands in front of it. */
-export type Trade = 'bakery' | 'tea' | 'darshini' | 'medical' | 'mobile' | 'flowers' | 'tailor' | 'books' | 'salon' | 'fruit' | 'provisions'
+export type Shop = 'bakery' | 'tea' | 'darshini' | 'medical' | 'mobile' | 'flowers' | 'tailor' | 'books' | 'salon' | 'fruit' | 'provisions'
 
-export const SHOPS: { trade: Trade; signs: SignText[] }[] = [
+/** What someone at a counter does. The owner of a PG has no shop, but a desk. */
+export type Trade = Shop | 'pg'
+
+export const SHOPS: { trade: Shop; signs: SignText[] }[] = [
   { trade: 'bakery', signs: [sign('ಅಮ್ಮ ಬೇಕರಿ', 'Amma Bakery', '#d9577a'), sign('ಬೆಣ್ಣೆ ಬಿಸ್ಕತ್ ಬೇಕರಿ', 'Benne Biscuit Bakery', '#f1d25c', '#5a2b17')] },
   { trade: 'tea', signs: [sign('ಚಹಾ ಅಂಗಡಿ', 'Tea Shop', '#2f6b45'), sign('ಸಂಜೆ ಚಹಾ', 'Sanje Tea', '#8c3b2e', '#ffe9b8')] },
   { trade: 'darshini', signs: [sign('ಮಲ್ಲಿಗೆ ದರ್ಶಿನಿ', 'Mallige Darshini', '#c8402f'), sign('ತಿಂಡಿ ಮನೆ', 'Tiffin House', '#1f5a43', '#ffd98a')] },
@@ -33,6 +36,14 @@ export const OFFICE_SIGNS = [
   sign('ಮುಗಿಲು ಟೆಕ್', 'Mugilu Tech', '#27466b', '#e8f1f5'),
 ]
 export const APARTMENT_SIGNS = [sign('ಕೆರೆ ನೋಟ', 'Lake View Homes', '#2d5f73'), sign('ಹಸಿರು ನೆಲೆ', 'Green Homes', '#3f6b45'), sign('ಹೊಂಗೆ ನೆರಳು', 'Honge Shade', '#7a4a2c')]
+/** PG: a house where students and office workers rent a bed. */
+export const PG_SIGNS = [
+  sign('ಅಮ್ಮನ ಮನೆ ಪಿಜಿ', 'Ammana Mane PG', '#8f2036', '#ffd98a'), sign('ಹೊಂಗಿರಣ ಪಿಜಿ', 'Hongirana PG', '#f4b63f', '#6b1f3a'),
+  sign('ನೆಮ್ಮದಿ ಪಿಜಿ', 'Nemmadi PG', '#1f6f7a'), sign('ಸಂಪಿಗೆ ಪಿಜಿ', 'Sampige PG', '#7a2f5b', '#ffd9e6'), sign('ಗೆಳೆಯರ ಪಿಜಿ', 'Geleyara PG', '#27315f', '#ffd98a'),
+]
+export const PG_NOTICES = [
+  sign('ರೂಮ್ ಖಾಲಿ ಇದೆ', 'Rooms available', '#c8402f', '#fff3dc'), sign('ಊಟ · ವೈಫೈ · ಬಿಸಿನೀರು', 'Food · WiFi · Hot water', '#f3efe4', '#1f5a43'),
+]
 export const MARKET_SIGN = sign('ಮಾರುಕಟ್ಟೆ', 'Market', '#8c1f1f', '#f4c23f')
 export const CLINIC_SIGNS = [sign('ಆರೋಗ್ಯ ಕ್ಲಿನಿಕ್', 'Arogya Clinic', '#f3efe4', '#1f7a46'), sign('ನೆಮ್ಮದಿ ಕ್ಲಿನಿಕ್', 'Nemmadi Clinic', '#1f6f7a')]
 export const SCHOOL_SIGN = sign('ಶಾಲೆ', 'School', '#27466b', '#fff3dc')

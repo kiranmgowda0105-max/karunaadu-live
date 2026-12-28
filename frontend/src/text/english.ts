@@ -57,7 +57,7 @@ export const ENGLISH = {
   getIn: 'Get in',
   getOut: 'Get out',
   helpDrive: 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map',
-  helpWalk: 'W A S D to walk, Shift to run, F to get into any vehicle, E to talk, T for the meaning of the last words, drag to look around, M for the map',
+  helpWalk: 'W A S D to walk, C for a fast walk, Shift to run, F to get into any vehicle, E to talk, T for the meaning of the last words, drag to look around, M for the map',
   helpTalk: 'Hold V to talk. You can keep moving.',
   whereTo: 'Where do you want to go?',
   whereRide: 'Where does your passenger want to go?',

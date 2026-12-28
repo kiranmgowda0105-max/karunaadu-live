@@ -17,9 +17,11 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
   Traffic keeps left and stops at signals. When two players want the same one, the server decides.
 - **Meet the street**: gully cricket where you can bat, a wedding, a traffic argument, tea stall gossip and a cow that won't move.
   Tap what people say to see the meaning, then *Say it without help* for Kannada points.
+- **Walk with a Kannada Rajyotsava procession**: dollu drums, dancers, yellow-red flags and a decorated truck.
+- **Ask for a room in a PG**: the owner sits behind the desk, and tells you about rent, food, advance and gate time.
 - **Take a passenger** in your auto. They say in Kannada where they want to go, and you find it on the map.
-- **Play eight missions.** Order a filter coffee, bargain for fruit, fix an auto fare, follow Kannada directions, take the bus,
-  visit a medical shop, look at a room, make a friend. Each teaches a few phrases. Speak, type or pick, and collect points.
+- **Play nine missions.** Order a filter coffee, bargain for fruit, fix an auto fare, follow Kannada directions, take the bus,
+  visit a medical shop, look at a room, rent a PG, make a friend. Each teaches a few phrases. Speak, type or pick, and collect points.
 - **Play in eleven languages**: Kannada, Tamil, Telugu, Hindi, English, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia.
 - **Practise real situations** with a shopkeeper, a student, an office worker or a neighbour: order tea, bargain, ask the way,
   rent a room, see a doctor. Speak or type in your own language, and they answer in Kannada. They are always marked **AI**.

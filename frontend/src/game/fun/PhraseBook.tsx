@@ -14,7 +14,7 @@ const FOR: { who: string; title: TextKey }[] = [
 ]
 
 /** What people say on the street. The first part of the id says where. */
-const STREET = /^(slang|cricket|wedding|fight|tea|cow|driver)-|^meter$/
+const STREET = /^(slang|cricket|wedding|fight|tea|cow|rally|driver)-|^meter$/
 
 /** Useful phrases sorted by who needs them, and the ones the player saved. */
 export default function PhraseBook({ book, onClose, onTest }: { book: LineBook; onClose: () => void; onTest?: (phrase: Phrase) => void }) {

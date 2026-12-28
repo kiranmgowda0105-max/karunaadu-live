@@ -5,9 +5,10 @@ import { inTheWay, overlap, PERSON, settle, type Ground, type Obstacle } from '.
 /** y is the height of the feet. fall is how fast they are falling, and 0 on the ground. */
 export type Walker = { x: number; y: number; z: number; heading: number; speed: number; fall: number }
 /** forward and right are from -1 to 1, as seen by the camera. */
-export type WalkInput = { forward: number; right: number; run: boolean }
+export type WalkInput = { forward: number; right: number; run: boolean; /** A fast walk. Running is faster still. */ fast?: boolean }
 
-export const WALK_SPEED = 1.9
+export const WALK_SPEED = 1.7
+export const FAST_SPEED = 2.5
 export const RUN_SPEED = 5
 export const BODY_RADIUS = 0.32
 
@@ -15,8 +16,9 @@ export const BODY_RADIUS = 0.32
 export function walk(walker: Walker, input: WalkInput, cameraYaw: number, obstacles: Obstacle[], dt: number, ground?: Ground) {
   // Never faster diagonally: the direction is at most 1 long.
   const push = Math.min(1, Math.hypot(input.forward, input.right))
-  const wanted = push * (input.run ? RUN_SPEED : WALK_SPEED)
-  walker.speed += (wanted - walker.speed) * Math.min(1, 9 * dt)
+  const wanted = push * (input.run ? RUN_SPEED : input.fast ? FAST_SPEED : WALK_SPEED)
+  // Nobody is at full speed with the first step, but stopping is quick.
+  walker.speed += (wanted - walker.speed) * Math.min(1, (wanted > walker.speed ? 7 : 9) * dt)
   if (push === 0 && walker.speed < 0.05) walker.speed = 0
 
   if (push > 0.05) {

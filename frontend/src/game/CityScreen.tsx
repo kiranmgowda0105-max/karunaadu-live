@@ -171,6 +171,7 @@ export default function CityScreen() {
       if (event.code === 'KeyH' && event.type === 'keydown' && !event.repeat) gameRef.current?.horn()
       if (event.code === 'KeyE' && event.type === 'keydown' && !event.repeat) gameRef.current?.askNearest()
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
+      if (event.code === 'KeyC' && event.type === 'keydown' && !event.repeat && !event.ctrlKey) gameRef.current?.toggleFast()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
       if (event.code === 'KeyB' && event.type === 'keydown' && !event.repeat) gameRef.current?.toggleBat()
       if (event.code === 'Space' && event.type === 'keydown' && !event.repeat) gameRef.current?.swing()
@@ -422,7 +423,7 @@ export default function CityScreen() {
           key={lesson.id}
           local={lesson}
           language={language}
-          shop={lesson.job === 'shopkeeper'}
+          shop={lesson.job === 'shopkeeper' || lesson.job === 'PG owner'}
           onSay={(line) => gameRef.current?.sayAbove(line)}
           onClose={() => gameRef.current?.endLesson()}
         />

@@ -106,6 +106,7 @@ export class SimpleGame implements Game {
   press() {}
   look() {}
   setWalk() {}
+  toggleFast() {}
   horn() {}
   askNearest() {}
   switchMode() {}

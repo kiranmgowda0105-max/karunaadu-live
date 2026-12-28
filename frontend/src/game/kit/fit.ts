@@ -9,12 +9,12 @@ type Wish = Record<string, number>
 const HOUSES: Wish = { 'house-old': 0, 'house-modern': 0, 'house-garden': 0, 'house-slim': 0.1, 'house-row': 0.12 }
 const SHOPS: Wish = { 'shop-small': 0.08, 'shop-row': 0.12, 'shops-2': 0, 'shops-3': 0, 'shops-4': 0, bakery: 0.05, clinic: 0.12, darshini: 0.1 }
 const WISHES: Partial<Record<Kind, (levels: number, area: AreaId) => Wish>> = {
-  house: (levels, area): Wish => (levels >= 3 ? { 'house-modern': 0, 'house-slim': 0.05, 'house-row': 0.1, 'flats-3': 0.05, 'house-garden': 0.25, ...(area === 'hsr' && { 'flats-3': 0 }) } : HOUSES),
-  apartment: (levels): Wish => (levels <= 3 ? { 'flats-3': 0, 'flats-5': 0.2 } : levels <= 5 ? { 'flats-5': 0, 'flats-3': 0.15, 'flats-9': 0.35 } : { 'flats-9': 0, 'flats-5': 0.12 }),
+  house: (levels, area): Wish => (levels >= 3 ? { 'house-modern': 0, 'house-slim': 0.05, 'house-row': 0.1, 'flats-3': 0.05, 'house-garden': 0.25, 'pg-house': -0.2, 'pg-slim': -0.2, ...(area === 'hsr' && { 'flats-3': 0 }) } : HOUSES),
+  apartment: (levels): Wish => (levels <= 3 ? { 'flats-3': 0, 'flats-5': 0.2, 'pg-house': -0.2, 'pg-slim': -0.2 } : levels <= 5 ? { 'flats-5': 0, 'flats-3': 0.15, 'flats-9': 0.35, 'pg-house': -0.2, 'pg-slim': -0.2 } : { 'flats-9': 0, 'flats-5': 0.12 }),
   office: (levels): Wish => (levels >= 5 ? { 'office-tech': 0, 'office-glass': 0.1 } : { 'office-glass': 0, 'office-tech': 0.2 }),
   shops: (_, area): Wish => (area === 'majestic' ? { ...SHOPS, market: 0, lodge: 0.12 } : area === 'indiranagar' ? { ...SHOPS, 'cafe-house': 0.12 } : SHOPS),
   cafe: (): Wish => ({ 'cafe-corner': 0, 'cafe-house': 0, darshini: 0.2, bakery: 0.2, 'shop-small': 0.3, 'shop-row': 0.3 }),
-  hotel: (levels): Wish => (levels >= 6 ? { 'hotel-modern': 0, lodge: 0.1 } : { lodge: 0, 'hotel-modern': 0.08 }),
+  hotel: (levels): Wish => (levels >= 6 ? { 'hotel-modern': 0, lodge: 0.1 } : { lodge: 0, 'hotel-modern': 0.08, 'pg-house': 0.05 }),
   market: (): Wish => ({ market: 0, 'shops-3': 0.12, 'shops-4': 0.12, 'shops-2': 0.12, lodge: 0.2 }),
   school: () => ({ school: 0 }),
   hindu: () => ({ temple: 0, 'temple-small': 0.3 }),
@@ -23,9 +23,11 @@ const WISHES: Partial<Record<Kind, (levels: number, area: AreaId) => Wish>> = {
 /** Only one of these on each outline, and never a house in its place. */
 const SACRED: Kind[] = ['hindu', 'christian']
 /** When nothing suits the kind, anything ordinary that has the right size. */
-const ANYTHING: Wish = { ...HOUSES, 'shop-small': 0.3, 'shop-row': 0.3, 'shops-2': 0.1, 'shops-3': 0.1, 'flats-3': 0.1, 'flats-5': 0.2 }
+const ANYTHING: Wish = { ...HOUSES, 'shop-small': 0.3, 'shop-row': 0.3, 'shops-2': 0.1, 'shops-3': 0.1, 'flats-3': 0.1, 'flats-5': 0.2, 'pg-house': -0.1, 'pg-slim': -0.1 }
 
 const [SMALLEST, LARGEST] = [0.76, 1.24]
+/** A few PGs in every area are enough, far from each other. */
+const PGS = { most: 8, apart: 95 }
 /** Two models of the same version are never closer than this. */
 const APART = 34
 
@@ -135,7 +137,9 @@ export class Fitter {
     for (const [name, dislike] of Object.entries(wish)) {
       const card = CARDS[name]
       if (!card) continue
-      for (let count = 1; count <= (SACRED.includes(building.kind) ? 1 : 8); count++) {
+      const pg = name.startsWith('pg-')
+      if (pg && !this.wantsPg(room)) continue
+      for (let count = 1; count <= (pg || SACRED.includes(building.kind) ? 1 : 8); count++) {
         const [sx, sz] = [room.w / count / card.w, room.d / card.d]
         if (sx < SMALLEST || sz < SMALLEST) continue
         // Too much room is fine: the rest is a yard. But it is better to fill it.
@@ -149,6 +153,11 @@ export class Fitter {
       if (units) return units
     }
     return null
+  }
+
+  private wantsPg({ x, z }: Room) {
+    const pgs = this.placed.filter(({ card }) => card.startsWith('pg-'))
+    return pgs.length < PGS.most && pgs.every((unit) => Math.hypot(unit.x - x, unit.z - z) > PGS.apart)
   }
 
   private near(x: number, z: number, card: string) {

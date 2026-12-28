@@ -328,6 +328,19 @@
   margin: 0;
 }
 
+.mission-know {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.mission-know li::before {
+  content: '💡 ';
+}
+
 .lesson-step {
   font-size: 0.8rem;
   opacity: 0.85;

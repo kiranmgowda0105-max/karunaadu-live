@@ -1,11 +1,11 @@
 import type { Site } from '../world/site.ts'
-import { SHOPS, type Trade } from './names.ts'
+import { SHOPS, type Shop, type Trade } from './names.ts'
 import { awning, board, flowerBox, shutter } from './parts.ts'
 
 /** Where a shopkeeper stands, and what they sell. The people of the city use this. */
 export type Counter = { x: number; z: number; turn: number; trade: Trade }
 
-const recent: Trade[] = []
+const recent: Shop[] = []
 const hex = (paint: string) => Number.parseInt(paint.slice(1), 16)
 
 /** One shop, w metres wide, on the ground floor of any building. */
@@ -44,7 +44,7 @@ function shelves(site: Site, across: number, w: number, colors: number[]) {
   }
 }
 
-const FRONTS: Record<Trade, (site: Site, across: number, w: number) => void> = {
+const FRONTS: Record<Shop, (site: Site, across: number, w: number) => void> = {
   bakery(site, across, w) {
     counter(site, across, w, 0xb5654a)
     // A glass case of buns and cakes.

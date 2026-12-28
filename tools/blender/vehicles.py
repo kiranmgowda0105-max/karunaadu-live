@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
-from forge import LOOKS, NAMES, SHINES, Forge, curve  # noqa: E402
+from forge import curve, write  # noqa: E402
 
 PI = math.pi
 
@@ -584,31 +584,7 @@ def main():
     folder = os.path.join(HERE, 'out', 'vehicles')
     os.makedirs(folder, exist_ok=True)
     for name in names or PLACES:
-        start = time.time()
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        blob, info, counts = b'', {'looks': [[c, r, m, name in SHINES] for name, (c, r, m) in LOOKS.items()], 'groups': {}}, []
-        for version in ('near', 'far', 'tiny'):
-            f = Forge(version)
-            globals()[name](f)
-            made = f.finish({'wheel': PLACES[name], 'crank': (0, .30, .075)})
-            total = 0
-            for group, (keep, seen, index) in made.items():
-                kind = keep[:, 6]
-                lanes = {
-                    'position': np.stack([keep[:, 0], keep[:, 2], -keep[:, 1]], 1).astype('<i2'), 'normal': np.stack([keep[:, 3], keep[:, 5], -keep[:, 4]], 1).astype('i1'),
-                    'kind': np.stack([kind, np.round(seen * 255)], 1).astype('u1'), 'index': index.astype('<u4').ravel(),
-                }
-                where = {}
-                for lane, values in lanes.items():
-                    where[lane] = [len(blob), len(values)]
-                    data = values.tobytes()
-                    blob += data + b'\0' * (-len(data) % 4)
-                info['groups'][f"{group}:{version}"] = where
-                total += len(index)
-            counts.append(total)
-        open(os.path.join(folder, name + '.bin'), 'wb').write(blob)
-        json.dump(info, open(os.path.join(folder, name + '.json'), 'w'))
-        print(f'VEHICLE {name}: {counts[0]} triangles, far {counts[1]}, tiny {counts[2]}, {time.time() - start:.0f} s')
+        write(folder, name, globals()[name], {'wheel': PLACES[name], 'crank': (0, .30, .075)})
 
 
 main()

@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { Cricket } from './cricket.ts'
+import { Rally } from './rally.ts'
 import { Cow, Fight, TeaStall } from './roadside.ts'
 import type { Parts, Player, Scene, SceneKind } from './scene.ts'
 import { Wedding } from './wedding.ts'
 
-const MAKERS: Record<SceneKind, new (parts: Parts) => Scene> = { cricket: Cricket, wedding: Wedding, fight: Fight, tea: TeaStall, cow: Cow }
+const MAKERS: Record<SceneKind, new (parts: Parts) => Scene> = { cricket: Cricket, wedding: Wedding, fight: Fight, tea: TeaStall, cow: Cow, rally: Rally }
 export const SCENE_KINDS = Object.keys(MAKERS) as SceneKind[]
 /** Two scenes are never closer to each other than this. */
 const APART = 38
@@ -21,7 +22,8 @@ export class Scenes {
   readonly group = new THREE.Group()
   readonly active: Scene[] = []
   private readonly parts: Parts
-  private bag: SceneKind[] = []
+  /** The festival is the first thing to see in the city. After it the scenes come in any order. */
+  private bag: SceneKind[] = ['rally']
   private wait = 2
   /** Just after arriving, a scene may appear anywhere. Later only out of sight. */
   private fresh = 8
@@ -91,6 +93,11 @@ export class Scenes {
 
   obstaclesNear(x: number, z: number) {
     return this.active.filter((scene) => distance(scene.centre, { x, z }) < 25).flatMap((scene) => scene.obstacles())
+  }
+
+  /** For the traffic: what it must drive around. */
+  things() {
+    return this.active.flatMap((scene) => scene.things())
   }
 
   honk(x: number, z: number) {

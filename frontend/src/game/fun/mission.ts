@@ -11,7 +11,7 @@ import { findCorner, findFootpath, type Direction, type Exit } from './missionPl
 
 /** From the server file missions.json. */
 export type MissionInfo = {
-  title: string; goal: string; person: string; job: string; woman: boolean
+  title: string; goal: string; /** What is good to know in real life. */ know?: string[]; person: string; job: string; woman: boolean
   /** The trade of a shop, or road, stop (a bus stop) or corner. */
   place: string
   steps: { hear: string; say: string }[]
@@ -28,7 +28,7 @@ const ARRIVE = 5
 
 const LOOKS: Record<string, Look> = {
   coffee: { model: 'Business_Male_06' }, fruit: { model: 'Wood_Male_01' }, auto: { model: 'Saree_1' }, way: { model: 'Female_Adult_14' },
-  bus: { model: 'Saree_4' }, medical: { model: 'Business_Female_04' }, room: { model: 'Saree_3' }, friend: { model: 'Female_Adult_15' },
+  bus: { model: 'Saree_4' }, medical: { model: 'Business_Female_04' }, room: { model: 'Saree_3' }, pg: { model: 'Saree_2' }, friend: { model: 'Female_Adult_15' },
 }
 
 /** The place in the 3D city where a mission happens: the person, the light above them and the way there. */

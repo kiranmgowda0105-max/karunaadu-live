@@ -13,11 +13,19 @@ type Detail = 'near' | 'far' | 'tiny'
 export type Piece = string | { part: string; x: number; y?: number; z?: number; left: boolean }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-let file: Promise<Map<string, THREE.BufferGeometry>> | null = null
+type Parts = Map<string, THREE.BufferGeometry>
+const files = new Map<string, Promise<Parts>>()
 
-async function loadParts(tries = 3): Promise<Map<string, THREE.BufferGeometry>> {
+/** All parts of a file that Blender made: the vehicles, or the things of the rally (tools/blender/culture.py). It is loaded once. */
+export function partsIn(name: 'vehicles' | 'culture') {
+  let file = files.get(name)
+  if (!file) files.set(name, (file = loadParts(name)))
+  return file
+}
+
+async function loadParts(name: string, tries = 3): Promise<Parts> {
   try {
-    const { scene } = await loader.loadAsync('/models/vehicles.glb')
+    const { scene } = await loader.loadAsync(`/models/${name}.glb`)
     const parts = new Map<string, THREE.BufferGeometry>()
     scene.traverse((part) => {
       if (part instanceof THREE.Mesh) parts.set((part.userData.name as string | undefined) ?? part.name, unpacked(part.geometry as THREE.BufferGeometry))
@@ -26,7 +34,7 @@ async function loadParts(tries = 3): Promise<Map<string, THREE.BufferGeometry>> 
   } catch (problem) {
     if (tries <= 1) throw problem
     await new Promise((done) => setTimeout(done, 1500))
-    return loadParts(tries - 1)
+    return loadParts(name, tries - 1)
   }
 }
 
@@ -83,8 +91,7 @@ function shapeOf(kind: VehicleKind, detail: Detail, pieces: Piece[], change: (ma
   const { bumpers, height } = VEHICLES[kind]
   empty.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height / 2, 0), bumpers[0] + height)
   shapes.set(key, empty)
-  file ??= loadParts()
-  file.catch((problem) => {
+  partsIn('vehicles').catch((problem) => {
     if (detail === 'near' && pieces.includes('body')) console.warn('The vehicles could not be loaded.', problem)
     return null
   }).then((parts) => {

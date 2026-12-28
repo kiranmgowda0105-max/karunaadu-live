@@ -1,6 +1,6 @@
 # Progress
 
-Last update: December 28, 2026.
+Last update: December 29, 2026.
 
 ## Done
 
@@ -9,7 +9,7 @@ Last update: December 28, 2026.
 | Smoother phones | On a phone-sized window with the processor slowed 4 times, the busy areas went from about 21-26 to 34-42 pictures a second while loading, and 48-58 when settled. |
 | 1. One link everywhere | One address serves the page, the API and the WebSocket. The page waits while a sleeping server wakes up, reconnects by itself, explains a blocked mic, and offers typing. |
 | 2. Languages | Eleven languages, all in `backend/src/main/resources/languages.json` and `texts/`. Kannada is always the language you learn. |
-| 3. Missions and score | Free Roam and Missions, with a button to switch at any time. Eight missions with four phrases or so each. |
+| 3. Missions and score | Free Roam and Missions, with a button to switch at any time. Nine missions with four phrases or so each. |
 
 ## Opens on any system
 
@@ -34,6 +34,26 @@ A check of the live site found six problems. Five are fixed in code, and the six
 - The page can live on its own free static site (`npm run build:site`), so the city opens while the server wakes up. The old link still works.
 - **To do in Render:** `SCORE_SECRET` must exist there. Without it, every restart of the server makes old points worthless.
 - Still true: a restart of the server ends open talks and lessons.
+
+## Kannada culture (branch `kannada-culture`)
+
+Not live yet. All shapes are made by our own scripts for Blender: `tools/blender/hostels.py` (PG houses) and `culture.py` (truck, drum, flags).
+
+- **Flags.** Yellow-red flags fly on about a third of the roofs, on every PG and on painted flag posts. Strings of small flags hang over some streets.
+  Blender worked out once how the cloth moves in the wind. The graphics card only plays that back (`culture/reel.ts`), so many flags cost almost nothing.
+- **People in the buildings.** Residents stand on balconies and roofs: they lean on the railing, phone, drink tea or look around (`culture/residents.ts`).
+  46 at once on High and 12 on Low, always the closest ones.
+- **PGs.** Two kinds of PG house with a Kannada board, an open hall with a desk, a notice board and washing on the balconies. At most eight in an area.
+  The owner behind the desk can be talked to at any time, and always gets a place before other shopkeepers do.
+- **Mission "Rent a PG".** Five answers: is a room free, sharing, food, advance, gate time. The card also shows what to check before you pay a real advance.
+- **Kannada Rajyotsava walk** (`fun/scenes/rally.ts`). The first scene after you arrive: a banner, flag bearers, dollu drummers, dancers and a decorated
+  truck with Bhuvaneshwari. It is a festival, with no party and no leader. Traffic drives around it, and it waits for a player who stands in front.
+- **Hands really hold things.** The fingers close around poles, drumsticks and umbrellas (`Person.hold`).
+- **Walking and umbrellas.** **C** switches to a fast walk, steps get longer with the speed, and in heavy rain people hold an umbrella in one hand.
+- Checked in Edge on a laptop: 60 pictures a second on High and on Low at phone size, no objects inside each other in six areas,
+  75 page tests and 88 server tests pass. Not checked on a real phone.
+- **For Kiran:** 14 new Kannada lines (`pg` and `rally` in `kannada-lines.json`) are marked `checked: no`. They have no saved voices yet, so each one costs
+  one text-to-speech call after a server start, when somebody first hears it.
 
 ## Solid world (branch `solid-world`)
 
@@ -169,6 +189,7 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `temple-small` | Small temple | 1642 | 710 | built and checked |
 | `church` | Church | 2229 | 729 | built and checked |
 | `street-lamp` | Street light | 168 | 63 | built and checked |
+| `flag-post` | Flagpole with a painted base | 374 | 125 | built and checked |
 | `street-bench` | Bench | 364 | 80 | built and checked |
 | `tree-guard` | Tree guard | 234 | 42 | built and checked |
 | `street-planter` | Planter | 32 | 12 | built and checked |
@@ -178,12 +199,14 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `road-plate` | Road name plate | 64 | 32 | built and checked |
 | `parked-bus` | Bus waiting at the station | 524 | 308 | built and checked |
 | `street-palm` | Palm tree | 756 | 152 | built and checked |
+| `pg-house` | PG with a hall, a sample room and three floors | 9786 | 1000 | built and checked |
+| `pg-slim` | Narrow PG with four floors | 8132 | 986 | built and checked |
 | `vidhana-soudha` | Vidhana Soudha | 39940 | 6851 | built and checked |
 <!-- /models -->
 
 ## How missions work
 
-- `missions.json` holds the eight missions. `kannada-lines.json` holds their Kannada lines.
+- `missions.json` holds the nine missions. `kannada-lines.json` holds their Kannada lines.
 - The server checks every answer, gives the points and says when a mission is done. The page only shows it.
 - Points for a phrase: 30 when spoken right the first time, 20 on a later try, 15 when typed, 10 or 5 when picked from three.
 - In *Ask the way* the server chooses the direction, and the page tells it which corner you walked to.

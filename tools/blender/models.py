@@ -49,6 +49,7 @@ def house_modern(m):
         if i:
             m.box(.6, 4.6, back, front, z - .18, z, 'trim', .02, 'bl')
         railing(m, .62, 4.55, front - .06, z, 'glass', 'steel')
+        m.spot(2.4 + i * .9, front - .5, z, 'balcony')
         with m.at(4.54, (back + front) / 2, 0, 90):
             railing(m, -(front - back) / 2 + .02, (front - back) / 2 - .1, 0, z, 'glass', 'steel')
         pot(m, 4.15, front - .45, z, .36)

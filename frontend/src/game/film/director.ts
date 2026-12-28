@@ -199,7 +199,7 @@ export class Director {
   // --- 4 to 8. The street scenes
 
   private startScene(kind: SceneKind) {
-    const area = ({ cricket: 'centre', wedding: 'centre', fight: 'indiranagar', tea: 'mgroad', cow: 'koramangala' } as const)[kind]
+    const area = ({ cricket: 'centre', wedding: 'centre', fight: 'indiranagar', tea: 'mgroad', cow: 'koramangala', rally: 'centre' } as const)[kind]
     this.game.jumpTo(area)
     const { place, scenes } = this.game
     let scene = null
@@ -207,7 +207,7 @@ export class Director {
     if (!scene) return false
     const { x, z, heading } = scene.centre
     // From the open side. Scenes at the kerb look at the road, so there the camera stands on the footpath.
-    this.orbit = { x, z, y: groundHeight(x, z), far: { cricket: 11, wedding: 9.5, fight: 6, tea: 6, cow: 6.5 }[kind], angle: heading + (kind === 'wedding' || kind === 'tea' ? Math.PI : 0) }
+    this.orbit = { x, z, y: groundHeight(x, z), far: { cricket: 11, wedding: 9.5, fight: 6, tea: 6, cow: 6.5, rally: 15 }[kind], angle: heading + (kind === 'wedding' || kind === 'tea' ? Math.PI : 0) }
     this.game.stage.walker.x = x + Math.sin(this.orbit.angle) * this.orbit.far
     this.game.stage.walker.z = z + Math.cos(this.orbit.angle) * this.orbit.far
     return true

@@ -107,6 +107,28 @@
     ],
     "end": "m-water"
   },
+  "pg": {
+    "title": "Rent a PG",
+    "goal": "Ask for a room, the food, the advance and the gate time.",
+    "know": [
+      "See the room and the bathroom before you pay.",
+      "Ask what the rent includes: food, WiFi, hot water, laundry.",
+      "The advance is often one or two months of rent. Ask when you get it back.",
+      "Take a receipt for every payment."
+    ],
+    "person": "Vanaja",
+    "job": "PG owner",
+    "woman": true,
+    "place": "pg",
+    "steps": [
+      { "hear": "open-pg", "say": "pg-room-free" },
+      { "hear": "m-pg-sharing", "say": "pg-sharing" },
+      { "hear": "m-pg-rent", "say": "pg-food" },
+      { "hear": "m-pg-food", "say": "advance" },
+      { "hear": "m-pg-advance", "say": "pg-gate" }
+    ],
+    "end": "m-pg-gate"
+  },
   "friend": {
     "title": "Make a friend",
     "goal": "Introduce yourself in Kannada.",

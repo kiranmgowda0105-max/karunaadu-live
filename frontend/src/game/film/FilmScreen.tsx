@@ -6,8 +6,8 @@ import '../city.css'
 import '../../live/live.css'
 import './film.css'
 
-const KEYS: Record<string, Shot> = { Digit1: 'lost', Digit2: 'city', Digit3: 'title', Digit4: 'cricket', Digit5: 'wedding', Digit6: 'fight', Digit7: 'tea', Digit8: 'cow' }
-const SHOTS = [['1', 'Lost at Majestic, 18 seconds'], ['2', 'City tour, 20 seconds'], ['3', 'Title'], ['4', 'Gully cricket'], ['5', 'Wedding'], ['6', 'Traffic argument'], ['7', 'Tea stall gossip'], ['8', 'The cow']]
+const KEYS: Record<string, Shot> = { Digit1: 'lost', Digit2: 'city', Digit3: 'title', Digit4: 'cricket', Digit5: 'wedding', Digit6: 'fight', Digit7: 'tea', Digit8: 'cow', Digit9: 'rally' }
+const SHOTS = [['1', 'Lost at Majestic, 18 seconds'], ['2', 'City tour, 20 seconds'], ['3', 'Title'], ['4', 'Gully cricket'], ['5', 'Wedding'], ['6', 'Traffic argument'], ['7', 'Tea stall gossip'], ['8', 'The cow'], ['9', 'Rajyotsava rally']]
 
 /** Opened only with ?film=1. No menus: the number keys start a shot, and Esc shows this list again. */
 export default function FilmScreen() {

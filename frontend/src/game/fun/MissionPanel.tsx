@@ -13,10 +13,15 @@ export default function MissionPanel({ missions, status, onWay }: { missions: Mi
   const { run, infos } = missions
   if (!run) return <MissionList missions={missions} />
   const info = infos[run.mission]
-  const { title } = titled('missions', run.mission, info)
-  if (run.step.done) return <MissionDone missions={missions} title={title} />
+  const { title, know } = titled('missions', run.mission, info)
+  if (run.step.done) return <MissionDone missions={missions} title={title} know={know} />
   if (missions.talking) return <MissionTalk key={run.step.number} missions={missions} title={title} name={info.person} />
-  return <MissionWay missions={missions} status={status} title={title} name={info.person} onWay={onWay} />
+  return <MissionWay missions={missions} status={status} title={title} name={info.person} know={know} onWay={onWay} />
+}
+
+/** What is good to know before you do this in real life, such as renting a room in a PG. */
+function Know({ list }: { list?: string[] }) {
+  return list && <ul className="mission-know">{list.map((each) => <li key={each}>{each}</li>)}</ul>
 }
 
 function MissionList({ missions: { infos, best, start, toggle, load, busy, problem } }: { missions: Missions }) {
@@ -72,7 +77,7 @@ const RESULTS = { right: 'right', close: 'notYet', wrong: 'tryAgain', picked: 'w
 const WAYS: [Direction, string, string][] = [['dir-left', '⬅', 'Left'], ['dir-straight', '⬆', 'Straight'], ['dir-right', '➡', 'Right']]
 
 /** On the way to the person, or following the directions they gave. */
-function MissionWay({ missions, status, title, name, onWay }: CardProps & { status: Status; onWay?: (way: Direction) => void }) {
+function MissionWay({ missions, status, title, name, know, onWay }: CardProps & { status: Status; know?: string[]; onWay?: (way: Direction) => void }) {
   const t = useText()
   const [hint, setHint] = useState(false)
   const { step } = missions.run!
@@ -104,6 +109,7 @@ function MissionWay({ missions, status, title, name, onWay }: CardProps & { stat
       ) : (
         <p>{distance === 'near' && status.mode === 'driving' ? t('comeCloser', { name }) : `${t('goTo', { name })}${metres ? ` ${metres} m` : ''}`}</p>
       )}
+      <Know list={know} />
       <Feedback missions={missions} />
       <button type="button" className="ride-cancel" onClick={missions.leave}>{t('stopMission')}</button>
     </section>
@@ -174,7 +180,7 @@ function MissionTalk({ missions, title, name }: CardProps) {
   )
 }
 
-function MissionDone({ missions, title }: { missions: Missions; title: string }) {
+function MissionDone({ missions, title, know }: { missions: Missions; title: string; know?: string[] }) {
   const t = useText()
   const { run, best, infos, phrase, start, leave, problem } = missions
   const ids = Object.keys(infos)
@@ -195,6 +201,7 @@ function MissionDone({ missions, title }: { missions: Missions; title: string })
         <button type="button" onClick={() => void start(run!.mission)}>{t('playAgain')}</button>
         <button type="button" onClick={missions.toggle}>{t('freeRoam')}</button>
       </div>
+      <Know list={know} />
       <h3>{t('youLearned')}</h3>
       {run!.learned.map((id) => {
         const line = phrase(id)

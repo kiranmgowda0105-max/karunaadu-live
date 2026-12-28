@@ -7,6 +7,7 @@ import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from
 import type { Point } from './network.ts'
 import { KERB } from './plan.ts'
 import { CARDS, placeOn, type Unit } from '../kit/cards.ts'
+import type { Bunting } from '../culture/flags.ts'
 import { trianglesOf } from './flat.ts'
 import { solidOf } from './solids.ts'
 import { seededRandom } from './textures.ts'
@@ -146,6 +147,9 @@ export class CityKit {
 
   /** Scooters and bikes that a player may take. */
   readonly parked: Parked[] = []
+
+  /** Strings of small flags over the streets. */
+  readonly strings: Bunting[] = []
 
   /** Drawn together with all the others until someone takes it. */
   park(shape: keyof typeof PARKED, x: number, z: number, turn: number) {

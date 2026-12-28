@@ -216,6 +216,7 @@ def railing(m, u0, u1, o, z, kind, paint='iron', h=1.0):
 
 def balcony(m, u0, u1, z, out=1.1, rail='bars', paint='iron', slab='trim', plants=False, thick=.16):
     m.box(u0, u1, 0, out, z - thick, z, slab, 0 if m.lite else .03, 'b')
+    m.spot(u0 + (u1 - u0) * .62, out - .42, z, 'balcony')
     o = out - .07
     railing(m, u0 + .05, u1 - .05, o, z, rail, paint)
     for u in (u0 + .07, u1 - .07):
@@ -247,6 +248,9 @@ def planter(m, u0, u1, o0, o1, z=0, h=.45, paint='brick', colors=('green', 'flow
 def parapet(m, u0, u1, o0, o1, z, h=.95, paint='wall', cap='trim', t=.16):
     """A low wall around a flat roof, with a cap, and the roof floor inside it."""
     m.floor(u0 + t, u1 - t, o0 + t, o1 - t, z + .02, 'roof')
+    if min(u1 - u0, o1 - o0) > 2.8:
+        m.spot(u0 + .5, o1 - .5, z + .02, 'flag')
+        m.spot(u1 - (u1 - u0) * .3, o1 - t - .36, z + .02, 'roof')
     for a0, a1, b0, b1, inner in ((u0, u1, o1 - t, o1, 'b'), (u0, u1, o0, o0 + t, 'f'), (u0, u0 + t, o0 + t, o1 - t, 'r'), (u1 - t, u1, o0 + t, o1 - t, 'l')):
         long = inner in 'bf'
         m.box(a0, a1, b0, b1, z, z + h, paint, skip='td' + ('' if long else 'fb'))

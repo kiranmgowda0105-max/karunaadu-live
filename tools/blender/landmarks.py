@@ -768,6 +768,29 @@ def street_lamp(m):
     m.solid(-.13, .13, -.13, .13, 6)
 
 
+@model('flag-post', 'Flagpole with a painted base', 1.9, 1.9, 1, STREET, 'street')
+def flag_post(m):
+    """The yellow and red flagpoles that stand at street corners all over Karnataka."""
+    yellow, red = tinted('yellow', 0xf7c21c), tinted('red', 0xc9222b)
+    m.solid(-.8, .8, -.8, .8, .5)
+    z = 0
+    for half, h, paint in ((.85, .16, 'granite'), (.68, .2, red), (.52, .2, yellow), (.36, .2, red)):
+        m.box(-half, half, -half, half, z, z + h, paint, .02, 'd')
+        z += h
+    m.box(-.2, .2, -.2, .2, z, z + .62, yellow, .02, 'd')
+    m.box(-.24, .24, -.24, .24, z + .62, z + .7, red, .015)
+    m.round(0, 0, z + .7, z + 1.0, .075, 'steel', 10, r2=.05)
+    m.round(0, 0, z + 1.0, 7.3, .045, 'white metal', 8, r2=.03)
+    m.dome(0, 0, 7.36, .085, .085, 'copper', 10, 3)
+    m.round(0, 0, 7.29, 7.36, .035, 'copper', 8, r2=.085)
+    if not m.far:
+        for turn in (0, 90, 180, 270):  # A yellow band on the lowest step, and a rope hook
+            with m.at(0, 0, 0, turn):
+                m.box(-.5, .5, .68, .69, .21, .31, yellow, skip='b')
+        m.box(.05, .11, -.02, .02, 2.3, 2.34, 'steel')
+    m.spot(0, 0, 7.18, 'flag')
+
+
 @model('street-bench', 'Bench', 2, 1, 1, STREET, 'street')
 def street_bench(m):
     n = 1 if m.far else 4

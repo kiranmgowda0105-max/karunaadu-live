@@ -60,6 +60,7 @@ class Shape:
         self.points, self.normals, self.uvs, self.kinds, self.colors, self.index = [], [], [], [], [], []
         self.frames = [(0.0, 0.0, 0.0, 1.0, 0.0)]
         self.signs, self.shops, self.plants, self.solids = [], [], [], []
+        self.spots = []  # Where someone may stand on a balcony or a roof, and where a flag may fly.
         self.walls = []  # Solid lines, for buildings that are not boxes.
         self.parts = []  # Every box and pillar, so that what you see is also what you bump into.
 
@@ -248,6 +249,12 @@ class Shape:
         """Where a shopkeeper stands."""
         x, y, _ = self.place((u, o, 0))
         self.shops.append({'x': x, 'z': -y, 'turn': self.heading(), 'w': w, 'trade': trade})
+
+    def spot(self, u, o, z, kind):
+        """kind: balcony or roof for a person, flag for a flagpole."""
+        x, y, up = self.place((u, o, z))
+        if not self.far:
+            self.spots.append({'x': x, 'y': up, 'z': -y, 'turn': self.heading(), 'kind': kind})
 
     def solid(self, u0, u1, o0, o1, height=20.0):
         """A box you can't walk or drive through."""

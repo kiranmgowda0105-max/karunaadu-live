@@ -1,4 +1,4 @@
-import { CAFE_SIGNS, APARTMENT_SIGNS, BUS_SIGN, CHURCH_SIGN, CLINIC_SIGNS, HOTEL_SIGNS, LAKE_SIGN, MARKET_SIGN, METRO_SIGN, OFFICE_SIGNS, RAIL_SIGN, SCHOOL_SIGN, SHOPS, STADIUM_SIGN, TEMPLE_SIGN, VIDHANA_SIGN, type Trade } from '../buildings/names.ts'
+import { CAFE_SIGNS, APARTMENT_SIGNS, BUS_SIGN, CHURCH_SIGN, CLINIC_SIGNS, HOTEL_SIGNS, LAKE_SIGN, MARKET_SIGN, METRO_SIGN, OFFICE_SIGNS, RAIL_SIGN, SCHOOL_SIGN, PG_NOTICES, PG_SIGNS, SHOPS, STADIUM_SIGN, TEMPLE_SIGN, VIDHANA_SIGN, type Trade } from '../buildings/names.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import type { SignText } from '../signs.ts'
 import type { CityKit } from '../world/kit.ts'
@@ -8,7 +8,7 @@ import { CARDS, placeOn, type Unit } from './cards.ts'
 const LEAVES: Record<string, number[]> = { green: [0x5f7c44, 0x6a8648, 0x567444], flower: [0xd9577a, 0xe2653a, 0xf08fb0, 0xf2c14e], yellow: [0xf2c14e, 0xe8a33d], palm: [0x7da653] }
 const NAMES: Record<string, SignText[]> = {
   cafe: CAFE_SIGNS, flats: APARTMENT_SIGNS, hotel: HOTEL_SIGNS, lodge: HOTEL_SIGNS, office: OFFICE_SIGNS, school: [SCHOOL_SIGN], market: [MARKET_SIGN], clinic: CLINIC_SIGNS,
-  metro: [METRO_SIGN], stadium: [STADIUM_SIGN], lake: [LAKE_SIGN], bus: [BUS_SIGN], temple: [TEMPLE_SIGN], church: [CHURCH_SIGN], vidhana: [VIDHANA_SIGN],
+  metro: [METRO_SIGN], stadium: [STADIUM_SIGN], lake: [LAKE_SIGN], bus: [BUS_SIGN], temple: [TEMPLE_SIGN], church: [CHURCH_SIGN], vidhana: [VIDHANA_SIGN], pg: PG_SIGNS,
 }
 /** Boards come in a few shapes, so the same words can share one picture. */
 const SHAPES = [2.2, 4.4]
@@ -45,6 +45,11 @@ export function stand(kit: CityKit, unit: Unit, counters: Counter[]) {
     kit.sign(text, px, KERB - 0.02 + sign.y * sy, pz, Math.min(w, h * shape), Math.min(h, w / shape), unit.turn + sign.turn)
   }
   for (const shop of card.shops) {
+    if (shop.trade === 'pg') {
+      const [x, z] = placeOn(unit, shop.x, shop.z)
+      counters.push({ x, z, turn: unit.turn + shop.turn, trade: 'pg' })
+      continue
+    }
     const board = boards.filter((sign) => sign.kind === 'shop' && !sign.used).sort((a, b) => Math.hypot(a.x - shop.x, a.z - shop.z) - Math.hypot(b.x - shop.x, b.z - shop.z))[0]
     let choice = SHOPS.find(({ trade }) => trade === shop.trade)
     if (!choice) {
@@ -59,6 +64,7 @@ export function stand(kit: CityKit, unit: Unit, counters: Counter[]) {
     counters.push({ x, z, turn: Math.atan2(Math.sin(shop.turn) * c + Math.cos(shop.turn) * s, Math.cos(shop.turn) * c - Math.sin(shop.turn) * s), trade: choice.trade })
   }
   for (const board of boards) if (!board.used && board.kind === 'shop') write(board, kit.pick(kit.pick(SHOPS).signs))
+  boards.filter((sign) => sign.kind === 'info').forEach((sign, i) => write(sign, PG_NOTICES[i % PG_NOTICES.length]))
   const first = unit.card.split('-')[0]
   const names = first === 'station' ? [stationName(unit)] : NAMES[first]
   if (names) {

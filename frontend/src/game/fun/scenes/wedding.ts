@@ -9,6 +9,8 @@ const KEEP_AWAY = 130
 const WORSHIP = PATCHES.flatMap((patch) => patch.buildings)
   .filter(({ kind }) => ['hindu', 'christian', 'muslim', 'jain', 'sikh', 'buddhist'].includes(kind))
   .map(({ outline }) => outline[0])
+/** Drums stay away from places of prayer. */
+export const nearWorship = (at: { x: number; z: number }) => WORSHIP.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < KEEP_AWAY)
 /** Our own dance tune in five notes. 0 is a rest. Each number counts steps of the scale from a low A. */
 const TUNE = [5, 0, 5, 6, 7, 6, 5, 3, 4, 0, 4, 5, 3, 0, 0, 0, 3, 0, 4, 5, 7, 8, 7, 5, 6, 5, 3, 4, 5, 0, 0, 0]
 const SCALE = [0, 330, 370, 415, 494, 554, 659, 740, 831]
@@ -23,7 +25,7 @@ export class Wedding extends Scene {
   private beat = 0
 
   open(player: Player, suits: (at: { x: number; z: number }) => boolean) {
-    const quiet = (at: { x: number; z: number }) => suits(at) && !WORSHIP.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < KEEP_AWAY)
+    const quiet = (at: { x: number; z: number }) => suits(at) && !nearWorship(at)
     // The open side looks at the player.
     if (!this.findGround(player, { ahead: 11, behind: 4.4, right: 4 }, quiet, (angle) => angle)) return false
     const { high } = this.parts

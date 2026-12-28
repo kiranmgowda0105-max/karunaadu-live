@@ -3,7 +3,10 @@
 All places are written as in the game: x to the right, y up, z to the back (the front looks to -z), in metres.
 Each part goes into a group ('body', 'fork', 'wheel', 'glass', 'head', 'brake'), because groups move or shine on their own.
 """
+import json
 import math
+import os
+import time
 
 import bmesh
 import bpy
@@ -21,6 +24,8 @@ LOOKS = {
     'glass': (0x9fc0cc, .05, .2), 'lens': (0xf3efe2, .08, .1), 'amber': (0xf08a1c, .15, .0), 'redlens': (0x9c1712, .15, .0), 'reflector': (0xc8281c, .25, .0),
     'lamp': (0xfff2cc, .3, .0), 'stop': (0xff2a18, .3, .0), 'digits': (0xff5a2a, .3, .0), 'greenlamp': (0x7dffb0, .3, .0), 'blink': (0xffa21e, .3, .0),
     'tomato': (0xc8372a, .4, .0), 'orange': (0xe47a26, .5, .0), 'lime': (0x6fa03e, .5, .0), 'onion': (0x9a4a68, .5, .0), 'bus seat': (0x2f6f8f, .7, .0),
+    'flag yellow': (0xf9c21a, .62, .0), 'flag red': (0xc8202b, .62, .0), 'gold': (0xd9a03a, .3, .8), 'marigold': (0xf07f16, .85, .0), 'marigold yellow': (0xf8c02c, .85, .0),
+    'leaf': (0x4d8a37, .7, .0), 'stem': (0x9dbb62, .7, .0), 'carpet': (0xa31c2e, .9, .0), 'silk': (0xf4e6c4, .55, .0), 'skin': (0xe9d6ae, .7, .0), 'drumwood': (0x7d3f1f, .5, .0), 'rope': (0xe6dcc0, .9, .0),
 }
 NAMES = list(LOOKS)
 SHINES = ('lamp', 'digits', 'greenlamp')  # These give light
@@ -430,3 +435,33 @@ class Forge:
                     seen[i] = memory[key]
             out[group] = keep, seen, index
         return out
+
+
+def write(folder, name, make, moving, versions=('near', 'far', 'tiny')):
+    """Builds one model in all its versions, and writes the numbers for pack-vehicles.mjs."""
+    start = time.time()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    blob, info, counts = b'', {'looks': [[c, r, m, look in SHINES] for look, (c, r, m) in LOOKS.items()], 'groups': {}}, []
+    for version in versions:
+        f = Forge(version)
+        make(f)
+        total = 0
+        for group, (keep, seen, index) in f.finish(moving).items():
+            kind = keep[:, 6]
+            lanes = {
+                'position': np.stack([keep[:, 0], keep[:, 2], -keep[:, 1]], 1).astype('<i2'), 'normal': np.stack([keep[:, 3], keep[:, 5], -keep[:, 4]], 1).astype('i1'),
+                'kind': np.stack([kind, np.round(seen * 255)], 1).astype('u1'), 'index': index.astype('<u4').ravel(),
+            }
+            where = {}
+            for lane, values in lanes.items():
+                where[lane] = [len(blob), len(values)]
+                data = values.tobytes()
+                blob += data + b'\0' * (-len(data) % 4)
+            info['groups'][f"{group}:{version}"] = where
+            total += len(index)
+        counts.append(total)
+    with open(os.path.join(folder, name + '.bin'), 'wb') as out:
+        out.write(blob)
+    with open(os.path.join(folder, name + '.json'), 'w') as out:
+        json.dump(info, out)
+    print(f"VEHICLE {name}: {', '.join(f'{v} {c}' for v, c in zip(versions, counts))} triangles, {time.time() - start:.0f} s")

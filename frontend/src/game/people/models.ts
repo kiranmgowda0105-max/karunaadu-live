@@ -176,7 +176,7 @@ const LEAN = 0.2
  * Bends an arm or a leg so that its end is at the target. The two bones and the way to the target are the
  * three sides of a triangle, so there is one place for the elbow or knee on the side that it should point to.
  */
-function bend(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, side: THREE.Vector3) {
+export function bend(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, side: THREE.Vector3) {
   const [top, middle, bottom] = [upper, lower, end].map((bone) => bone.getWorldPosition(new THREE.Vector3()))
   const [a, b] = [top.distanceTo(middle), middle.distanceTo(bottom)]
   const line = target.clone().sub(top)
@@ -203,6 +203,54 @@ function closeHand(p: THREE.Vector3, n: THREE.Vector3, wrist: THREE.Vector3) {
   n.set(n.x, n.y * cos + n.z * sin, n.z * cos - n.y * sin)
 }
 
+/** The middle of a handle in a closed hand, seen from the hand bone, in the model's centimetres. In the right hand it points along z, in the left hand the other way. */
+export const HANDLE = new THREE.Vector3(8, 3.4, 0)
+const closedHands = { right: new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>(), both: new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>() }
+
+/** The same body with its right hand, or both hands, closed around a handle. Made once for each model. */
+export function withClosedHand(mesh: THREE.SkinnedMesh, from: THREE.BufferGeometry, which: 'right' | 'both'): THREE.BufferGeometry {
+  let closed = closedHands[which].get(from)
+  if (closed) return closed
+  closed = from.clone()
+  closed.userData.shared = true
+  const hands = (which === 'both' ? ['L', 'R'] : ['R']).map((side) => {
+    const hand = mesh.skeleton.bones.findIndex((bone) => new RegExp(`${side}[_ ]Hand$`).test(bone.name))
+    const inward = mesh.skeleton.boneInverses[hand].clone().multiply(mesh.bindMatrix)
+    return { hand, inward, outward: inward.clone().invert() }
+  })
+  const [joints, weights] = [from.getAttribute('skinIndex'), from.getAttribute('skinWeight')]
+  const [position, normal] = [from.getAttribute('position'), from.getAttribute('normal')]
+  const [places, normals] = [new Float32Array(position.count * 3), new Float32Array(position.count * 3)]
+  const [p, n] = [new THREE.Vector3(), new THREE.Vector3()]
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    n.fromBufferAttribute(normal, i)
+    for (const { hand, inward, outward } of hands) {
+      let share = 0
+      for (let k = 0; k < 4; k++) if (joints.getComponent(i, k) === hand) share += weights.getComponent(i, k)
+      if (share <= 0.5) continue
+      p.applyMatrix4(inward)
+      const past = p.x - HANDLE.x
+      if (past > 0) {
+        n.transformDirection(inward)
+        // Roll the fingers around the handle. They never go inside it.
+        const out = Math.max(1.3, HANDLE.y - p.y)
+        const angle = Math.min(past / 2.6, 3.9)
+        const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
+        p.set(HANDLE.x + out * sin, HANDLE.y - out * cos, p.z)
+        n.set(n.x * cos - n.y * sin, n.x * sin + n.y * cos, n.z).transformDirection(outward)
+      }
+      p.applyMatrix4(outward)
+    }
+    p.toArray(places, i * 3)
+    n.toArray(normals, i * 3)
+  }
+  closed.setAttribute('position', new THREE.BufferAttribute(places, 3))
+  closed.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
+  closedHands[which].set(from, closed)
+  return closed
+}
+
 /** Turns a bone until its child points at the target. */
 function point(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3) {
   const from = bone.getWorldPosition(new THREE.Vector3())
@@ -211,7 +259,7 @@ function point(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector
 }
 
 /** Turns a bone as seen from the outside. */
-function turnBy(bone: THREE.Object3D, turn: THREE.Quaternion) {
+export function turnBy(bone: THREE.Object3D, turn: THREE.Quaternion) {
   const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion())
   bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent))
   bone.updateMatrixWorld(true)

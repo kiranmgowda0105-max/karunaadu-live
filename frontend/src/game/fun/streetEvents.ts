@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import type { Crowd } from '../people/crowd.ts'
 import type { Sound } from '../sound.ts'
 import { Rain } from './rain.ts'
 
@@ -12,15 +11,13 @@ export class StreetEvents {
   readonly group = new THREE.Group()
   readonly rain: Rain
   current: EventKind | null = null
-  private readonly crowd: Crowd
   private readonly sound: Sound
   private left = 0
   private wait = 120
   /** Off while a film is recorded. */
   automatic = true
 
-  constructor(crowd: Crowd, sound: Sound, high: boolean) {
-    this.crowd = crowd
+  constructor(sound: Sound, high: boolean) {
     this.sound = sound
     this.rain = new Rain(high ? 1100 : 450, high ? 24 : 9)
     this.group.add(this.rain.group)
@@ -28,7 +25,7 @@ export class StreetEvents {
 
   /** quiet means the player is talking to someone, so nothing new starts. */
   update(dt: number, quiet: boolean) {
-    this.rain.update(dt, this.crowd.members)
+    this.rain.update(dt)
     this.sound.rain(this.rain.share)
     if (this.current) {
       this.left -= dt

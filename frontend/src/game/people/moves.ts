@@ -3,6 +3,7 @@
 
 export type Direction = [x: number, y: number, z: number]
 type Arm = { upper: Direction; fore: Direction }
+export type Grip = (hand: Direction) => Direction
 export type Move = {
   left?: Arm
   right?: Arm
@@ -14,8 +15,14 @@ export type Move = {
   lift?: number
   /** Where the bat in the hands points. */
   tool?: Direction
+  /** Closed hands. Each one gets the place of the hand, in metres from the feet, and says where the thing in it points. */
+  grip?: { left?: Grip; right?: Grip }
 }
 
+/** How fast the dancers and drummers sway, in radians a second. The drums of the scenes keep the same time. */
+export const DANCE_BEAT = 5.2
+/** Where the drum hangs: metres in front of the body, above the feet, and from its middle to a skin. */
+export const DRUM = { ahead: 0.37, high: 1, skin: 0.27 }
 const BAT_TURN = -1.15
 export const SWING_SECONDS = 0.36
 export const BOWL_SECONDS = 0.55
@@ -32,10 +39,28 @@ const through = (a: Direction, b: Direction, c: Direction, share: number): Direc
 /** t is how many seconds the person has been doing this. */
 export const MOVES = {
   dance(t: number): Move {
-    const beat = Math.sin(t * 5.2)
+    const beat = Math.sin(t * DANCE_BEAT)
     const arm = (up: number): Arm => ({ upper: [0.75, 0.1 + up * 0.5, -0.3], fore: [0.1 + up * 0.3, 0.9, -0.35 + up * 0.3] })
     const left = arm(-beat)
     return { right: arm(beat), left: { upper: mirror(left.upper), fore: mirror(left.fore) }, lift: Math.abs(beat) * 0.07, turn: Math.sin(t * 1.3) * 0.8, head: beat * 0.2 }
+  },
+  /** Dollu Kunitha: a big drum on the belly, a stick in each hand, and a hop on every beat. */
+  drum(t: number): Move {
+    const hit = Math.sin(t * DANCE_BEAT * 2)
+    const arm = (up: number): Arm => ({ upper: [0.8, -0.55, -0.1], fore: [0.3, 0.05 + Math.max(0, up) * 0.75, -0.85] })
+    // The stick touches the middle of the skin and then swings up again.
+    const stick = (side: number, up: number): Grip => ([x, y, z]) => [side * DRUM.skin - x, DRUM.high - y + Math.max(0, up) * 0.3, -DRUM.ahead - z]
+    const left = arm(-hit)
+    return { right: arm(hit), left: { upper: mirror(left.upper), fore: mirror(left.fore) }, grip: { right: stick(1, hit), left: stick(-1, -hit) }, lift: Math.abs(Math.sin(t * DANCE_BEAT)) * 0.09, turn: Math.sin(t * 0.9) * 0.4, head: Math.sin(t * DANCE_BEAT) * 0.15 }
+  },
+  /** Holds a flag up high and waves it from side to side. */
+  flag(t: number): Move {
+    const sway = Math.sin(t * 2.4)
+    return { right: { upper: [0.4 + sway * 0.1, -0.1, -0.85], fore: [0.02 + sway * 0.25, 0.75, -0.6] }, grip: { right: () => [sway * 0.3, 1, -0.2] } }
+  },
+  /** Carries one end of a cloth with words on it, on a pole. */
+  banner(): Move {
+    return { right: { upper: [0.14, -0.88, -0.36], fore: [-0.08, 0.3, -0.9] }, grip: { right: () => [0, 1, 0] } }
   },
   cheer(t: number): Move {
     const shake = Math.sin(t * 11) * 0.18

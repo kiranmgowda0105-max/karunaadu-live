@@ -59,6 +59,7 @@ const VIEWS: Record<VehicleKind, View> = {
 const WALK_VIEW: View = { back: 3.8, up: 2.1, lookUp: 1.45 }
 const GET_OUT_SPEED = 1.5
 const LEARN_DISTANCE = 3.2
+const jobOf = (me: Member) => (me.trade === 'pg' ? 'PG owner' : JOBS[me.character.role])
 const JOBS: Record<Member['character']['role'], string> = {
   boy: 'student', girl: 'student', uncle: 'neighbour', aunty: 'neighbour', student: 'student', office: 'office worker', elder: 'elder', shop: 'shopkeeper',
 }
@@ -68,7 +69,7 @@ const DRY = new THREE.Color(FOG_COLOR)
 const WET = new THREE.Color(0x8f969c)
 
 export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
-type Controls = DriveInput & { run: boolean }
+type Controls = DriveInput & { run: boolean; fast: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { driving: string | null; walker: Walker; vehicles: Claim[] }
 /** What the page needs to know to show the right buttons. */
@@ -93,7 +94,7 @@ const STEADY_GAP = 26
 
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
-  private readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false }
+  private readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false, fast: false }
 
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene = new THREE.Scene()
@@ -160,7 +161,7 @@ export class CityGame {
     this.traffic = new Traffic(this.quality.traffic)
     this.crowd = new Crowd(this.quality.people, this.city.counters, this.city.hangouts, this.floorAt)
     this.animals = new Animals(this.quality.dogs, this.quality.cows)
-    this.events = new StreetEvents(this.crowd, this.sound, quality === 'high')
+    this.events = new StreetEvents(this.sound, quality === 'high')
     this.voices = new StreetVoices(this.crowd, this.sound)
     this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
     this.mission = new MissionStage(this.crowd, this.city)
@@ -415,8 +416,18 @@ export class CityGame {
 
   /** The phone joystick. Each value is from -1 to 1. */
   setWalk(right: number, forward: number) {
-    this.input.steer = -right
-    this.input.throttle = forward
+    // Pushed to the edge it is a fast walk. Before that, a normal one.
+    const far = Math.hypot(right, forward)
+    const fast = far > 0.92
+    const more = fast ? 1 / far : Math.min(1.25, 1 / Math.max(far, 0.01))
+    this.input.fast = fast
+    this.input.steer = -right * more
+    this.input.throttle = forward * more
+  }
+
+  /** The C key: changes between a normal and a fast walk. */
+  toggleFast() {
+    if (!this.vehicle) this.input.fast = !this.input.fast
   }
 
   /** Dragging with the mouse or a finger looks around. */
@@ -453,7 +464,7 @@ export class CityGame {
   private startLesson(member: Member) {
     const { id, character, trade } = member
     const situation = trade ?? TOPICS[character.role] ?? 'chat'
-    this.lesson = { id, name: character.name, job: JOBS[character.role], woman: character.look.female === true, situation }
+    this.lesson = { id, name: character.name, job: jobOf(member), woman: character.look.female === true, situation }
     this.crowd.held = id
     this.sound.setQuiet(true)
     const { walker } = this
@@ -528,7 +539,7 @@ export class CityGame {
     }
     if (this.film?.silent) return list
     const tag = (id: string, me: Member, button: string | null, line: Phrase | null = null) => list.push({
-      id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : JOBS[me.character.role]}`, button,
+      id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : jobOf(me)}`, button,
       place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '', phrase: line,
     })
     const { stage, person } = this.ride
@@ -589,6 +600,7 @@ export class CityGame {
     this.sound.close()
     this.renderer.setAnimationLoop(null)
     this.resizeWatcher.disconnect()
+    this.city.life.stop()
     freeMemory(this.scene)
     this.renderer.dispose()
     this.renderer.forceContextLoss()
@@ -654,7 +666,7 @@ export class CityGame {
     if (ready && !this.vehicle) return this.getIn(ready)
     const things: Thing[] = this.vehicle ? thingsOf(this.vehicle) : [{ x, z, r: 0.5 }]
     things.push(...this.crowd.onRoad(), ...this.animals.things())
-    this.traffic.update(dt, things, this.garage.things(this.vehicle), x, z, heading)
+    this.traffic.update(dt, things, [...this.garage.things(this.vehicle), ...this.scenes.things()], x, z, heading)
     const heavies = this.traffic.heavies()
     if (this.vehicle) {
       const { car, kind } = this.vehicle
@@ -691,7 +703,7 @@ export class CityGame {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
       const solids = this.solidsNear(walker.x, walker.z)
-      const wish = { forward: input.throttle, right: -input.steer, run: input.run }
+      const wish = { forward: input.throttle, right: -input.steer, run: input.run, fast: input.fast }
       const inside = walk(walker, wish, this.follow.yaw, solids, STEP, groundHeight)
       this.checkStuck(walker, input.throttle !== 0 || input.steer !== 0, inside, solids)
     }
@@ -796,10 +808,17 @@ export class CityGame {
     this.backdrop.group.position.set(at.x, 0, at.z)
     this.city.load(at.x, at.z, 4)
     this.city.showNear(at.x, at.z, this.quality.view, this.follow.camera)
+    this.city.life.update(dt, at.x, at.z, this.quality.view)
     this.others.update(dt, this.floorAt, this.quality.view, at)
     const top = driving ? VEHICLES[kind].height + 0.5 : 2.05
     const { clientWidth, clientHeight } = this.container
     this.overhead.update(this.others.places, this.guests(), { ...at, y: this.height, top }, this.follow.camera, clientWidth, clientHeight)
+    // Players come first, because there are only so many umbrellas.
+    this.events.rain.cover([
+      { person: this.person, wants: !driving && !this.scenes.batting && !this.film },
+      ...this.others.people.map((person) => ({ person, wants: true })),
+      ...this.crowd.members.map((me) => ({ person: me.person, wants: me.job === 'walk' })),
+    ])
     this.page.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
     this.sound.drive(kind, driving ? speedShare : 0, vehicle?.car.pedal ?? 0, driving)

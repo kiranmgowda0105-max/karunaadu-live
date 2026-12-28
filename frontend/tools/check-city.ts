@@ -195,7 +195,8 @@ function check(patch: (typeof PATCHES)[number]) {
   }
   for (const { kind, x, z } of hangouts) {
     if (roadGap(x, z) < 0) say('people on a road', x, z, kind)
-    if (nearHouses.at(x, z).some((each) => each.holds(x, z))) say('people in a building', x, z, kind)
+    // The friends of a PG stand on its own plot, in front of the door.
+    if (kind === 'pg' ? kit.blocked(x, z, 0.4) : nearHouses.at(x, z).some((each) => each.holds(x, z))) say('people in a building', x, z, kind)
   }
 
   // 5. Drawn at body height, big enough to bump into, but not solid

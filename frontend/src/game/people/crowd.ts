@@ -357,19 +357,22 @@ export class Crowd {
     const unseen = (at: { x: number; z: number }) =>
       this.first || gap(at) > 70 || (gap(at) > 12 && (at.x - player.x) * -Math.sin(player.heading) + (at.z - player.z) * -Math.cos(player.heading) < 0)
 
+    // The owner of a PG comes first, because there are only a few of them and people go there to ask for a room.
+    const wait = (counter: Counter) => gap(counter) - (counter.trade === 'pg' ? 30 : 0)
     const free = this.counters
       .filter((counter) => gap(counter) < 95 && counter !== this.reserved && ![...this.keepers.values()].includes(counter))
-      .sort((a, b) => gap(a) - gap(b))
+      .sort((a, b) => wait(a) - wait(b))
     for (const me of this.members) {
       if (me.job !== 'shop' || me.id === this.held) continue
       const mine = this.keepers.get(me)
-      const next = free[0]
-      if (mine && (gap(mine) < 45 || !next || gap(next) > gap(mine) - 20)) continue
-      if (!next || !(unseen(next) || gap(next) > 40)) {
+      // A shop in plain sight has to wait. The others do not wait for it.
+      const next = free.find((counter) => unseen(counter) || gap(counter) > 40)
+      if (mine && (gap(mine) < 45 || !next || wait(next) > gap(mine) - 20)) continue
+      if (!next) {
         if (mine && gap(mine) > FORGET) me.hidden = true
         continue
       }
-      free.shift()
+      free.splice(free.indexOf(next), 1)
       this.keepers.set(me, next)
       this.put(me, next.x, next.z, next.turn + Math.PI, 'serve')
       me.trade = next.trade

@@ -167,6 +167,18 @@
       "water-when"
     ]
   },
+  "pg": {
+    "title": "Rent a PG",
+    "who": "newcomer",
+    "goal": "Ask for a room, the rent, the food and the advance",
+    "scene": "You own a PG, a house where students and office workers rent a bed, and you sit at the desk in the hall. Two people in a room pay 8000 rupees each a month, a single room is 14000. Food three times a day, WiFi and hot water are included. The advance is one month of rent and is given back when they leave. The gate closes at half past ten at night. You are friendly like an aunt or uncle, and proud of your food. Never ask for a real phone number, address or ID number.",
+    "opening": "open-pg",
+    "tips": [
+      "pg-room-free",
+      "pg-food",
+      "pg-gate"
+    ]
+  },
   "office": {
     "title": "Talk to a colleague",
     "who": "office worker",

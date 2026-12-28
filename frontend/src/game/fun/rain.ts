@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import type { Member } from '../people/crowd.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Person } from '../person.ts'
 
 const BOX = new THREE.Vector3(30, 16, 30)
-const PAINTS = [0x2b2a33, 0xc8402f, 0x2f7d8a, 0xe2a05a, 0x5a4a8a]
+const COLORS = [0x2b2a33, 0xc8402f, 0x2f7d8a, 0xe2a05a, 0x5a4a8a].map((paint) => new THREE.Color(paint))
 
 /** A sudden shower. The drops live in a box around the camera and are moved by the graphics card. */
 export class Rain {
@@ -47,32 +48,70 @@ export class Rain {
         void main() { gl_FragColor = vec4(0.82, 0.87, 0.95, 0.34 * share); }`,
     }))
     this.drops.frustumCulled = false
-    const cloth = new THREE.ConeGeometry(0.62, 0.3, 9, 1, true)
-    this.umbrellas = new THREE.InstancedMesh(cloth, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, flatShading: true }), people)
+    this.umbrellas = new THREE.InstancedMesh(makeUmbrella(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true }), people)
+    this.umbrellas.castShadow = true
     this.umbrellas.frustumCulled = false
-    PAINTS.forEach((paint, i) => {
-      for (let n = i; n < people; n += PAINTS.length) this.umbrellas.setColorAt(n, new THREE.Color(paint))
-    })
+    for (let n = 0; n < people; n++) this.umbrellas.setColorAt(n, COLORS[0])
     this.group.add(this.drops, this.umbrellas)
     this.group.visible = false
   }
 
-  update(dt: number, people: Member[]) {
+  update(dt: number) {
     this.share = Math.max(0, Math.min(1, this.share + (this.on ? dt / 4 : -dt / 6)))
     this.group.visible = this.share > 0
     if (!this.group.visible) return
     const { uniforms } = this.drops.material
     uniforms.time.value = (uniforms.time.value + dt) % 1000
     uniforms.share.value = this.share
-    // People open umbrellas when it really rains.
-    const matrix = new THREE.Matrix4()
+  }
+
+  /** People open umbrellas when it really rains, and hold them in their right hand. Call this after everyone has moved. */
+  cover(people: { person: Person; wants: boolean }[]) {
+    const wet = this.share > 0.45
+    if (!wet && !this.umbrellas.count) return
     let count = 0
-    if (this.share > 0.45) for (const me of people) {
-      if (!me.person.root.visible || me.job !== 'walk' || count >= this.umbrellas.instanceMatrix.count) continue
-      const tall = (me.character.look.height ?? 1) * 1.72
-      this.umbrellas.setMatrixAt(count++, matrix.makeTranslation(me.x, me.height + tall + 0.24, me.z))
+    for (const { person, wants } of people) {
+      const holds = wet && wants && person.root.visible && count < this.umbrellas.instanceMatrix.count
+      person.umbrella = holds
+      const place = holds && person.umbrellaPlace()
+      if (!place) continue
+      this.umbrellas.setMatrixAt(count, place)
+      this.umbrellas.setColorAt(count++, COLORS[person.choice % COLORS.length])
     }
     this.umbrellas.count = count
     this.umbrellas.instanceMatrix.needsUpdate = true
+    this.umbrellas.instanceColor!.needsUpdate = true
   }
+}
+
+/** Curved cloth on eight ribs, a thin steel shaft and a dark handle. The hand holds it at 0, 0, 0. */
+function makeUmbrella() {
+  const [ribs, rings, reach, top] = [8, 4, 0.56, 0.86]
+  const cloth: THREE.Vector3[] = []
+  const spot = (ring: number, i: number) => {
+    const out = ring / rings
+    // Between two ribs the edge is pulled in a little.
+    const r = reach * out * (i % 2 ? 0.93 : 1)
+    const angle = (i / (ribs * 2)) * Math.PI * 2
+    return new THREE.Vector3(Math.cos(angle) * r, top - 0.24 * out ** 2 + (i % 2 ? 0.02 * out : 0), Math.sin(angle) * r)
+  }
+  for (let ring = 0; ring < rings; ring++) for (let i = 0; i < ribs * 2; i++) {
+    const [a, b, c, d] = [spot(ring, i), spot(ring, i + 1), spot(ring + 1, i + 1), spot(ring + 1, i)]
+    if (ring) cloth.push(a, b, c)
+    cloth.push(a, c, d)
+  }
+  const paint = (shape: THREE.BufferGeometry, color: number) => {
+    const plain = shape.index ? shape.toNonIndexed() : shape
+    plain.deleteAttribute('uv')
+    const { r, g, b } = new THREE.Color(color)
+    const colors = new Float32Array(plain.getAttribute('position').count * 3).map((_, i) => [r, g, b][i % 3])
+    return plain.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  }
+  const canopy = new THREE.BufferGeometry().setFromPoints(cloth)
+  canopy.computeVertexNormals()
+  return mergeGeometries([
+    paint(canopy, 0xffffff),
+    paint(new THREE.CylinderGeometry(0.007, 0.007, top + 0.06, 6).translate(0, top / 2 + 0.03, 0), 0x9a9da2),
+    paint(new THREE.CylinderGeometry(0.012, 0.014, 0.2, 8).translate(0, -0.02, 0), 0x2a211c),
+  ])
 }

@@ -158,6 +158,20 @@
     "tea-rent": {"kannada": "ಬಾಡಿಗೆ ಮತ್ತೆ ಜಾಸ್ತಿ ಆಯ್ತಂತೆ!", "say": "Baadige matte jaasti aaytante!", "english": "They say the rent went up again!", "who": "people at the tea stall", "checked": "no"},
     "tea-really": {"kannada": "ಹೌದಾ? ನಿಜಾನಾ?", "say": "Houdaa? Nijaanaa?", "english": "Is that so? Really?", "who": "people at the tea stall", "voice": "man", "checked": "no"},
     "cow-move": {"kannada": "ಸ್ವಲ್ಪ ಪಕ್ಕಕ್ಕೆ ಹೋಗಮ್ಮಾ", "say": "Swalpa pakkakke hogamma", "english": "Move aside a little, dear", "who": "someone talking to a cow", "checked": "no"},
-    "cow-no": {"kannada": "ಅದು ಏಳೋದೇ ಇಲ್ಲ ಗುರು!", "say": "Adu elode illa guru!", "english": "It just won't move, dude!", "who": "a driver who waits", "voice": "man", "checked": "no"}
+    "cow-no": {"kannada": "ಅದು ಏಳೋದೇ ಇಲ್ಲ ಗುರು!", "say": "Adu elode illa guru!", "english": "It just won't move, dude!", "who": "a driver who waits", "voice": "man", "checked": "no"},
+    "open-pg": {"kannada": "ಬನ್ನಿ, ಪಿಜಿ ಬೇಕಾ?", "say": "Banni, PG beka?", "english": "Come in, are you looking for a PG?", "who": "the person of a mission", "checked": "no"},
+    "pg-room-free": {"kannada": "ರೂಮ್ ಖಾಲಿ ಇದ್ಯಾ?", "say": "Room khaali idya?", "english": "Is a room free?", "who": "you", "checked": "no"},
+    "m-pg-sharing": {"kannada": "ಇದೆ. ಸಿಂಗಲ್ ಬೇಕಾ, ಶೇರಿಂಗ್ ಬೇಕಾ?", "say": "Ide. Single beka, sharing beka?", "english": "Yes. Do you want a single or a shared room?", "who": "the person of a mission", "checked": "no"},
+    "pg-sharing": {"kannada": "ಇಬ್ಬರ ಶೇರಿಂಗ್ ಸಾಕು", "say": "Ibbara sharing saaku", "english": "Sharing with one more person is fine", "who": "you", "checked": "no"},
+    "m-pg-rent": {"kannada": "ಸರಿ. ತಿಂಗಳಿಗೆ ಎಂಟು ಸಾವಿರ", "say": "Sari. Tingalige entu saavira", "english": "All right. Eight thousand a month", "who": "the person of a mission", "checked": "no"},
+    "pg-food": {"kannada": "ಊಟ ಸೇರಿದ್ಯಾ?", "say": "Oota seridya?", "english": "Is food included?", "who": "you", "checked": "no"},
+    "m-pg-food": {"kannada": "ಹೌದು, ಊಟ, ವೈಫೈ ಎಲ್ಲಾ ಸೇರಿದೆ", "say": "Haudu, oota, WiFi ella seride", "english": "Yes, food and WiFi are all included", "who": "the person of a mission", "checked": "no"},
+    "m-pg-advance": {"kannada": "ಒಂದು ತಿಂಗಳ ಬಾಡಿಗೆ. ಬಿಡುವಾಗ ವಾಪಸ್ ಕೊಡ್ತೀನಿ", "say": "Ondu tingala baadige. Biduvaaga vaapas kodtini", "english": "One month's rent. I give it back when you leave", "who": "the person of a mission", "checked": "no"},
+    "pg-gate": {"kannada": "ಗೇಟ್ ಎಷ್ಟು ಗಂಟೆಗೆ ಹಾಕ್ತೀರಾ?", "say": "Gate eshtu gantege haaktira?", "english": "What time do you close the gate?", "who": "you", "checked": "no"},
+    "m-pg-gate": {"kannada": "ರಾತ್ರಿ ಹತ್ತೂವರೆಗೆ. ನಾಳೆನೇ ಬನ್ನಿ, ಇದು ನಿಮ್ಮ ಮನೆ ತರಾನೇ!", "say": "Raatri hattoovarege. Naalene banni, idu nimma mane taraane!", "english": "At half past ten at night. Come tomorrow, this is just like your home!", "who": "the person of a mission", "checked": "no"},
+    "rally-wish": {"kannada": "ಕನ್ನಡ ರಾಜ್ಯೋತ್ಸವದ ಶುಭಾಶಯಗಳು!", "say": "Kannada Raajyotsavada shubhaashayagalu!", "english": "Happy Kannada Rajyotsava, the birthday of Karnataka!", "who": "people in the rally", "checked": "no"},
+    "rally-jai": {"kannada": "ಜೈ ಕರ್ನಾಟಕ ಮಾತೆ!", "say": "Jai Karnataka maate!", "english": "Victory to Mother Karnataka!", "who": "people in the rally", "voice": "man", "checked": "no"},
+    "rally-siri": {"kannada": "ಸಿರಿಗನ್ನಡಂ ಗೆಲ್ಗೆ!", "say": "Sirigannadam gelge!", "english": "May rich Kannada win!", "who": "people in the rally", "voice": "man", "checked": "no"},
+    "rally-dance": {"kannada": "ಬನ್ನಿ, ನಮ್ ಜೊತೆ ಕುಣಿಯಿರಿ!", "say": "Banni, nam jothe kuniyiri!", "english": "Come, dance with us!", "who": "people in the rally", "checked": "no"}
   }
 }

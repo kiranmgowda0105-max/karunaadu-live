@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { boxAt, prismOf, standingHeight, type Obstacle } from '../src/game/collisions.ts'
-import { RUN_SPEED, walk, WALK_SPEED, type Walker, type WalkInput } from '../src/game/walking.ts'
+import { FAST_SPEED, RUN_SPEED, walk, WALK_SPEED, type Walker, type WalkInput } from '../src/game/walking.ts'
 
 function run(input: Partial<WalkInput>, seconds: number, yaw = 0, obstacles: Obstacle[] = [], start: Partial<Walker> = {}) {
   const walker: Walker = { x: 0, y: 0, z: 0, heading: 0, speed: 0, fall: 0, ...start }
@@ -18,6 +18,12 @@ test('forward goes where the camera looks', () => {
 test('running is faster, and diagonal is not a shortcut', () => {
   assert.ok(Math.abs(run({ forward: 1 }, 2).speed - WALK_SPEED) < 0.05)
   assert.ok(Math.abs(run({ forward: 1, right: 1, run: true }, 2).speed - RUN_SPEED) < 0.05)
+})
+
+test('a fast walk is between walking and running', () => {
+  const { speed } = run({ forward: 1, fast: true }, 2)
+  assert.ok(Math.abs(speed - FAST_SPEED) < 0.05 && speed > WALK_SPEED + 0.5 && speed < RUN_SPEED - 1)
+  assert.ok(Math.abs(run({ forward: 1, fast: true, run: true }, 2).speed - RUN_SPEED) < 0.05, 'Shift still runs')
 })
 
 test('a person slides along a wall and never goes through it', () => {

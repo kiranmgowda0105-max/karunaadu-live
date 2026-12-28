@@ -8,8 +8,8 @@ import { teaStall } from './teaStall.ts'
 import { POSTERS } from '../buildings/names.ts'
 
 const CONCRETE = 0xb9aea2
-/** Where people wait for a bus, or stand and drink tea. turn is the way they look. */
-export type Hangout = { kind: 'bus' | 'tea'; x: number; z: number; turn: number }
+/** Where people wait for a bus, drink tea, or talk in front of their PG. turn is the way they look. */
+export type Hangout = { kind: 'bus' | 'tea' | 'pg'; x: number; z: number; turn: number }
 
 /** Most trees are green. Pink and orange ones are a surprise now and then. */
 const LEAFY = [GREEN, DEEP_GREEN, GREEN, DEEP_GREEN, GREEN, DEEP_GREEN]
@@ -64,6 +64,7 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
       }
     })
   }
+  hangFlags(kit, edges, free)
   yield
 
   for (const edge of edges) {
@@ -113,6 +114,45 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
   }
   return hangouts
 }
+
+/** Rows of small flags across some streets, and a tall flagpole with a painted base at a few corners. */
+function hangFlags(kit: CityKit, edges: Edge[], free: (x: number, z: number, r: number) => boolean) {
+  const rows: Spot[] = []
+  const posts: Spot[] = []
+  const alone = (list: Spot[], x: number, z: number, gap: number) => list.every((spot) => Math.hypot(spot.x - x, spot.z - z) > gap)
+  for (const edge of edges) {
+    if (kit.place && posts.length < 4) walkLine(edge.points, NODE_SIZE[edge.a] + 4.5, 40, (x, z, dx, dz, along) => {
+      for (const side of [1, -1]) {
+        const [px, pz] = [x + dz * side * (edge.half + 1.3), z - dx * side * (edge.half + 1.3)]
+        if (along > edge.length - 8 || posts.length > 3 || !alone(posts, px, pz, 75) || !free(px, pz, 1.05)) continue
+        kit.model('flag-post', px, pz, Math.atan2(-dz * side, dx * side))
+        kit.claim('flagpole', px, pz, 0.9)
+        posts.push({ x: px, z: pz })
+      }
+    })
+    if (edge.half < 2.6 || edge.half > 7 || edge.length < 55 || rows.length > 3) continue
+    let left = 0
+    walkLine(edge.points, NODE_SIZE[edge.a] + 14, 7.5, (x, z, dx, dz, along) => {
+      const out = edge.half + 0.3
+      const ends = [1, -1].map((side) => [x + dz * side * out, z - dx * side * out] as const)
+      if (along > edge.length - 14 || (!left && (rows.length > 3 || !alone(rows, x, z, 80)))) return
+      if (!ends.every(([px, pz]) => free(px, pz, 0.25))) return
+      if (!left) {
+        rows.push({ x, z })
+        left = 4
+      } else if (!--left) {
+        left = 0
+        return
+      }
+      for (const [px, pz] of ends) {
+        kit.claim('bamboo', px, pz, 0.2)
+        kit.wall(px, pz, 0.12, 0.12, 0, 6.5)
+      }
+      kit.strings.push({ x, y: 6.35, z, turn: Math.atan2(dx, dz), width: out * 2 })
+    })
+  }
+}
+type Spot = { x: number; z: number }
 
 function boards(kit: CityKit, id: AreaId) {
   const area = AREAS.find((each) => each.id === id)!
