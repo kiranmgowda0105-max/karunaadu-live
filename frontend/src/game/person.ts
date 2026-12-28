@@ -19,6 +19,8 @@ const MOTION: Record<RecordedPose, string[]> = {
 }
 const WALK = 'walk_neutral_01'
 const RUN = 'run_neutral_01'
+/** The steps set their own time, so these motions almost stand still. Not exactly 0: three.js would count that as stopped, and never mix them in. */
+const BY_HAND = 1e-6
 /** How fast the recorded people moved, in metres per second. Playing at the right rate stops the feet from sliding. */
 const RECORDED = { m: { walk: 0.96, run: 3.3 }, f: { walk: 1.15, run: 3.1 } }
 
@@ -136,13 +138,15 @@ export class Person {
     const { doing } = this
     const options = MOTION[isMade(doing) ? 'rest' : doing]
     this.play(options[this.choice % options.length], 1 - moving, 1, passed)
-    this.play(WALK, moving * (1 - running), 0, passed)
-    this.play(RUN, moving * running, 0, passed)
+    this.play(WALK, moving * (1 - running), BY_HAND, passed)
+    this.play(RUN, moving * running, BY_HAND, passed)
     const [walk, run] = [this.actions.get(WALK), this.actions.get(RUN)]
     if (walk && run) {
       // How far one pair of steps goes decides how quickly the legs move, so the feet do not slide.
       const [slow, quick] = [walk.getClip().duration, run.getClip().duration]
       const far = THREE.MathUtils.lerp(recorded.walk * slow * longer, recorded.run * quick * leap, running)
+      // The first step starts with the feet together, like someone who was standing.
+      if (moving === 0) this.phase = 0
       this.phase = (this.phase + (speed * passed) / far) % 1
       walk.time = this.phase * slow
       run.time = this.phase * quick
@@ -310,7 +314,7 @@ export class Person {
   private fade(action: THREE.AnimationAction, weight: number, dt: number) {
     if (!action.isRunning()) return
     const now = action.getEffectiveWeight()
-    const next = now + (weight - now) * Math.min(1, 9 * dt)
+    const next = now + (weight - now) * Math.min(1, 12 * dt)
     if (weight === 0 && next < 0.01) action.stop()
     else action.setEffectiveWeight(next)
   }
