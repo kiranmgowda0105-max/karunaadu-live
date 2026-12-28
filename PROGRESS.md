@@ -251,3 +251,11 @@ letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read 
 **Stage 6: video maker.** `node tools/make-video.mjs` joins the clips in `video/raw` in number order, adds `video/narration.*` and
 `video/subtitles.txt`, and writes a 1080p MP4. Phone clips get blurred sides, and the clips become quieter while you speak.
 It needs ffmpeg (`winget install Gyan.FFmpeg`). How to record everything: [RECORDING.md](RECORDING.md).
+
+**Final tests (Dec 28, with a fake Sarvam, on one laptop)**
+
+- Works: six vehicle types from the kerb and from traffic, two players and one vehicle, all five scenes, batting, points alone and in a
+  lesson, two players talking, all eight film keys, the video maker with test clips. 60 pictures a second. 71 page tests and all server tests pass.
+- Not tested: real phones, the real mic with *Say it without help*, and a film made from real recordings.
+- Known: traffic and scenes are not the same on every player's screen. The new lines have meanings in English and Hindi only.
+  All new Kannada lines still say `"checked": "no"`.
