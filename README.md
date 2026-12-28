@@ -13,8 +13,11 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
   Roads and building outlines come from OpenStreetMap. The areas are joined by shortened roads.
 - **Drive** an auto, a scooter or a city bus among traffic that keeps left and stops at signals.
 - **Take a passenger** in your auto. They say in Kannada where they want to go, and you find it on the map.
+- **Play eight missions.** Order a filter coffee, bargain for fruit, fix an auto fare, follow Kannada directions, take the bus,
+  visit a medical shop, look at a room, make a friend. Each teaches a few phrases. Speak, type or pick, and collect points.
+- **Play in eleven languages**: Kannada, Tamil, Telugu, Hindi, English, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia.
 - **Practise real situations** with a shopkeeper, a student, an office worker or a neighbour: order tea, bargain, ask the way,
-  rent a room, see a doctor. Speak or type in any of the three languages, and they answer in Kannada. They are always marked **AI**.
+  rent a room, see a doctor. Speak or type in your own language, and they answer in Kannada. They are always marked **AI**.
 - **Keep your own list** of phrases in *My Kannada*.
 - **Listen to the street.** Walk past people and hear them chat in Kannada, with the meaning above their heads.
 - **Meet the city**: a cow on the road, sudden rain, a wedding procession, a busy tea stall.
@@ -24,7 +27,7 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
 | Step | Sarvam API | Model |
 |---|---|---|
 | Your voice becomes text | Speech to text | `saaras:v4` |
-| The text is translated between Kannada, Hindi and English | Translate | `sarvam-translate:v1` |
+| The text is translated between eleven Indian languages | Translate | `sarvam-translate:v1` |
 | The translation is spoken | Text to speech | `bulbul:v4-flash` |
 | AI people answer you | Chat | `sarvam-105b-conversations` |
 
@@ -62,6 +65,7 @@ Phones only allow the mic on an `https` address, so a small tunnel program gives
 ## Read more
 
 - [SERVER.md](SERVER.md): how the live server works, and questions about it
+- [PROGRESS.md](PROGRESS.md): what is done, what is not checked yet
 - [CREDITS.md](CREDITS.md): everything we used. Map data © OpenStreetMap contributors, ODbL
 
 All fixed Kannada lines are in `backend/src/main/resources/kannada-lines.json`. **A fluent speaker still needs to check them.**
