@@ -33,9 +33,10 @@ class KannadaLinesTests {
 		var file = lines().all();
 		assertThat(file.path("status").asString()).contains("NEEDS CHECKING");
 		for (var line : file.path("lines")) {
-			for (String part : new String[] { "kannada", "say", "english" }) {
+			for (String part : new String[] { "kannada", "say", "english", "who" }) {
 				assertThat(line.path(part).asString("")).isNotBlank();
 			}
+			assertThat(line.path("checked").asString()).isIn("yes", "no");
 		}
 	}
 

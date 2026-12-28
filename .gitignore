@@ -26,3 +26,6 @@ scripts/map/raw/
 # Models and pictures made by Blender, before they are packed for the game
 tools/blender/out/
 __pycache__/
+
+# Your recordings and the finished film, made by tools/make-video.mjs
+/video/

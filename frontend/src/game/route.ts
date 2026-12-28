@@ -222,6 +222,23 @@ export function lengthOf(line: Point[]) {
   return total
 }
 
+/**
+ * How far to the right a vehicle must move to pass something that stands in its lane. 0 means the lane is free.
+ * me is where it would be in the middle of its lane.
+ */
+export function wayAround(me: Spot, halfWidth: number, parked: Thing[], ahead: number, behind: number) {
+  const [forwardX, forwardZ] = [-Math.sin(me.heading), -Math.cos(me.heading)]
+  let needed = 0
+  for (const { x, z, r } of parked) {
+    const [dx, dz] = [x - me.x, z - me.z]
+    const along = dx * forwardX + dz * forwardZ
+    const right = dz * forwardX - dx * forwardZ
+    if (along > ahead + r || along < -behind - r || Math.abs(right) > halfWidth + r + 0.35) continue
+    needed = Math.max(needed, right + r + halfWidth + 0.55)
+  }
+  return needed
+}
+
 /** How many metres are free in front, looking along a narrow strip. */
 export function gapAhead(me: Spot, halfWidth: number, things: Thing[], reach: number) {
   const [forwardX, forwardZ] = [-Math.sin(me.heading), -Math.cos(me.heading)]

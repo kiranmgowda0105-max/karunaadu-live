@@ -1,12 +1,15 @@
 import * as THREE from 'three'
-import { boundsOf, overlap, type Obstacle } from '../collisions.ts'
+import { boundsOf, boxAt, overlap, prismOf, type Obstacle } from '../collisions.ts'
 import { parkedScooter } from '../street/parkedScooter.ts'
+import { parkedBike } from '../vehicles/bike.ts'
+import type { VehicleKind } from '../driving.ts'
 import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
 import type { Point } from './network.ts'
-import { inside } from './patches.ts'
-import type { Unit } from '../kit/cards.ts'
+import { KERB } from './plan.ts'
+import { CARDS, placeOn, type Unit } from '../kit/cards.ts'
 import { trianglesOf } from './flat.ts'
+import { solidOf } from './solids.ts'
 import { seededRandom } from './textures.ts'
 
 // Every simple shape stands on y = 0 and is 1 metre in size, so it can be stretched to fit.
@@ -16,6 +19,8 @@ const SHAPES = {
   disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 72).translate(0, 0.5, 0),
   cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0),
   pole: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0),
+  /** A tree trunk: wide at the roots, thinner higher up. */
+  trunk: () => new THREE.LatheGeometry([[0.74, 0], [0.56, 0.05], [0.49, 0.16], [0.43, 0.6], [0.36, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 10),
   cone: () => new THREE.ConeGeometry(0.5, 1, 9).translate(0, 0.5, 0),
   roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
   dome: () => new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
@@ -24,6 +29,8 @@ const SHAPES = {
   scooterRed: () => parkedScooter(0xb8402f),
   scooterBlue: () => parkedScooter(0x35608f),
   scooterCream: () => parkedScooter(0xe6dcc6),
+  bikeBlack: () => parkedBike(0),
+  bikeRed: () => parkedBike(1),
 }
 export type Shape = keyof typeof SHAPES
 
@@ -62,7 +69,7 @@ function makeCrown() {
   return crown
 }
 
-type Piece = { matrix: THREE.Matrix4; color: THREE.Color }
+type Piece = { matrix: THREE.Matrix4; color: THREE.Color; /** Where it is drawn, once the area is built. */ drawn: { mesh: THREE.InstancedMesh; i: number } | null }
 type Quads = { position: number[]; uv: number[] }
 type Surface = { position: number[]; normal: number[]; uv: number[]; color: number[]; index: number[] }
 type Chunk = { x: number; z: number; pieces: Map<string, Piece[]>; surfaces: Map<SurfaceName, Surface>; signs: Quads; extras: THREE.Object3D[] }
@@ -71,6 +78,12 @@ export type Section = { x: number; z: number; group: THREE.Object3D; small?: THR
 
 /** Paint and signs that all areas use together. */
 export type Shared = { high: boolean; paints: ReturnType<typeof makeMaterials>; signs: SignSheet }
+
+const TWO_WHEELS = /^(scooter|bike)/
+/** Which vehicle each parked shape becomes, and its paint. */
+const PARKED = { scooterRed: ['scooter', 0], scooterBlue: ['scooter', 1], scooterCream: ['scooter', 2], bikeBlack: ['bike', 0], bikeRed: ['bike', 1] } satisfies Partial<Record<Shape, [VehicleKind, number]>>
+/** A parked vehicle of the street. take removes the drawn one, because a real one stands in its place now. */
+export type Parked = { id: string; kind: VehicleKind; paint: number; x: number; z: number; heading: number; take: () => void }
 
 const CHUNK = 90
 /** Shadows of repeated parts have their own paint. Sharing one with single parts makes three.js prepare it again and again. */
@@ -88,7 +101,7 @@ export class CityKit {
   readonly obstacles: Obstacle[] = []
   readonly random: () => number
   readonly signs: SignSheet
-  private readonly covers: { outline: Point[]; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
+  private readonly covers: Obstacle[] = []
   private readonly solid = new Map<string, Obstacle[]>()
   private readonly chunks = new Map<string, Chunk>()
   readonly high: boolean
@@ -115,8 +128,10 @@ export class CityKit {
     return min + this.random() * (max - min)
   }
 
-  /** x, y, z is the middle of the base. turn is in radians. */
-  add(material: MaterialName, shape: Shape, x: number, y: number, z: number, w: number, h: number, d: number, color = 0xffffff, turn = 0) {
+  /** x, y, z is the middle of the base. turn is in radians. What you can see here you can also bump into, unless it is soft. */
+  add(material: MaterialName, shape: Shape, x: number, y: number, z: number, w: number, h: number, d: number, color = 0xffffff, turn = 0, soft = false) {
+    const solid = soft ? null : solidOf(material, shape, x, y, z, w, h, d, turn)
+    if (solid) this.solidThing(solid)
     const matrix = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z),
       new THREE.Quaternion().setFromAxisAngle(UP, turn),
@@ -128,6 +143,27 @@ export class CityKit {
     if (material !== 'leaves') this.addMatrix(material, shape, matrix, color)
     else if (shape === 'ball') this.addMatrix(material, 'crown', matrix, color)
     else this.addMatrix('plain', shape, matrix, color)
+  }
+
+  /** Scooters and bikes that a player may take. */
+  readonly parked: Parked[] = []
+
+  /** Drawn together with all the others until someone takes it. */
+  park(shape: keyof typeof PARKED, x: number, z: number, turn: number) {
+    const solid = solidOf('painted', shape, x, 0.05, z, 1, 1, 1, turn)!
+    this.solidThing(solid)
+    const piece = this.addMatrix('painted', shape, new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0.05, z), 0xffffff)
+    if (!piece) return
+    const take = () => {
+      Object.assign(solid, { bottom: -9, top: -8 }) // Nobody touches it any more.
+      piece.matrix.makeScale(0, 0, 0)
+      if (!piece.drawn) return
+      piece.drawn.mesh.setMatrixAt(piece.drawn.i, piece.matrix)
+      piece.drawn.mesh.instanceMatrix.needsUpdate = true
+    }
+    const [kind, paint] = PARKED[shape]
+    // The place makes the name, so every browser gives it the same one.
+    this.parked.push({ id: `p${Math.round(x * 10)}_${Math.round(z * 10)}`, kind, paint, x, z, heading: turn, take })
   }
 
   /** A straight stick between two points: wires, ropes and slanted poles. */
@@ -161,17 +197,22 @@ export class CityKit {
     corner(-1, 1, on.left, on.top)
   }
 
-  /** A box you can't walk or drive through. */
-  wall(x: number, z: number, w: number, d: number, height?: number) {
-    this.solidThing({ kind: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, height })
+  /** An invisible box you can't walk or drive through. */
+  wall(x: number, z: number, w: number, d: number, turn = 0, top?: number, bottom?: number) {
+    this.solidThing(boxAt(x, z, w, d, turn, bottom, top))
   }
 
-  /** Straight walls around a shape. The corners go round so that the outside is on the right. */
-  fence(corners: Point[], height?: number, closed = true) {
+  /** Thin straight walls along a line, for example around water. */
+  fence(corners: Point[], top?: number, closed = true) {
     for (let i = 0; i + (closed ? 0 : 1) < corners.length; i++) {
       const [[x1, z1], [x2, z2]] = [corners[i], corners[(i + 1) % corners.length]]
-      this.solidThing({ kind: 'wall', x1, z1, x2, z2, height })
+      this.solidThing({ kind: 'wall', x1, z1, x2, z2, top })
     }
+  }
+
+  /** A solid block in the real shape of a building. You can stand on its roof. */
+  block(outline: Point[], top: number, bottom?: number) {
+    this.solidThing(prismOf(outline, bottom, top))
   }
 
   /** One upright wall of a building, with cells windows across and up. */
@@ -205,9 +246,13 @@ export class CityKit {
     for (const i of trianglesOf([outline]).index) s.index.push(start + i)
   }
 
-  /** A round thing you can't go through, such as a tree trunk. */
-  post(x: number, z: number, r: number) {
-    this.solidThing({ kind: 'circle', x, z, r })
+  /** What stands where. crown is how wide it is higher up. Used by tools/check-city.ts. */
+  readonly things: { kind: string; x: number; z: number; r: number; crown: number }[] = []
+
+  /** Says what stands here, and keeps the place free, so that nothing else is put there. It is not solid by itself. */
+  claim(kind: string, x: number, z: number, r: number, crown = r) {
+    if (!this.pretending) this.things.push({ kind, x, z, r, crown })
+    this.remember({ kind: 'circle', x, z, r })
   }
 
   /** Is something solid already here? */
@@ -215,15 +260,21 @@ export class CityKit {
     return (this.solid.get(`${Math.floor(x / 10)},${Math.floor(z / 10)}`) ?? []).some((o) => overlap(x, z, r, o))
   }
 
-  /** Remembers the inside of a building, so nothing grows there. */
+  /** Remembers the whole place that a building takes, with its steps, so nothing grows there. */
   cover(outline: Point[]) {
-    const xs = outline.map(([x]) => x)
-    const zs = outline.map(([, z]) => z)
-    this.covers.push({ outline, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) })
+    this.covers.push(prismOf(outline))
   }
 
-  covered(x: number, z: number) {
-    return this.covers.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && inside([c.outline], x, z))
+  /** Would something this wide touch a building? */
+  covered(x: number, z: number, r = 0.01) {
+    return this.covers.some((c) => overlap(x, z, r, c) !== null)
+  }
+
+  /** How much room there is around this place before the next building, at most `most`. */
+  roomAt(x: number, z: number, most: number) {
+    let room = most
+    while (room > 0.4 && this.covered(x, z, room)) room -= 0.2
+    return room
   }
 
   /** Does the work without building anything. It still uses the same random numbers and space, so the rest of the city doesn't change. */
@@ -236,12 +287,30 @@ export class CityKit {
   /** One model for the street, such as a lamp. Says no when this area is built from simple parts. */
   model(card: string, x: number, z: number, turn: number, size = 1) {
     if (!this.place) return false
-    if (!this.pretending) this.place({ card, look: 0, x, z, turn, scale: [size, size, size] })
+    const unit: Unit = { card, look: 0, x, z, turn, scale: [size, size, size] }
+    if (!this.pretending) this.place(unit)
+    this.solidUnit(unit)
     return true
+  }
+
+  /** A model from Blender brings its own shapes. */
+  solidUnit(unit: Unit) {
+    const { solids, walls, h } = CARDS[unit.card]
+    const [sx, sy, sz] = unit.scale
+    const floor = KERB - 0.02
+    for (const { x0, x1, z0, z1, height, from, turn = 0 } of solids) {
+      const [x, z] = placeOn(unit, (x0 + x1) / 2, (z0 + z1) / 2)
+      this.solidThing(boxAt(x, z, (x1 - x0) * sx, (z1 - z0) * sz, unit.turn + turn, from ? floor + from * sy : undefined, floor + height * sy))
+    }
+    for (const [x1, z1, x2, z2] of walls ?? []) this.fence([placeOn(unit, x1, z1), placeOn(unit, x2, z2)], floor + h * sy, false)
   }
 
   private solidThing(o: Obstacle) {
     if (!this.pretending) this.obstacles.push(o)
+    this.remember(o)
+  }
+
+  private remember(o: Obstacle) {
     const [minX, maxX, minZ, maxZ] = boundsOf(o)
     for (let cx = Math.floor((minX - 3) / 10); cx <= Math.floor((maxX + 3) / 10); cx++) {
       for (let cz = Math.floor((minZ - 3) / 10); cz <= Math.floor((maxZ + 3) / 10); cz++) {
@@ -275,6 +344,7 @@ export class CityKit {
         list.forEach((piece, i) => {
           mesh.setMatrixAt(i, piece.matrix)
           mesh.setColorAt(i, piece.color)
+          piece.drawn = { mesh, i }
         })
         mesh.castShadow = CASTS_SHADOW[material]
         if (!materials[material].alphaTest) mesh.customDepthMaterial = MANY_SHADOWS
@@ -305,15 +375,16 @@ export class CityKit {
   }
 
   private addMatrix(material: MaterialName, shape: Shape, matrix: THREE.Matrix4, color: number) {
-    if (this.pretending) return
+    if (this.pretending) return null
     const { pieces } = this.chunkAt(matrix.elements[12], matrix.elements[14])
     const e = matrix.elements
-    const size = shape.startsWith('scooter') ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))
+    const size = TWO_WHEELS.test(shape) ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))
     const key = `${material} ${shape} ${size < SMALL ? 'small' : 'big'}`
     const list = pieces.get(key)
-    const piece = { matrix, color: new THREE.Color(color) }
+    const piece: Piece = { matrix, color: new THREE.Color(color), drawn: null }
     if (list) list.push(piece)
     else pieces.set(key, [piece])
+    return piece
   }
 
   private surface(name: SurfaceName, x: number, z: number) {

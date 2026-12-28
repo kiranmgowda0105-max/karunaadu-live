@@ -3,7 +3,7 @@ import { deviceId } from '../../live/liveSession.ts'
 import { clipToWav } from '../../live/wav.ts'
 
 /** voice is the address of the sound, or null if there is none. */
-export type Phrase = { kannada: string; say: string; meaning: string; voice: string | null }
+export type Phrase = { kannada: string; say: string; meaning: string; voice: string | null; /** Only our own lines have one. */ id?: string }
 export type Situation = { title: string; who: string; goal: string; opening: string; tips: string[] }
 export type Opening = { talk: string; title: string; goal: string; line: Phrase; tips: Phrase[] }
 export type Reply = { heard: string | null; line: Phrase; next: Phrase | null; problem: string | null }

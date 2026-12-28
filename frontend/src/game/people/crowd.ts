@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Counter } from '../buildings/shopFront.ts'
-import { overlap, type Obstacle, type ObstacleGrid } from '../collisions.ts'
+import { inTheWay, overlap, PERSON, type Obstacle, type ObstacleGrid } from '../collisions.ts'
 import { Person, type Pose } from '../person.ts'
 import type { Hangout } from '../street/dressRoads.ts'
 import type { Thing } from '../route.ts'
@@ -61,7 +61,11 @@ export class Crowd {
   private plan = 0
   private first = true
 
-  constructor(amount: number, counters: Counter[], hangouts: Hangout[]) {
+  /** How high the ground, or the step, is at a place. */
+  private readonly floor: (x: number, z: number, from: number) => number
+
+  constructor(amount: number, counters: Counter[], hangouts: Hangout[], floor: Crowd['floor']) {
+    this.floor = floor
     this.counters = counters
     this.hangouts = hangouts
     const shops = Math.round(amount * 0.16)
@@ -105,8 +109,16 @@ export class Crowd {
     return actor
   }
 
+  /** Someone extra for a street scene. The crowd leaves them alone. */
+  hire(character: Character, guide: Guide) {
+    const actor = this.add(`scene-${this.hired++}`, 'actor', character)
+    this.send(actor, guide)
+    return actor
+  }
+  private hired = 0
+
   removeActor(actor: Member) {
-    this.reserved = null
+    if (actor.id === 'actor') this.reserved = null
     this.group.remove(actor.person.root)
     this.members.splice(this.members.indexOf(actor), 1)
   }
@@ -130,10 +142,10 @@ export class Crowd {
       const moved = Math.hypot(me.x - oldX, me.z - oldZ)
       const speed = Math.min(6, moved / Math.max(dt, 0.001))
       me.speed += (speed - me.speed) * Math.min(1, 8 * dt)
-      me.height += (groundHeight(me.x, me.z) - me.height) * Math.min(1, 12 * dt)
       const far = Math.hypot(me.x - player.x, me.z - player.z)
       me.person.root.visible = far < Math.min(view, 105)
       if (!me.person.root.visible) continue
+      me.height += (this.floor(me.x, me.z, me.height) - me.height) * Math.min(1, 12 * dt)
       me.person.detail(far)
       me.person.draw(me.x, me.height, me.z, me.heading, me.speed < 0.08 ? 0 : me.speed, dt)
     }
@@ -188,6 +200,20 @@ export class Crowd {
     return chosen.length === amount ? chosen : null
   }
 
+  /** Someone new arrives, such as a driver who gets out. The walker who is furthest away becomes this person, so there are never more. */
+  enter(character: Character, at: { x: number; z: number }, guide: Guide) {
+    const far = (me: Member) => (me.hidden ? 1e9 : Math.hypot(me.x - at.x, me.z - at.z))
+    const me = this.members.filter((each) => each.job === 'walk' && !each.guide && each.id !== this.held).sort((a, b) => far(b) - far(a))[0]
+    if (!me) return null
+    this.group.remove(me.person.root)
+    me.character = character
+    me.person = new Person(character.look)
+    this.group.add(me.person.root)
+    this.send(me, guide)
+    this.put(me, at.x, at.z, guide.heading, guide.pose)
+    return me
+  }
+
   /** Puts a borrowed person straight at their place. */
   send(me: Member, guide: Guide) {
     me.guide = guide
@@ -201,7 +227,7 @@ export class Crowd {
     me.guide = null
     me.person.pose = 'rest'
     const road = nearestRoad(me.x, me.z)
-    if (road) {
+    if (road && me.job === 'walk') {
       const left = (me.x - road.x) * road.dz - (me.z - road.z) * road.dx > 0
       const stroll: Stroll = { edge: road.edge, side: left ? 1 : -1, forward: Math.random() < 0.5 }
       const [from, to] = reachOf(road.edge)
@@ -310,7 +336,7 @@ export class Crowd {
       me.x += out.x * out.depth
       me.z += out.z * out.depth
     }
-    if ((me.job === 'walk' && !me.guide) || heavies.some((v) => Math.hypot(v.x - me.x, v.z - me.z) < 6)) for (const o of solid.near(me.x, me.z)) push(o, BODY)
+    if ((me.job === 'walk' && !me.guide) || heavies.some((v) => Math.hypot(v.x - me.x, v.z - me.z) < 6)) for (const o of solid.near(me.x, me.z)) if (inTheWay(o, me.height, PERSON)) push(o, BODY)
     for (const v of heavies) {
       if (Math.abs(v.x - me.x) > 9 || Math.abs(v.z - me.z) > 9) continue
       for (let along = -v.nose + v.halfWidth; along <= v.nose; along += v.halfWidth) {
@@ -408,7 +434,7 @@ export class Crowd {
   }
 
   private put(me: Member, x: number, z: number, heading: number, pose: Pose) {
-    Object.assign(me, { x, z, heading, speed: 0, hidden: false, height: groundHeight(x, z) })
+    Object.assign(me, { x, z, heading, speed: 0, hidden: false, height: this.floor(x, z, 0.2) })
     me.person.pose = pose
   }
 }

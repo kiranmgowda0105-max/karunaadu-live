@@ -7,6 +7,7 @@ import math
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -15,6 +16,7 @@ import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import landmarks  # noqa: E402, F401
+import vidhana  # noqa: E402, F401
 import models  # noqa: E402
 from shapes import Shape  # noqa: E402
 from surfaces import PUBLIC, SIZE, SURFACES  # noqa: E402
@@ -38,7 +40,10 @@ def rgb(color):
 def make(entry, far):
     m = Shape(entry['name'], far)
     entry['make'](m)
+    start = time.time()
     m.shade(12 if far else 20)
+    if time.time() - start > 5:
+        print(f'shading took {time.time() - start:.0f} s')
     return m
 
 
@@ -259,7 +264,7 @@ def write(entry, near, far):
     info['card'] = {
         'w': entry['w'], 'd': entry['d'], 'h': round(float(high[2]), 2), 'floors': entry['floors'], 'triangles': [near.triangles, far.triangles],
         'looks': [[f'#{c:06x}' for c in look] for look in entry['looks']],
-        'signs': [tidy(s) for s in near.signs], 'shops': [tidy(s) for s in near.shops], 'plants': [tidy(s) for s in near.plants], 'solids': [tidy(s) for s in near.solids], 'grain': GRAIN[entry['set']], **({'set': entry['set']} if entry['set'] != 'building' else {}),
+        'signs': [tidy(s) for s in near.signs], 'shops': [tidy(s) for s in near.shops], 'plants': [tidy(s) for s in near.plants], 'solids': [tidy(s) for s in near.shapes()], 'grain': GRAIN[entry['set']], **({'set': entry['set']} if entry['set'] != 'building' else {}),
         **({'walls': [[round(v, 1) for v in (a, -b, c, -d)] for a, b, c, d in near.walls]} if near.walls else {}), **({'at': [round(v, 2) for v in entry['at']]} if 'at' in entry else {}),
     }
     with open(os.path.join(folder, entry['name'] + '.bin'), 'wb') as f:
@@ -299,7 +304,7 @@ def main():
         near, far = make(entry, False), make(entry, True)
         p = np.array(near.points)
         problems = near.problems()
-        if near.triangles > LIMIT[entry['set']]:
+        if near.triangles > entry.get('limit', LIMIT[entry['set']]):
             problems.append(f'too heavy: {near.triangles}')
         low, high = p.min(0), p.max(0)
         if low[0] < -entry['w'] / 2 - .01 or high[0] > entry['w'] / 2 + .01 or low[1] < -entry['d'] / 2 - .01 or high[1] > entry['d'] / 2 + .01:

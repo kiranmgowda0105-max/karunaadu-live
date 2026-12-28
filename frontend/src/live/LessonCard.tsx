@@ -15,7 +15,7 @@ export default function LessonCard({ session, lesson, rewards, partner }: Props)
     return (
       <div className="lesson lesson-done" role="status">
         <strong>{iTeach ? `🎓 ${t('guruWon', { name })}` : `🏅 ${t('stampWon', { name })}`}</strong>
-        <span>{iTeach ? t('guruPoints', { count: rewards.guru ?? 0 }) : t('stamps', { count: rewards.stamps ?? 0 })}</span>
+        <span>{iTeach ? t('guruPoints', { count: rewards.guru ?? 0 }) : `${t('stamps', { count: rewards.stamps ?? 0 })} · ${t('kannadaPoints', { count: rewards.kannada ?? 0 })}`}</span>
         <ul>
           {phrases.map((id) => book?.lines[id] && (
             <li key={id}><span lang="kn">{book.lines[id].kannada}</span> {book.lines[id].say}</li>

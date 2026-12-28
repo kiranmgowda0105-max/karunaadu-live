@@ -1,5 +1,6 @@
 // Areas, places to start from, and how high the ground is. No graphics, so tests can use it too.
 // x grows to the east and z grows to the south. 1 unit is 1 metre.
+import { PATCHES } from './patches.ts'
 import { EDGES, nearestRoad, roadGap, walkLine } from './network.ts'
 
 export type AreaId = 'centre' | 'mgroad' | 'indiranagar' | 'koramangala' | 'hsr' | 'majestic'
@@ -64,9 +65,34 @@ for (const edge of EDGES) {
   walkLine(edge.points, edge.length / 2, edge.length, (x, z, dx, dz) => SPEED_BREAKERS.push({ x, z, dx, dz, half: edge.half }))
 }
 
+/** Rounded street corners reach at most this far past the straight edge of a road. */
+const CORNER = 6
+const ROW = 4
+/** The sides of the drawn roads, sorted into rows from north to south so that a place is checked against only a few. */
+let rows: Map<number, [number, number, number, number][]> | null = null
+
+/** Is this place inside the road as it is drawn, with its rounded corners? */
+function onDrawnRoad(x: number, z: number) {
+  if (!rows) {
+    rows = new Map()
+    for (const ring of PATCHES.flatMap((patch) => patch.roads.flat())) ring.forEach(([x1, z1], i) => {
+      const [x2, z2] = ring[(i + 1) % ring.length]
+      for (let row = Math.floor(Math.min(z1, z2) / ROW); row <= Math.floor(Math.max(z1, z2) / ROW); row++) {
+        const list = rows!.get(row)
+        if (list) list.push([x1, z1, x2, z2])
+        else rows!.set(row, [[x1, z1, x2, z2]])
+      }
+    })
+  }
+  let hits = false
+  for (const [x1, z1, x2, z2] of rows.get(Math.floor(z / ROW)) ?? []) if (z1 > z !== z2 > z && x < ((x2 - x1) * (z - z1)) / (z2 - z1) + x1) hits = !hits
+  return hits
+}
+
 /** How high the ground is: road, speed breaker or raised footpath. */
 export function groundHeight(x: number, z: number) {
-  if (roadGap(x, z) >= 0) return KERB
+  const gap = roadGap(x, z)
+  if (gap >= CORNER || (gap >= 0 && !onDrawnRoad(x, z))) return KERB
   for (const b of SPEED_BREAKERS) {
     const [ox, oz] = [x - b.x, z - b.z]
     const along = ox * b.dx + oz * b.dz
@@ -76,3 +102,6 @@ export function groundHeight(x: number, z: number) {
   }
   return ROAD_TOP
 }
+
+/** In these areas the open land is lawn. Elsewhere it is paved. */
+export const GRASSY = new Set<AreaId>(['centre', 'hsr'])

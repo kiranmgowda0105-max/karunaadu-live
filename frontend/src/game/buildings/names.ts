@@ -37,6 +37,7 @@ export const MARKET_SIGN = sign('ಮಾರುಕಟ್ಟೆ', 'Market', '#8c1f1
 export const CLINIC_SIGNS = [sign('ಆರೋಗ್ಯ ಕ್ಲಿನಿಕ್', 'Arogya Clinic', '#f3efe4', '#1f7a46'), sign('ನೆಮ್ಮದಿ ಕ್ಲಿನಿಕ್', 'Nemmadi Clinic', '#1f6f7a')]
 export const SCHOOL_SIGN = sign('ಶಾಲೆ', 'School', '#27466b', '#fff3dc')
 export const TEMPLE_SIGN = sign('ದೇವಸ್ಥಾನ', 'Temple', '#8c1f1f', '#f4c23f')
+export const VIDHANA_SIGN = sign('ವಿಧಾನ ಸೌಧ', 'Vidhana Soudha', '#d8cab0', '#5a3420')
 export const CHURCH_SIGN = sign('ಚರ್ಚ್', 'Church', '#3b4a63', '#fff3dc')
 export const METRO_SIGN = sign('ಮೆಟ್ರೋ ನಿಲ್ದಾಣ', 'Metro Station', '#5a2f72')
 export const RAIL_SIGN = sign('ಬೆಂಗಳೂರು ರೈಲು ನಿಲ್ದಾಣ', 'Bengaluru Railway Station', '#f1c23f', '#20242c')

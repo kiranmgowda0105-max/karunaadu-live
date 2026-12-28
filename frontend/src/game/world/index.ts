@@ -1,35 +1,22 @@
 import * as THREE from 'three'
-import { raise } from '../buildings/raise.ts'
-import { Fitter } from '../kit/fit.ts'
 import { Repeats } from '../kit/repeats.ts'
-import { landmarksOf, type Landmarks } from '../kit/landmarks.ts'
-import { grow, stand } from '../kit/stand.ts'
-import { CARDS, placeOn, type Unit } from '../kit/cards.ts'
+import { CARDS } from '../kit/cards.ts'
 import type { Counter } from '../buildings/shopFront.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { SignSheet } from '../signs.ts'
-import { dressRoads, type Hangout } from '../street/dressRoads.ts'
+import type { Hangout } from '../street/dressRoads.ts'
 import { standStill } from '../still.ts'
-import { edgeWater, plantGreens } from '../street/greens.ts'
-import { buildRails } from '../street/rails.ts'
-import { buildMarks, groundOf } from './ground.ts'
-import { CityKit, type Section, type Shared } from './kit.ts'
+import { fillArea } from './area.ts'
+import { groundOf } from './ground.ts'
+import { CityKit, type Parked, type Section, type Shared } from './kit.ts'
 import { DRY_ROAD, makeMaterials } from './materials.ts'
 import { PATCHES, type Patch } from './patches.ts'
-import { AREA_HALF, AREAS, type AreaId } from './plan.ts'
-import { seededRandom } from './textures.ts'
+import { AREA_HALF, AREAS } from './plan.ts'
 
 const CHUNK_REACH = 64 // Half the diagonal of one square
 /** Start building an area when its edge is this close, and finish at once when it is very close. */
 const START_WITHIN = 420
 const MUST_WITHIN = 40
-/** These areas use the buildings made in Blender. */
-const FROM_BLENDER: AreaId[] = ['indiranagar', 'koramangala', 'hsr', 'majestic']
-
-const plotOf = (unit: Unit) => {
-  const [w, d] = [CARDS[unit.card].w / 2, CARDS[unit.card].d / 2]
-  return [placeOn(unit, -w, -d), placeOn(unit, w, -d), placeOn(unit, w, d), placeOn(unit, -w, d)]
-}
 
 type AreaPart = { patch: Patch; x: number; z: number; work: Generator<void> | null; done: boolean }
 
@@ -43,6 +30,10 @@ export class City {
   /** Where shopkeepers stand, and where people wait or drink tea. */
   readonly counters: Counter[] = []
   readonly hangouts: Hangout[] = []
+  /** Scooters and bikes at the kerb that nobody has taken yet, by id. */
+  readonly parked = new Map<string, Parked>()
+  /** The ones that were taken before their area was built. */
+  private readonly taken = new Set<string>()
   /** Called for every new square before it is seen, so its paint can be prepared early. */
   onNew: (part: THREE.Object3D) => void = () => {}
   private readonly shared: Shared
@@ -67,6 +58,13 @@ export class City {
     field.position.set(350, -0.06, 700)
     this.group.add(field, this.repeats.group)
     standStill(this.group)
+  }
+
+  /** Someone took this parked vehicle, so its drawn copy disappears. */
+  takeParked(id: string) {
+    this.taken.add(id)
+    this.parked.get(id)?.take()
+    this.parked.delete(id)
   }
 
   /** Wet roads shine. 0 is dry and 1 is wet. */
@@ -99,45 +97,7 @@ export class City {
 
   private *build({ patch, x, z }: AreaPart): Generator<void> {
     const kit = new CityKit(this.shared, Math.abs(Math.round(x * 7 + z * 13)) + 11)
-    const counters: Counter[] = []
-    // Solid things that are on the map come first, so trees and lamps keep out of their way.
-    const fitter = FROM_BLENDER.includes(patch.id) ? new Fitter(patch.id, patch.buildings, seededRandom(Math.abs(Math.round(x + z)) + 5)) : null
-    const { units: big, done }: Landmarks = fitter ? landmarksOf(patch) : { units: [], done: new Set() }
-    if (fitter) {
-      fitter.reserve(big.filter((unit) => !unit.card.startsWith('metro-') && !CARDS[unit.card].at))
-      kit.place = (unit) => {
-        this.repeats.add({ ...unit, look: FROM_BLENDER.indexOf(patch.id) })
-        grow(kit, unit)
-      }
-      for (const unit of big) {
-        this.repeats.add(unit)
-        stand(kit, unit, counters)
-        // The way to the gate of the lake stays open.
-        if (unit.card === 'lake-gate') kit.clearings.push((px, pz) => Math.hypot(px - unit.x, pz - unit.z) < 8)
-        // Nothing grows on its plot. The platforms are high above the street, and the big stations cover their outlines.
-        if (!CARDS[unit.card].at && unit.card !== 'metro-station') kit.cover(plotOf(unit))
-      }
-      for (const building of done) kit.cover(building.outline)
-      yield
-    }
-    for (const building of patch.buildings) {
-      if (done.has(building)) continue
-      const units = fitter?.fit(building)
-      if (units) {
-        if (units.length) kit.cover(building.outline)
-        for (const unit of units) {
-          this.repeats.add(unit)
-          stand(kit, unit, counters)
-        }
-      } else raise(kit, building, patch.id, counters)
-      yield
-    }
-    edgeWater(kit, patch, big.some(({ card }) => card === 'lake-walk'))
-    buildRails(kit, patch, big.some(({ card }) => card === 'metro-station'))
-    yield
-    const hangouts = yield* dressRoads(kit, patch.id)
-    yield* plantGreens(kit, patch)
-    buildMarks(kit, patch.id)
+    const { counters, hangouts } = yield* fillArea(kit, patch, (unit) => this.repeats.add(unit))
     yield
     for (const section of kit.build(this.signMaterial)) {
       section.group.visible = false
@@ -149,6 +109,10 @@ export class City {
     }
     yield* this.obstacles.add(kit.obstacles)
     this.signMaterial.map!.needsUpdate = true
+    for (const each of kit.parked) {
+      if (this.taken.has(each.id)) each.take()
+      else this.parked.set(each.id, each)
+    }
     this.counters.push(...counters)
     this.hangouts.push(...hangouts)
   }

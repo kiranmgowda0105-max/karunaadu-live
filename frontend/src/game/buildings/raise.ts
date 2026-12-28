@@ -4,12 +4,12 @@ import type { CityKit } from '../world/kit.ts'
 import type { SurfaceName } from '../world/materials.ts'
 import { roadGap, type Point } from '../world/network.ts'
 import { inside, type Building, type Kind } from '../world/patches.ts'
-import { FOOTPATH, type AreaId } from '../world/plan.ts'
+import { FOOTPATH, KERB, type AreaId } from '../world/plan.ts'
 import { Site } from '../world/site.ts'
 import { APARTMENT_SIGNS, CAFE_SIGNS, HOTEL_SIGNS, MARKET_SIGN, OFFICE_SIGNS, SCHOOL_SIGN } from './names.ts'
 import { airConditioner, awning, balcony, board, compound, door, flowerBox, LEVEL, outsideStairs, steps, windowShade } from './parts.ts'
 import { shopFront, type Counter } from './shopFront.ts'
-import { busCanopy, courtHouse, church, mainAxis, stationHall, temple, vidhanaSoudha } from './landmarks.ts'
+import { busCanopy, courtHouse, church, mainAxis, stationHall, temple } from './landmarks.ts'
 
 /** Wall colours that belong to each area. */
 const WALLS: Record<AreaId, number[]> = {
@@ -31,7 +31,6 @@ export function raise(kit: CityKit, building: Building, area: AreaId, counters: 
   const { kind, outline, street, name } = building
   kit.cover(outline)
   if (kind === 'roof') return busCanopy(kit, outline)
-  if (name === 'Vidhana Soudha') return vidhanaSoudha(kit, building)
   if (name.includes('High Court')) return courtHouse(kit, building)
   if (kind === 'hindu') return temple(kit, building)
   if (kind === 'christian') return church(kit, building)
@@ -77,7 +76,7 @@ export function shell(kit: CityKit, outline: Point[], top: number, levels: numbe
     kit.face('plain', from, to, top, top + 0.85, [1, 1], edge)
   })
   kit.roof(outline, top + 0.02, new THREE.Color(0xcdbca4))
-  kit.fence(outline, top)
+  kit.block(outline, top)
 }
 
 export function middleOf(outline: Point[]): Point {
@@ -89,7 +88,7 @@ export function middleOf(outline: Point[]): Point {
 export function siteOf(kit: CityKit, outline: Point[], i: number) {
   const [[x1, z1], [x2, z2]] = [outline[i], outline[(i + 1) % outline.length]]
   const width = Math.hypot(x2 - x1, z2 - z1)
-  return new Site(kit, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2((z2 - z1) / width, -(x2 - x1) / width), width)
+  return new Site(kit, (x1 + x2) / 2, (z1 + z2) / 2, Math.atan2((z2 - z1) / width, -(x2 - x1) / width), width, true)
 }
 
 /** What you see on almost every Bengaluru roof: a stair room, black water tanks and a solar heater. */
@@ -192,12 +191,21 @@ const FRONT: Partial<Record<Kind, Front>> = {
     for (let a = -0.43; a <= 0.44; a += 0.1433) site.add('plain', 'box', a * w, 0, 0.14, 0.09, 2.8, 0.09, 0x3b2a24)
     board(site, pickSign(site, CAFE_SIGNS), 0, 3.45, Math.min(5.4, w * 0.8))
     // String lights, tables and umbrellas outside.
-    for (let i = 0; i < Math.min(9, w); i++) site.add('glow', 'ball', -w * 0.45 + (i * w * 0.9) / Math.min(8, w - 1), 2.95 - Math.sin((i / 8) * Math.PI) * 0.3, 1.3, 0.12, 0.12, 0.12, 0xffd58a)
+    const bulbs = Math.min(9, Math.floor(w))
+    const bulb = (i: number): [number, number, number] => {
+      const [bx, bz] = site.at(-w * 0.45 + (i * w * 0.9) / (bulbs - 1), 1.3)
+      return [bx, KERB + 3 - Math.sin((i / (bulbs - 1)) * Math.PI) * 0.3, bz]
+    }
+    for (const side of [-1, 1]) site.add('plain', 'pole', side * w * 0.45, 0, 1.3, 0.08, 3.05, 0.08, 0x3b2a24)
+    for (let i = 0; i < bulbs; i++) {
+      const [bx, by, bz] = bulb(i)
+      kit.add('glow', 'ball', bx, by - 0.1, bz, 0.12, 0.12, 0.12, 0xffd58a)
+      if (i) kit.stick('plain', bulb(i - 1), bulb(i), 0.03, 0x3b2a24)
+    }
     for (const a of w > 7 ? [-0.28, 0.28] : [0.25]) {
       site.add('plain', 'pole', a * w, 0, 1.25, 0.07, 0.72, 0.07, 0x565a5c)
       site.add('plain', 'cylinder', a * w, 0.72, 1.25, 0.75, 0.05, 0.75, 0x9a6b4a)
       for (const s of [-0.6, 0.6]) site.add('plain', 'cylinder', a * w + s, 0, 1.25, 0.34, 0.45, 0.34, kit.pick([0xc8402f, 0x2f7d8a, 0xe8a33d]))
-      site.post(a * w, 1.25, 0.5)
     }
     const [x, z] = site.at(0, 0.7)
     counters.push({ x, z, turn: site.turn, trade: 'tea' })

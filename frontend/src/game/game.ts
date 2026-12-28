@@ -8,8 +8,8 @@ import type { Sound } from './sound.ts'
  * Only types are imported here, so the large 3D code is not downloaded with the page.
  */
 export type Game = Pick<CityGame,
-  'player' | 'place' | 'press' | 'look' | 'setWalk' | 'horn' | 'askNearest' | 'switchMode' | 'backToStart' | 'setVehicle' | 'setLook' | 'setTalk' |
-  'lineUp' | 'jumpTo' | 'dispose' | 'sayAbove' | 'endLesson' | 'openMission' | 'closeMission' | 'faceMission' | 'followMission' | 'sayInMission'
+  'player' | 'place' | 'press' | 'look' | 'setWalk' | 'horn' | 'askNearest' | 'switchMode' | 'backToStart' | 'driving' | 'getOut' | 'setLook' | 'setTalk' |
+  'lineUp' | 'jumpTo' | 'dispose' | 'sayAbove' | 'endLesson' | 'openMission' | 'closeMission' | 'faceMission' | 'followMission' | 'openLastLine' | 'toggleBat' | 'swing' | 'sayInMission' | 'showShapes'
 > & {
   save: () => Saved | null
   sound: Pick<Sound, 'wake' | 'setMuted' | 'bell'>

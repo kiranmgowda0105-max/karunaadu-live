@@ -182,6 +182,7 @@ def wall(m, w, z0, z1, holes, paint='wall', cuts=()):
 # ---- balconies and railings ----
 def railing(m, u0, u1, o, z, kind, paint='iron', h=1.0):
     """A railing along one line. kind: bars, lines, glass, solid."""
+    m.part((u0 + u1) / 2, o, u1 - u0, .1, z, z + h)  # Nobody fits between the bars.
     if kind == 'solid':
         m.box(u0, u1, o - .06, o + .06, z, z + h - .06, paint, skip='d')
         m.box(u0 - .03, u1 + .03, o - .1, o + .1, z + h - .06, z + h, 'trim', .02)

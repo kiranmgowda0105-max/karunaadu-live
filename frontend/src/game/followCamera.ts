@@ -32,7 +32,7 @@ export class FollowCamera {
    * speedShare is 0 when still and 1 at top speed.
    * turnBehind makes the camera swing back behind the player, which is used for driving.
    */
-  update(at: THREE.Vector3, heading: number, view: View, speedShare: number, turnBehind: boolean, walls: Obstacle[], dt: number) {
+  update(at: THREE.Vector3, heading: number, view: View, speedShare: number, turnBehind: boolean, walls: Obstacle[], floor: (x: number, z: number, from: number) => number, dt: number) {
     this.sinceDrag += dt
     if (turnBehind && this.sinceDrag > 1.2 && speedShare > 0.03) {
       const difference = Math.atan2(Math.sin(heading - this.yaw), Math.cos(heading - this.yaw))
@@ -57,6 +57,9 @@ export class FollowCamera {
     if (allowed < this.distance) this.distance = allowed
     else this.distance += (allowed - this.distance) * ease
     this.camera.position.copy(this.focus).lerp(this.wanted, Math.min(1, this.distance / full))
+    // Never below the steps or the ground it stands over.
+    const { position } = this.camera
+    position.y = Math.max(position.y, floor(position.x, position.z, position.y) + 0.3)
     this.camera.lookAt(this.focus.x - Math.sin(this.yaw) * 3, this.focus.y, this.focus.z - Math.cos(this.yaw) * 3)
   }
 }

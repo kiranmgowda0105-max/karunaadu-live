@@ -5,20 +5,20 @@
 import { PARTS } from './statue-pose.mjs'
 
 const { min, max, abs, sin, cos, hypot, exp, PI, atan2, sqrt, floor } = Math
-const clamp = (v, a = 0, b = 1) => min(b, max(a, v))
-const ease = (a, b, v) => {
+export const clamp = (v, a = 0, b = 1) => min(b, max(a, v))
+export const ease = (a, b, v) => {
   const t = clamp((v - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
-const mix = (a, b, t) => a + (b - a) * t
+export const mix = (a, b, t) => a + (b - a) * t
 /** Joins two shapes with a soft seam of width k. */
-const join = (a, b, k) => {
+export const join = (a, b, k) => {
   const h = max(k - abs(a - b), 0) / k
   return min(a, b) - h * h * k * 0.25
 }
-const both = (a, b, k) => -join(-a, -b, k)
+export const both = (a, b, k) => -join(-a, -b, k)
 /** Reads a value from a table of [place, value] rows. */
-const along = (table, v) => {
+export const along = (table, v) => {
   if (v <= table[0][0]) return table[0][1]
   for (let i = 1; i < table.length; i++) if (v <= table[i][0]) return mix(table[i - 1][1], table[i][1], ease(table[i - 1][0], table[i][0], v))
   return table.at(-1)[1]
@@ -33,9 +33,9 @@ export const noise = (x, y) => {
   return 2 * mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v) - 1
 }
 /** Cloth folds from 0 to 1: wide round ridges with narrow valleys between them. */
-const fold = (phase) => sqrt(abs(cos(phase / 2)) + 0.02)
+export const fold = (phase) => sqrt(abs(cos(phase / 2)) + 0.02)
 /** The distance to a rope through points [x, y, z, thickness]. */
-const rope = (px, py, pz, points) => {
+export const rope = (px, py, pz, points) => {
   let best = 1e9
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]]
@@ -45,9 +45,9 @@ const rope = (px, py, pz, points) => {
   }
   return best
 }
-const ball = (px, py, pz, x, y, z, rx, ry = rx, rz = rx) => (hypot((px - x) / rx, (py - y) / ry, (pz - z) / rz) - 1) * min(rx, ry, rz)
+export const ball = (px, py, pz, x, y, z, rx, ry = rx, rz = rx) => (hypot((px - x) / rx, (py - y) / ry, (pz - z) / rz) - 1) * min(rx, ry, rz)
 /** A smooth curve through a few points, as a rope with many short pieces. */
-const curve = (points, pieces = 6) => {
+export const curve = (points, pieces = 6) => {
   const out = []
   for (let i = 0; i < points.length - 1; i++) {
     const [a, b, c, d] = [points[max(0, i - 1)], points[i], points[i + 1], points[min(points.length - 1, i + 2)]]
@@ -113,7 +113,7 @@ export class Skin {
   }
 
   /** Makes the distance negative inside the body. Everything that can't be reached from outside is inside. */
-  fillInside() {
+  fillInside(wide = 1) {
     const { size: [nx, ny, nz], values, side, step } = this
     const open = new Uint8Array(values.length)
     const stack = [0]
@@ -124,7 +124,9 @@ export class Skin {
       const j = floor(at / nx) % ny
       const k = floor(at / nx / ny)
       for (const [ok, next] of [[i > 0, at - 1], [i < nx - 1, at + 1], [j > 0, at - nx], [j < ny - 1, at + nx], [k > 0, at - nx * ny], [k < nz - 1, at + nx * ny]]) {
-        if (!ok || open[next] || values[next] < step) continue
+        if (!ok || open[next] || values[next] < step * wide) continue
+        // A skirt is open below. Nobody comes in that way.
+        if (wide > 1 && this.low[1] + (floor(next / nx) % ny) * step < 5 && hypot(this.low[0] + (next % nx) * step, this.low[2] + floor(next / nx / ny) * step) < 24) continue
         open[next] = 1
         stack.push(next)
       }
@@ -157,10 +159,10 @@ export class Skin {
   }
 }
 
-const MIDDLE = 0.5 // The z of the line that the skirt and the sash go around.
+export const MIDDLE = 0.5 // The z of the line that the skirt and the sash go around.
 
 /** How far the clothes of the model reach, for every height and direction. Our clothes stay outside of that. */
-function measureWaist(body) {
+export function measureWaist(body) {
   const [HIGH, ROUND] = [170, 72]
   const table = Array.from({ length: HIGH }, () => new Float32Array(ROUND))
   for (const t of body.triangles) {
@@ -202,11 +204,40 @@ export const SKINS = [...PARTS, 'solid']
 export function measureSkin(body, name, ready) {
   const whole = name === 'solid'
   const skin = new Skin(body, whole ? null : PARTS.indexOf(name), whole ? 0.42 : 0.6, whole || name === 'head' ? 2.5 : 5, ready)
-  return whole && !ready ? skin.fillInside() : skin
+  return whole && !ready ? skin.fillInside(body.gaps) : skin
+}
+
+/** Long cloth wound around the head. */
+export function turbanRoll(x, y, z) {
+  const turns = fold(((y - 170) - abs(x) * 0.42 + z * 0.12) * 2.05) * 1.15 + noise(x * 0.3, y * 0.3) * 0.2
+  const roll = ball(x, y, z, 0, 178.6, -1.2, 12.1, 8.4, 13.9) - turns
+  return both(roll, 171.8 + (z - 13) * 0.24 - y, 1.6)
+}
+
+/** The eyes, brows and lips, with the face looking straight ahead. */
+export function makeFace() {
+  const brows = [-1, 1].map((s) => curve([[s * 1.3, 170.25, 12.7, 0.36], [s * 3.2, 170.9, 12.4, 0.5], [s * 5.4, 170.3, 11.2, 0.3]]))
+  const lids = [-1, 1].flatMap((s) => [
+    curve([[s * 1.6, 168.1, 11.9, 0.3], [s * 2.6, 168.7, 12.2, 0.42], [s * 4, 168.8, 12, 0.42], [s * 5.4, 168.2, 10.9, 0.3]]),
+    curve([[s * 1.6, 168, 11.8, 0.2], [s * 2.7, 167.4, 11.8, 0.26], [s * 4.1, 167.35, 11.6, 0.26], [s * 5.4, 168.1, 10.8, 0.2]]),
+  ])
+  const lip = curve([[-2.5, 161.5, 12.3, 0.4], [-1.1, 161.2, 13.2, 0.7], [0, 161.25, 13.45, 0.7], [1.1, 161.2, 13.2, 0.7], [2.5, 161.5, 12.3, 0.4]])
+  /** Lips, eyelids and brows. The model's eyes and mouth are thin sheets, and bronze needs solid ones. */
+  const features = ([x, y, z], d) => {
+    if (z < 6 || y < 158 || y > 174) return d
+    d = join(d, min(ball(abs(x), y, z, 3.45, 168.25, 10.35, 2.1, 1.55, 1.85), ball(x, y, z, 0, 162, 11.2, 3.5, 1.7, 2.05)), 0.3)
+    for (const r of [...brows, ...lids, lip]) d = join(d, rope(x, y, z, r), 0.55)
+    return d
+  }
+  /** Small hollows for the eyes, so he looks at you even though everything is bronze. */
+  const eyes = ([x, y, z]) => {
+    return ball(abs(x), y, z, 3.4, 168.05, 12.3, 0.48, 0.48, 0.62)
+  }
+  return { features, eyes }
 }
 
 /** skins: the memory of every measured part, by name. */
-export function sculpt(body, memory) {
+export function kempegowda(body, memory) {
   const skins = Object.fromEntries(SKINS.map((name) => [name, measureSkin(body, name, memory[name])]))
   const { solid } = skins
   const waist = measureWaist(body)
@@ -255,12 +286,6 @@ export function sculpt(body, memory) {
   const sheetZ = (v) => rz + 2.1 + 1.5 * sin(v * 0.085) + 0.5 * sin(v * 0.27 + 1)
 
   const moustache = [-1, 1].map((s) => curve([[s * 0.35, 163.3, 14.1, 0.85], [s * 2.2, 163, 13.8, 1.35], [s * 4.4, 162, 12.6, 1.3], [s * 6.4, 162.2, 11.4, 0.98], [s * 7.9, 163.9, 10.8, 0.62], [s * 8.4, 165.8, 10.8, 0.25]]))
-  const brows = [-1, 1].map((s) => curve([[s * 1.3, 170.25, 12.7, 0.36], [s * 3.2, 170.9, 12.4, 0.5], [s * 5.4, 170.3, 11.2, 0.3]]))
-  const lids = [-1, 1].flatMap((s) => [
-    curve([[s * 1.6, 168.1, 11.9, 0.3], [s * 2.6, 168.7, 12.2, 0.42], [s * 4, 168.8, 12, 0.42], [s * 5.4, 168.2, 10.9, 0.3]]),
-    curve([[s * 1.6, 168, 11.8, 0.2], [s * 2.7, 167.4, 11.8, 0.26], [s * 4.1, 167.35, 11.6, 0.26], [s * 5.4, 168.1, 10.8, 0.2]]),
-  ])
-  const lip = curve([[-2.5, 161.5, 12.3, 0.4], [-1.1, 161.2, 13.2, 0.7], [0, 161.25, 13.45, 0.7], [1.1, 161.2, 13.2, 0.7], [2.5, 161.5, 12.3, 0.4]])
   const shoes = [['L', 1], ['R', -1]].map(([side, s]) => {
     const { x, z } = j[`${side}_Toe0`]
     return curve([[x + s * 0.6, 2.2, z + 4, 2.2], [x + s * 1, 2.1, z + 8.5, 1.8], [x + s * 1.2, 3.4, z + 12, 1.15], [x + s * 1.2, 5.8, z + 12.8, 0.75], [x + s * 1.1, 7, z + 11.2, 0.5]])
@@ -288,12 +313,8 @@ export function sculpt(body, memory) {
     const z = f[2] * px + f[6] * py + f[10] * pz + f[14]
     let d = 1e9
     if (y > 158) {
-      // Long cloth wound around the head: the turns cross above the forehead.
-      const side = abs(x)
-      const turns = fold(((y - 170) - side * 0.42 + z * 0.12) * 2.05) * 1.15 + noise(x * 0.3, y * 0.3) * 0.2
-      const roll = ball(x, y, z, 0, 178.6, -1.2, 12.1, 8.4, 13.9) - turns
-      const lower = 171.8 + (z - 13) * 0.24 - y
-      d = both(roll, lower, 1.6)
+      // The turns of the cloth cross above the forehead.
+      d = turbanRoll(x, y, z)
       // The end of the cloth stands up out of the middle like a pleated crown.
       const a = atan2(x, z + 2)
       const crown = ball(x, y, z, 0, 183.5, -2.4, 8.6, 7.6, 9.6) - fold(a * 13 + (y - 183) * 0.35) * 0.95
@@ -315,23 +336,8 @@ export function sculpt(body, memory) {
     }
     return d
   }
-  /** Lips, eyelids and brows. The model's eyes and mouth are thin sheets, and bronze needs solid ones. */
-  const features = (px, py, pz, d) => {
-    const x = f[0] * px + f[4] * py + f[8] * pz + f[12]
-    const y = f[1] * px + f[5] * py + f[9] * pz + f[13]
-    const z = f[2] * px + f[6] * py + f[10] * pz + f[14]
-    if (z < 6 || y < 158 || y > 174) return d
-    d = join(d, min(ball(abs(x), y, z, 3.45, 168.25, 10.35, 2.1, 1.55, 1.85), ball(x, y, z, 0, 162, 11.2, 3.5, 1.7, 2.05)), 0.3)
-    for (const r of [...brows, ...lids, lip]) d = join(d, rope(x, y, z, r), 0.55)
-    return d
-  }
-  /** Small hollows for the eyes, so he looks at you even though everything is bronze. */
-  const eyes = (px, py, pz) => {
-    const x = f[0] * px + f[4] * py + f[8] * pz + f[12]
-    const y = f[1] * px + f[5] * py + f[9] * pz + f[13]
-    const z = f[2] * px + f[6] * py + f[10] * pz + f[14]
-    return ball(abs(x), y, z, 3.4, 168.05, 12.3, 0.48, 0.48, 0.62)
-  }
+  const { features, eyes } = makeFace()
+  const face = (x, y, z) => [f[0] * x + f[4] * y + f[8] * z + f[12], f[1] * x + f[5] * y + f[9] * z + f[13], f[2] * x + f[6] * y + f[10] * z + f[14]]
 
   /** How far out the skirt of the tunic hangs, without its folds. */
   const skirtSize = (angle, y) => {
@@ -425,9 +431,9 @@ export function sculpt(body, memory) {
       d = join(d, both(skins.feet.at(x, y, z) - 0.55, y - 9.5 - (z < 2 ? 1 : 0), 0.8), 0.6)
       for (const toe of shoes) d = join(d, rope(x, y, z, toe), 1.3)
     }
-    if (y > 155 && y < 178 && z > 3) d = features(x, y, z, d)
+    if (y > 155 && y < 178 && z > 3) d = features(face(x, y, z), d)
     if (y > 155) d = min(d, headwear(x, y, z))
-    if (y > 160 && z > 5) d = both(d, -eyes(x, y, z), 0.12)
+    if (y > 160 && z > 5) d = both(d, -eyes(face(x, y, z)), 0.12)
 
     if (z < 9 && y > 6 && y < 158) {
       // The cloak falls from the shoulders. Its folds fan out towards the ground.

@@ -1,6 +1,6 @@
 // Chooses which model stands on each real building outline, and where. No graphics, so tests can use it.
-import { nearestRoad, roadGap, type Point } from '../world/network.ts'
-import type { Building, Kind } from '../world/patches.ts'
+import { nearestRoad, roadGap, walkLine, type Point } from '../world/network.ts'
+import type { Building, Kind, Patch } from '../world/patches.ts'
 import { FOOTPATH, type AreaId } from '../world/plan.ts'
 import { CARDS, placeOn, type Unit } from './cards.ts'
 
@@ -88,7 +88,11 @@ export class Fitter {
   private readonly area: AreaId
   private readonly others: { building: Building; x: number; z: number; r: number }[]
 
-  constructor(area: AreaId, buildings: Building[], random: () => number) {
+  /** Points below the metro line. Nothing tall may stand there. */
+  private readonly line: Point[] = []
+
+  constructor(area: AreaId, buildings: Building[], random: () => number, rails: Patch['rails'] = []) {
+    for (const { raised, points } of rails) if (raised) walkLine(points, 0, 2.5, (x, z, dx, dz) => this.line.push([x + dz * 2.6, z - dx * 2.6], [x - dz * 2.6, z + dx * 2.6]))
     this.area = area
     this.random = random
     this.others = buildings.map((building) => {
@@ -97,6 +101,11 @@ export class Fitter {
       const [x, z] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2]
       return { building, x, z, r: Math.hypot(Math.max(...xs) - x, Math.max(...zs) - z) }
     })
+  }
+
+  /** Does the metro run over this outline? On the map such a building is usually part of the line. */
+  underLine({ outline }: Building) {
+    return this.line.some(([x, z]) => inOutline(outline, x, z))
   }
 
   /** Landmarks stand first, and everything else keeps clear of them. */
@@ -183,6 +192,7 @@ export class Fitter {
     const reach = Math.hypot(w * unit.scale[0], d * unit.scale[2]) / 2
     const edge = edgeOf(unit)
     if (edge.some(([x, z]) => roadGap(x, z) < FOOTPATH - 0.05)) return false
+    if (this.line.some(([x, z]) => onPlot(unit, x, z))) return false
     const inner = edgeOf(unit, 0.35)
     for (const { building, x, z, r } of this.others) {
       if (building === own || Math.hypot(x - unit.x, z - unit.z) > r + reach) continue

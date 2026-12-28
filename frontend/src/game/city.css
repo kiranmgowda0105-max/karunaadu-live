@@ -852,3 +852,144 @@
   padding: 0.7rem 0;
   font-size: 1.6rem;
 }
+
+/* --- The card that opens when you tap what someone said --- */
+.tag-tap {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.line-card {
+  position: absolute;
+  left: 50%;
+  bottom: 5.2rem;
+  z-index: 6;
+  width: min(23rem, calc(100% - 1.6rem));
+  padding: 0.7rem 0.8rem;
+  background: rgb(59 36 51 / 94%);
+  border-radius: 1rem;
+  box-shadow: 0 6px 24px rgb(20 10 18 / 45%);
+  transform: translateX(-50%);
+}
+
+.line-card .phrase {
+  padding-right: 2.6rem;
+  background: none;
+}
+
+.city .line-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+}
+
+.line-who {
+  margin: 0.35rem 0 0;
+  padding-left: 0.65rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+@media (pointer: coarse) {
+  .line-card {
+    bottom: 12rem;
+  }
+}
+
+/* --- Next to a street scene --- */
+.scene-card {
+  position: absolute;
+  left: 50%;
+  bottom: 4.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 1.6rem);
+  transform: translateX(-50%);
+}
+
+.scene-card p {
+  width: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: center;
+  text-shadow: 0 1px 4px #3b2433;
+}
+
+.scene-learn span {
+  opacity: 0.8;
+}
+
+@media (pointer: coarse) {
+  .scene-card {
+    bottom: 11.6rem;
+  }
+}
+
+.line-memory {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.line-memory p {
+  margin: 0;
+}
+
+.line-memory > p:first-child {
+  padding-right: 2.6rem;
+}
+
+.line-heard {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.line-right {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffd98a;
+}
+
+.city .line-test {
+  width: 100%;
+  margin-top: 0.5rem;
+  color: #1f3a26;
+  background: #7ddb8f;
+}
+
+/* --- Points --- */
+.points {
+  position: absolute;
+  top: 4.1rem;
+  left: 0.8rem;
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+  margin: 0;
+  pointer-events: none;
+}
+
+.points span {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #3b2433;
+  background: #ffd98a;
+  border-radius: 1rem;
+  animation: points-jump 0.6s ease-out;
+}
+
+.points span[data-guru] {
+  background: #9be5a8;
+}
+
+@keyframes points-jump {
+  40% {
+    transform: scale(1.22);
+  }
+}

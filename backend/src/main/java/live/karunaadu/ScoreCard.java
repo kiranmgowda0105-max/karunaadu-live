@@ -33,7 +33,7 @@ class ScoreCard {
 	/** The best points of each mission. Empty for a new, broken or changed card. */
 	Map<String, Integer> read(String card) {
 		Map<String, Integer> best = new TreeMap<>();
-		if (card == null || card.length() > 1000 || !card.matches("([a-z]+:\\d{1,4},?)+\\.[\\w-]+")) {
+		if (card == null || card.length() > 8000 || !card.matches("([a-z0-9-]+:\\d{1,4},?)+\\.[\\w-]+")) {
 			return best;
 		}
 		String[] parts = card.split("\\.");

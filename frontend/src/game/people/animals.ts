@@ -59,7 +59,7 @@ export class Animals {
   obstaclesNear(x: number, z: number): Obstacle[] {
     return this.list
       .filter((me) => !me.hidden && me.kind === 'cow' && Math.abs(me.x - x) < 12 && Math.abs(me.z - z) < 12)
-      .flatMap((me) => [-0.4, 0.4].map((along) => ({ kind: 'circle' as const, x: me.x - Math.sin(me.heading) * along, z: me.z - Math.cos(me.heading) * along, r: 0.42 })))
+      .flatMap((me) => [-0.4, 0.4].map((along) => ({ kind: 'circle' as const, x: me.x - Math.sin(me.heading) * along, z: me.z - Math.cos(me.heading) * along, r: 0.42, top: 1.5 })))
   }
 
   things(): Thing[] {

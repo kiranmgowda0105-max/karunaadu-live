@@ -28,7 +28,7 @@ class FakeSarvamClient extends SarvamClient {
 		pause(400);
 		return switch (language) {
 			// Holds all three lesson phrases, so a whole lesson can be tried with beeps.
-			case "kn-IN" -> "ನಮಸ್ಕಾರ ಇದು ಎಷ್ಟು ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ ಧನ್ಯವಾದಗಳು";
+			case "kn-IN" -> "ನಮಸ್ಕಾರ ಇದು ಎಷ್ಟು ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಿ ಧನ್ಯವಾದಗಳು ಸ್ವಲ್ಪ ಅಡ್ಜಸ್ಟ್ ಮಾಡಿ";
 			case "hi-IN" -> "नमस्ते";
 			default -> "Hello";
 		};

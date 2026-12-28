@@ -26,6 +26,8 @@ What we changed: the Rocketbox people were made smaller, given browner skin and 
 
 The bronze statue of Nadaprabhu Kempegowda is our own design. It is built on the Rocketbox model `Male_Adult_15`, which the MIT licence allows. The pose, turban, moustache, clothes, cloak, sword and town plan are made by us in `frontend/tools`. It does not copy any existing statue.
 
+The other seven statues are our own designs too, made with the same tools: Gandhi, Nehru, Basaveshwara and Swami Vivekananda on `Male_Adult_15`, Dr. B.R. Ambedkar on `Male_Adult_03`, Subhash Chandra Bose on `Male_Adult_08`, and Bhuvaneshwari on the body we already used for our saree. Poses, clothes, hats and glasses are made by us.
+
 All 24 buildings, the landmarks (metro station, indoor stadium, lake front, bus station, Majestic's station buildings), the temples, the church and the street furniture are our own models. We wrote scripts for Blender (`tools/blender`) that make them, and the pictures of plaster, brick, stone, concrete, glass, metal, wood and tiles on them. The files are `frontend/public/models/city/*.glb`, `textures/city-surfaces.webp` and `textures/city-dents.webp`. No downloaded models or photos are in them. The landmarks are simple versions and not exact copies of the real buildings.
 
 Vehicles, trees, street things, signboards, and all sounds except voices are made by us in code. The Kannada voices are made by Sarvam AI. The road and building shapes come from OpenStreetMap; we joined six areas with shortened roads. Heights, colours, shops and shop names are invented. The map files in `frontend/src/game/map` are available under the ODbL. Signs use the player's own font, or Noto Sans if it has no Kannada letters.

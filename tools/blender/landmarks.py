@@ -96,9 +96,9 @@ def metro_station(m):
             for i in range(n):
                 u = -half + bay * i
                 if i % 3 == 1:
-                    m.box(u + .6, u + bay - .6, .02, .08, top + 1.25, top + 2.5, 'glassblue', skip='')
+                    m.box(u + .6, u + bay - .6, .02, .08, top + 1.1, top + 2.5, 'glassblue', skip='')
             for i in (1, 5, 8):
-                signboard(m, -half + bay * i + .8, -half + bay * i + 7.2, top + 1.2, top + 2.65, .1)
+                signboard(m, -half + bay * i + .8, -half + bay * i + 7.2, top + 1.05, top + 2.65, .1)
         # Steel arches carry the roof
         for i in range(n + 1):
             u = -half + bay * i + (.2 if i == 0 else -.2 if i == n else 0)
@@ -112,6 +112,8 @@ def metro_station(m):
                     for v in (-.9, .9):
                         m.box(v - .04, v + .04, -.18, .18, 0, .42, 'iron', skip='td')
                 m.box(u - 1.6, u + 1.6, s * 6.6 - .06, s * 6.6 + .06, top + 3.55, top + 3.62, 'lamp', skip='t')
+                for v in (-1.2, 1.2):
+                    m.stick((u + v, s * 6.6, top + 3.6), (u + v, s * 6.6, top + 4.5), .02, 'steel', 3)
     # The roof: a shallow curve in long sheets, open over the tracks for light
     def arch(o):
         t = o / 9.7
@@ -168,7 +170,7 @@ def metro_entrance(m):
         m.panel(-6.3, 6.3, .02, 3.6, -5.2, 'offwhite')
         m.floor(-6.3, 6.3, -5.2, 0, .03, 'floor')
         for u in (-4, -1.3, 1.4, 4.1):
-            m.box(u - .7, u + .7, -2.4, -2.28, 3.3, 3.36, 'lamp', skip='t') if not m.far else None
+            m.box(u - .7, u + .7, -2.4, -2.28, 3.52, 3.59, 'lamp', skip='t') if not m.far else None
         if not m.far:
             for k in range(6):  # Gates for the tickets
                 u = -3 + k * 1.15
@@ -244,6 +246,7 @@ def stadium(m):
             turn += 180
         front = cy > ry * .8 - 2.5 and abs(cx) < 9
         with m.at(cx, cy, 0, turn):
+            m.part(0, -.4, w, .8, 0, H)
             if front:
                 m.panel(-w / 2, w / 2, 0, 4.2, 0, 'glasswarm')
                 if not m.far:
@@ -265,6 +268,7 @@ def stadium(m):
         d = (ux / k, uy / k)
         if not (a[1] > ry * .8 - 2.5 and abs(a[0]) < 8.5):
             with m.at(a[0], a[1], 0, math.degrees(math.atan2(d[0], d[1]))):
+                m.part(0, 1, .6, 1.8, 0, H - .3)
                 m.face([(-.3, 1.9, 0), (.3, 1.9, 0), (.3, .7, H - .2), (-.3, .7, H - .2)], 'concrete', (0, 1, .1))
                 for s in (-1, 1):
                     m.face([(s * .3, .05, 0), (s * .3, 1.9, 0), (s * .3, .7, H - .2), (s * .3, .05, H - .2)], 'concrete', (s, 0, 0))
@@ -325,6 +329,7 @@ def lake_walk(m):
     for u in (-2.0, 0, 2.0):
         m.box(u - .05, u + .05, -1.6, -1.5, .22, 1.2, 'iron', skip='td')
     m.box(-3, 3, -1.59, -1.51, 1.2, 1.27, 'accentwood', skip='lr')
+    m.part(0, -1.55, 6, .1, 0, 1.27)
     if m.far:
         return
     for z in (.45, .7, .95):
@@ -436,12 +441,12 @@ def bus_station(m):
                         signboard(m, u - 2.2, u + 2.2, up - .95, up - .08, -.5)
                     if i % 2 == 1:  # Seats that look at the buses
                         m.box(u + 1.6, u + 4.0, -2.9, -2.5, .55, .61, 'steel', skip='')
-                        m.box(u + 1.6, u + 4.0, -2.95, -2.9, .75, 1.05, 'steel', skip='')
+                        m.box(u + 1.6, u + 4.0, -2.95, -2.9, .58, 1.05, 'steel', skip='')
                         for v in (1.8, 3.8):
                             m.box(u + v - .04, u + v + .04, -2.85, -2.55, .05, .55, 'iron', skip='td')
-        for x, z, w, turn in edges(floor):
-            with m.at(x, z, 0, turn):
-                m.box(-w / 2 + .6, w / 2 - .6, -.25, 0, .02, .055, 'yellow', skip='bdlr') if w > 4 else None
+        for i, (x, z, w, turn) in enumerate(edges(floor)):
+            with m.at(x, z, 0, turn):  # Lines that cross at a corner lie at different heights, so they don't flicker.
+                m.box(-w / 2 + .6, w / 2 - .6, -.25, 0, .02, .055 + i % 3 * .004, 'yellow', skip='bdlr') if w > 4 else None
         sheet(m, inset(ring, 1.55), .05, 'floor')
 
 
@@ -492,7 +497,7 @@ def hall(m, ring, floors, f, style, sign_walls=3, porch=True):
                 continue
             done += 1
             if done % 2:
-                m.box(u - 1.4, u + 1.4, o - 1, o + 1, H + .2, H + 1.7, 'white metal', skip='d')
+                m.box(u - 1.4, u + 1.4, o - 1, o + 1, H + .02, H + 1.7, 'white metal', skip='d')
             else:
                 tank(m, u, o, H + .02)
     for x, z, w, turn in sides:
@@ -781,6 +786,7 @@ def street_bench(m):
 @model('tree-guard', 'Tree guard', 1.7, 1.7, 1, STREET, 'street')
 def tree_guard(m):
     """A square of earth with a stone edge, and a low iron ring around the trunk."""
+    m.solid(-.5, .5, -.5, .5, 1.14)
     m.floor(-.7, .7, -.7, .7, .03, 'soil')
     for turn in (0, 90, 180, 270):
         with m.at(0, 0, 0, turn):
@@ -902,3 +908,42 @@ def parked_bus(m):
         for u in (-1.0, 1.0):
             m.box(u - .1, u + .1, .0, .03, .8, 1.1, 'accent', skip='b')
     m.solid(-hw, hw, a, b, 3.1)
+
+
+@model('street-palm', 'Palm tree', 7, 6, 1, STREET, 'street')
+def street_palm(m):
+    """A coconut palm in one piece: the leaves grow out of the top of the trunk."""
+    bark, scar = tinted('concrete', 0x9c8a74), tinted('concrete', 0x93816c)
+    leaf, light = tinted('green', 0x4f7a34), tinted('green', 0x6d9442)
+    top = 7.0
+    spine = lambda s: Vector((.55 * s * s, 0, top * s))
+    steps = 3 if m.far else 8
+    for i in range(steps):
+        a, b = spine(i / steps), spine((i + 1) / steps)
+        m.stick(tuple(a), tuple(b + (b - a) * .04), .2 - .07 * i / steps, scar if i % 2 and not m.far else bark, 4 if m.far else 7)
+    if not m.far:
+        m.round(0, 0, 0, .35, .32, bark, 7, r2=.2, top=False)
+    head = spine(1)
+    count = 8 if m.far else 15
+    for i in range(count):
+        turn = i * 2.39996
+        long = 2.7 + .35 * math.sin(i * 5)
+        lift = 1.5 - 1.5 * i / count  # The oldest leaves hang lowest.
+        out, side = Vector((math.cos(turn), math.sin(turn), 0)), Vector((-math.sin(turn), math.cos(turn), 0))
+        rib = lambda s: head + out * (long * s * (1 - .12 * s)) + Vector((0, 0, lift * s - 2.1 * s * s + .1))
+        parts = 4 if m.far else 9
+        for k in range(parts):
+            s0, s1 = k / parts, (k + 1) / parts
+            a, b = rib(s0), rib(s1)
+            wide = .78 * math.sin(math.pi * (.12 + .8 * (s0 + s1) / 2))
+            for way in (-1, 1):
+                tip = b + side * way * wide + (b - a) * .7 - Vector((0, 0, wide * .45))
+                paint = light if (k + i) % 3 == 0 else leaf
+                up = (0, 0, 1)
+                m.face([tuple(a), tuple(b), tuple(tip)], paint, up)
+                m.face([tuple(a), tuple(b), tuple(tip)], paint, (0, 0, -1))
+    if not m.far:
+        for i in range(5):
+            a = i * 1.26
+            m.dome(head.x + .2 * math.cos(a), .2 * math.sin(a), top - .28, .13, .2, tinted('pot', 0x7c7a3a), 6, 2)
+    m.solid(-.22, .22, -.22, .22, 6.5)

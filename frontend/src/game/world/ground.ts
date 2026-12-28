@@ -3,19 +3,20 @@ import { layer } from './flat.ts'
 import type { CityKit, Section } from './kit.ts'
 import type { MaterialName } from './materials.ts'
 import { LAND, NODE_SIZE, roadGap, walkLine, type Edge } from './network.ts'
-import type { Patch } from './patches.ts'
+import type { Patch, Region } from './patches.ts'
 import { edgesOf } from '../street/dressRoads.ts'
-import { areaAt, AREAS, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, KERB, ROAD_TOP, SPEED_BREAKERS } from './plan.ts'
+import { areaAt, AREAS, GRASSY, type AreaId, BREAKER_HALF, BREAKER_HEIGHT, groundHeight, KERB, ROAD_TOP, SPEED_BREAKERS } from './plan.ts'
 
 const PAINT = 0xe8e6de
 /** Shapes are triangles, so ask for one flat colour per area: warm earth, or paving in busy places. */
-const EARTH: Record<Patch['id'], number> = { centre: 0xf0f0cc, mgroad: 0xe2d8ca, indiranagar: 0xe0d2bc, koramangala: 0xe2d2ba, hsr: 0xf0f0c8, majestic: 0xd8ccbc }
+const EARTH: Record<Patch['id'], number> = { centre: 0xfaf6e6, mgroad: 0xe2d8ca, indiranagar: 0xe0d2bc, koramangala: 0xe2d2ba, hsr: 0xfaf6e6, majestic: 0xd8ccbc }
 
 type Paints = Record<MaterialName, THREE.Material>
 
 /** The flat layers of one area: road, footpath, earth, grass and water. */
 export function groundOf(patch: Patch, paints: Paints): Section {
   const group = new THREE.Group()
+  const lawns = GRASSY.has(patch.id) ? [...patch.land, ...patch.green] : patch.green
   const tinted = (name: MaterialName, color: number) => {
     const material = paints[name].clone() as THREE.MeshLambertMaterial
     // clone() forgets the code that lays pictures out in metres, so hand it over.
@@ -26,14 +27,54 @@ export function groundOf(patch: Patch, paints: Paints): Section {
   }
   group.add(
     layer(patch.roads, ROAD_TOP, paints.road),
-    layer(patch.paths, KERB, tinted('paving', 0xf2e6d6)),
-    layer(patch.land, KERB - 0.02, tinted(patch.id === 'centre' || patch.id === 'hsr' ? 'grass' : 'paving', EARTH[patch.id])),
-    layer(patch.green, KERB + 0.01, tinted('grass', 0xe6f5c4)),
+    layer(patch.paths, KERB, tinted('paving', 0xf2e6d6), 1),
+    layer(patch.land, KERB - 0.02, tinted(GRASSY.has(patch.id) ? 'grass' : 'paving', EARTH[patch.id])),
+    layer(patch.green, KERB + 0.01, tinted('grass', 0xffffff), 2),
+    softEdges(lawns, tinted('grass', 0xffffff)),
     layer(patch.water, 0.06, tinted('water', 0x3c5a58)),
     kerbs(patch),
   )
   const { x, z } = AREAS.find((area) => area.id === patch.id)!
   return { x, z, group }
+}
+
+/** Grass grows a little over the edge of the paving, and fades away there. */
+function softEdges(lawns: Region[], material: THREE.Material) {
+  const OUT = 0.55
+  const position: number[] = []
+  const color: number[] = []
+  for (const ring of lawns.flat()) {
+    const area = ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)
+    ring.forEach(([x1, z1], i) => {
+      const [x2, z2] = ring[(i + 1) % ring.length]
+      const length = Math.hypot(x2 - x1, z2 - z1)
+      if (length < 0.2) return
+      const [dx, dz] = [(x2 - x1) / length, (z2 - z1) / length]
+      const [nx, nz] = area > 0 ? [dz * OUT, -dx * OUT] : [-dz * OUT, dx * OUT]
+      const pieces = Math.ceil(length / 5)
+      for (let p = 0; p < pieces; p++) {
+        const [a, b] = [(p / pieces) * length, ((p + 1) / pieces) * length]
+        const [ax, az, bx, bz] = [x1 + dx * a, z1 + dz * a, x1 + dx * b, z1 + dz * b]
+        // Not over the kerb.
+        if (roadGap((ax + bx) / 2 + nx, (az + bz) / 2 + nz) < 0.3) continue
+        const y = KERB + 0.015
+        const corners = [[ax, az, 1], [bx, bz, 1], [bx + nx, bz + nz, 0], [ax + nx, az + nz, 0]]
+        // All triangles face up.
+        for (const k of dx * nz - dz * nx > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) {
+          position.push(corners[k][0], y, corners[k][1])
+          color.push(1, 1, 1, corners[k][2])
+        }
+      }
+    })
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(position.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 4))
+  Object.assign(material, { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 })
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.receiveShadow = true
+  return mesh
 }
 
 /** Kerb stones along every road edge. */
@@ -95,7 +136,9 @@ function marks(kit: CityKit, edge: Edge) {
   const top = ROAD_TOP + 0.012
   const line = (x: number, z: number, dx: number, dz: number, side: number, length: number, width: number) =>
     kit.add('plain', 'box', x + dz * side, 0, z - dx * side, width, top, length, PAINT, Math.atan2(dx, dz))
-  if (!edge.oneway) walkLine(edge.points, start, 6, (x, z, dx, dz, along) => along < end && line(x, z, dx, dz, 0, 2.6, 0.16))
+  // The paint stops at a speed breaker.
+  const flat = (x: number, z: number, dx: number, dz: number) => [-1.3, 0, 1.3].every((a) => groundHeight(x + dx * a, z + dz * a) <= ROAD_TOP)
+  if (!edge.oneway) walkLine(edge.points, start, 6, (x, z, dx, dz, along) => along < end && flat(x, z, dx, dz) && line(x, z, dx, dz, 0, 2.6, 0.16))
   if (edge.half >= 4.5) walkLine(edge.points, start, 4, (x, z, dx, dz, along) => {
     // One line only where the road really ends there, not between two joined carriageways.
     if (along < end) for (const side of [-1, 1]) if (roadGap(x + dz * side * (edge.half + 0.6), z - dx * side * (edge.half + 0.6)) > 0.3) line(x, z, dx, dz, side * (edge.half - 0.5), 4, 0.12)
@@ -136,7 +179,6 @@ function boundary(kit: CityKit, id: AreaId) {
       const [x, z] = [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t]
       if (areaAt(x, z).id !== id) continue
       const turn = Math.atan2(-(z2 - z1), x2 - x1)
-      kit.fence([[x1 + ((x2 - x1) * s) / steps, z1 + ((z2 - z1) * s) / steps], [x1 + ((x2 - x1) * (s + 1)) / steps, z1 + ((z2 - z1) * (s + 1)) / steps]], 2.3, false)
       kit.add('plain', 'box', x, 0, z, length / steps, 2.3, 0.3, colors[(i + s) % 4], turn)
       kit.add('plain', 'box', x, 2.3, z, length / steps, 0.14, 0.5, 0xf3e6cd, turn)
       if ((i + s) % 3 === 0) mural(kit, x, z, turn)

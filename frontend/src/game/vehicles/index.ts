@@ -1,37 +1,63 @@
 import type { Car, VehicleKind } from '../driving.ts'
 import { VEHICLES } from '../driving.ts'
+import { PLAYER_LOOKS } from '../people/looks.ts'
 import { makeAuto } from './auto.ts'
 import { makeBus } from './bus.ts'
 import type { VehicleModel } from './model.ts'
+import { BIKE_COLORS, makeBike } from './bike.ts'
 import { makeScooter } from './scooter.ts'
+import { makeCar, makeCycle, makeVan } from './trafficModels.ts'
 
-const MAKERS: Record<VehicleKind, () => VehicleModel> = { auto: makeAuto, scooter: makeScooter, bus: makeBus }
+/** Paint is a number, so it is short to send. A vehicle taken from traffic keeps its colour, also for other players. */
+export const COLORS = {
+  scooter: [0xb8402f, 0x35608f, 0xe6dcc6, 0x2a9696],
+  bike: BIKE_COLORS,
+  /** The last one is a taxi, with yellow number plates. */
+  car: [0xe9e4da, 0xb23a3a, 0x3f6f96, 0xe9e4da],
+  van: [0xd9a441, 0x4f8a94],
+}
+export const isTaxi = (paint: number) => paint % COLORS.car.length === 3
+const from = (list: number[], paint: number) => list[paint % list.length]
+
+const MAKERS: Record<VehicleKind, (paint: number) => VehicleModel> = {
+  auto: () => makeAuto(),
+  scooter: (paint) => makeScooter(from(COLORS.scooter, paint)),
+  bike: (paint) => makeBike(from(COLORS.bike, paint)),
+  cycle: () => makeCycle(PLAYER_LOOKS[0].look),
+  car: (paint) => makeCar(from(COLORS.car, paint), isTaxi(paint), true),
+  van: (paint) => makeVan(from(COLORS.van, paint), true),
+  bus: () => makeBus(),
+}
 
 /** How far each body leans in a turn. Plus leans into it, minus rolls outwards. */
-const LEAN: Record<VehicleKind, number> = { auto: -0.12, scooter: 0.55, bus: -0.05 }
-const DIP: Record<VehicleKind, number> = { auto: 0.011, scooter: 0.009, bus: 0.007 }
+const LEAN: Record<VehicleKind, number> = { auto: -0.12, scooter: 0.55, bike: 0.7, cycle: 0.3, car: -0.05, van: -0.09, bus: -0.05 }
+const DIP: Record<VehicleKind, number> = { auto: 0.011, scooter: 0.009, bike: 0.008, cycle: 0.004, car: 0.007, van: 0.009, bus: 0.007 }
 
 /** A vehicle in the world: its physics numbers and its 3D model. */
 export class Vehicle {
+  readonly id: string
   readonly kind: VehicleKind
+  readonly paint: number
   readonly car: Car
   readonly model: VehicleModel
   private lastSpeed = 0
   private push = 0
 
-  constructor(kind: VehicleKind, x: number, z: number, heading: number) {
+  constructor(id: string, kind: VehicleKind, paint: number, x: number, z: number, heading: number) {
+    this.id = id
     this.kind = kind
-    this.car = { x, z, heading, speed: 0, steer: 0, pedal: 0 }
-    this.model = MAKERS[kind]()
+    this.paint = paint
+    this.car = { x, y: 0, z, fall: 0, heading, speed: 0, steer: 0, pedal: 0 }
+    this.model = MAKERS[kind](paint)
   }
 
   /** Puts it somewhere else, standing still. */
-  moveTo(place: { x: number; z: number; heading: number }) {
-    Object.assign(this.car, place, { speed: 0, steer: 0, pedal: 0 })
+  moveTo(place: { x: number; y: number; z: number; heading: number }) {
+    Object.assign(this.car, place, { fall: 0, speed: 0, steer: 0, pedal: 0 })
     this.lastSpeed = this.push = 0
     this.model.body.rotation.set(0, 0, 0)
     for (const holder of this.model.front) holder.rotation.y = 0
-    this.draw(place, this.model.root.position.y, 0)
+    this.draw(place, place.y, 0)
   }
 
   /** Moves the 3D model to a position, and makes it lean, dip and roll its wheels. */

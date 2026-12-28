@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clearShare, ObstacleGrid, type Obstacle } from '../src/game/collisions.ts'
+import { boxAt, clearShare, ObstacleGrid, type Obstacle } from '../src/game/collisions.ts'
 import { drive, VEHICLES, type Car, type DriveInput, type VehicleKind } from '../src/game/driving.ts'
 
 const KINDS = Object.keys(VEHICLES) as VehicleKind[]
 const go: DriveInput = { throttle: 1, steer: 0, handbrake: false }
 
 function run(kind: VehicleKind, input: DriveInput, seconds: number, start: Partial<Car> = {}, obstacles: Obstacle[] = []) {
-  const car: Car = { x: 0, z: 0, heading: 0, speed: 0, steer: 0, pedal: 0, ...start }
+  const car: Car = { x: 0, y: 0, z: 0, fall: 0, heading: 0, speed: 0, steer: 0, pedal: 0, ...start }
   for (let i = 0; i < seconds * 60; i++) drive(car, input, VEHICLES[kind], obstacles, 1 / 60)
   return car
 }
@@ -21,7 +21,7 @@ test('every vehicle gets close to its top speed but never past it', () => {
 })
 
 test('the scooter is quickest off the line and the heavy bus is slowest', () => {
-  const [auto, scooter, bus] = KINDS.map((kind) => run(kind, go, 2).speed)
+  const [auto, scooter, bus] = (['auto', 'scooter', 'bus'] as const).map((kind) => run(kind, go, 2).speed)
   assert.ok(scooter > auto && auto > bus, `${scooter} > ${auto} > ${bus}`)
 })
 
@@ -41,7 +41,7 @@ test('the brake stops first, then reverses slowly', () => {
 })
 
 test('nothing drives through a wall, even at top speed', () => {
-  const wall: Obstacle = { kind: 'box', minX: -20, maxX: 20, minZ: -40, maxZ: -30 }
+  const wall: Obstacle = boxAt(0, -35, 40, 10)
   for (const kind of KINDS) {
     const front = Math.max(...VEHICLES[kind].bumpers)
     const car = run(kind, go, 12, { speed: VEHICLES[kind].topSpeed }, [wall])
@@ -51,7 +51,7 @@ test('nothing drives through a wall, even at top speed', () => {
 })
 
 test('brushing along a wall lets you keep going', () => {
-  const wall: Obstacle = { kind: 'box', minX: -10, maxX: -2, minZ: -200, maxZ: 10 }
+  const wall: Obstacle = boxAt(-6, -95, 8, 210)
   const car = run('auto', go, 5, { x: -1.2, heading: 0.1, speed: 8 }, [wall])
   assert.ok(car.speed > 5 && car.z < -20, `speed ${car.speed}, z ${car.z}`)
 })
@@ -72,8 +72,8 @@ test('steering is gentler at high speed', () => {
 
 test('a vehicle driven into a corner stays outside and can reverse out', () => {
   const corner: Obstacle[] = [
-    { kind: 'box', minX: -30, maxX: 30, minZ: -30, maxZ: -20 },
-    { kind: 'box', minX: 5, maxX: 15, minZ: -30, maxZ: 30 },
+    boxAt(0, -25, 60, 10),
+    boxAt(10, 0, 10, 60),
   ]
   for (const kind of KINDS) {
     const car = run(kind, go, 8, { heading: -0.7 }, corner)
@@ -87,13 +87,37 @@ test('a vehicle driven into a corner stays outside and can reverse out', () => {
 test('the grid finds nearby obstacles and skips far ones', () => {
   const tree: Obstacle = { kind: 'circle', x: 100, z: 100, r: 1 }
   const grid = new ObstacleGrid([tree])
-  assert.deepEqual(grid.near(110, 95), [tree])
+  assert.deepEqual(grid.near(104, 97), [tree])
+  assert.deepEqual(grid.around(112, 95), [tree], 'the camera looks further')
   assert.deepEqual(grid.near(-100, 100), [])
 })
 
 test('the camera view stops at a wall but passes over a low one', () => {
-  const wall = (height: number): Obstacle => ({ kind: 'box', minX: -5, maxX: 5, minZ: 4, maxZ: 6, height })
+  const wall = (height: number): Obstacle => boxAt(0, 5, 10, 2, 0, 0, height)
   const see = (height: number) => clearShare({ x: 0, y: 1, z: 0 }, { x: 0, y: 5, z: 10 }, [wall(height)], 0)
   assert.equal(see(20), 0.4)
   assert.equal(see(1), 1)
+})
+
+test('vehicles roll over a kerb but not up a flight of steps', () => {
+  const kerb = boxAt(0, -20, 20, 20, 0, 0, 0.12)
+  const steps = [1, 2, 3].map((i) => boxAt(0, -30 - i, 20, 20, 0, 0, i * 0.17))
+  for (const kind of KINDS) {
+    const over = run(kind, go, 4, { speed: 5 }, [kerb])
+    assert.ok(over.z < -10 && over.y <= 0.12, `${kind} at ${over.z}`)
+    assert.ok(run(kind, go, 10, { speed: 5 }, steps).z > -21, `${kind} climbed the steps`)
+  }
+})
+
+test('a scooter never ends up inside a bench or a tree when the gap is too narrow', () => {
+  const things = [boxAt(-0.55, -6, 1, 1.8, 0.2), boxAt(0.9, -6.2, 1, 1.8, -0.3)]
+  for (let i = 0; i < 9; i++) {
+    const car = { x: -0.4 + i * 0.1, y: 0, z: 0, fall: 0, heading: (i - 4) * 0.03, speed: 12, steer: 0, pedal: 1 }
+    for (let n = 0; n < 200; n++) assert.ok(drive(car, { throttle: 1, steer: 0, handbrake: false }, VEHICLES.scooter, things, 1 / 60) < 0.05)
+  }
+})
+
+test('driving tells when the vehicle is inside something, so it can be rescued', () => {
+  const car = { x: 0, y: 0, z: 0, fall: 0, heading: 0, speed: 0, steer: 0, pedal: 0 }
+  assert.ok(drive(car, { throttle: 0, steer: 0, handbrake: false }, VEHICLES.bus, [boxAt(-1.2, 0, 1, 20), boxAt(1.2, 0, 1, 20)], 1 / 60) > 0.3)
 })

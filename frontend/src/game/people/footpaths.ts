@@ -1,5 +1,6 @@
 // Where people can walk: a line along both sides of every road. No graphics, so it can be tested alone.
 import { EDGES, NODE_SIZE, nearestRoad, NODES, roadGap, type Edge } from '../world/network.ts'
+import { groundHeight, KERB } from '../world/plan.ts'
 
 /** side 1 is on the left when going from a to b. forward means walking from a to b. */
 export type Stroll = { edge: Edge; side: 1 | -1; forward: boolean }
@@ -45,10 +46,15 @@ export function walkable(stroll: Stroll) {
   if (answer === undefined) {
     const [from, to] = reachOf(stroll.edge)
     answer = true
+    let [places, onRoad] = [0, 0]
     for (let s = from; s <= to && answer; s += 3) {
       const { x, z } = onFootpath(stroll, s)
       answer = roadGap(x, z) > 1
+      places++
+      if (groundHeight(x, z) < KERB) onRoad++
     }
+    // A rounded street corner is fine. A strip that is drawn as road all along is not.
+    if (onRoad > places * 0.25) answer = false
     good.set(key, answer)
   }
   return answer

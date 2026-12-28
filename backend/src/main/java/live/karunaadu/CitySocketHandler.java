@@ -23,10 +23,10 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 	/** What a browser may send. Fields that a message type doesn't use are null. */
 	record Incoming(String type, String ticket, String device, String room, String name, String language, Integer look,
 			Double x, Double z, Double heading, Double speed, String mode, String vehicle, String id, Boolean yes,
-			String text, String card) {
+			String text, String card, Integer paint) {
 	}
 
-	private static final Set<String> VEHICLES = Set.of("auto", "scooter", "bus");
+	private static final Set<String> VEHICLES = Set.of("auto", "scooter", "bike", "cycle", "car", "van", "bus");
 	private static final int LOOKS = 4;
 	private static final int MAX_NAME = 20;
 	private static final int MAX_TEXT = 300;
@@ -91,6 +91,9 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 		}
 		switch (in.type()) {
 			case "move" -> city.move(player, spot(in));
+			case "take" -> city.take(player, claim(in));
+			case "park" -> city.leaveVehicle(player, number(in.x(), MAX_COORDINATE), number(in.z(), MAX_COORDINATE),
+					number(in.heading(), 1000));
 			case "ask" -> city.ask(player, in.id());
 			case "answer" -> city.answer(player, Boolean.TRUE.equals(in.yes()));
 			case "end" -> city.end(player);
@@ -168,6 +171,16 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 		}
 		return new Player.Spot(number(in.x(), MAX_COORDINATE), number(in.z(), MAX_COORDINATE), number(in.heading(), 10),
 				number(in.speed(), 60), driving ? "driving" : "walking", driving ? in.vehicle() : null);
+	}
+
+	private static Vehicles.Claim claim(Incoming in) {
+		if (in.id() == null || !in.id().matches("[a-z0-9_-]{1,40}") || in.vehicle() == null
+				|| !VEHICLES.contains(in.vehicle())) {
+			throw new VoiceException("Unknown vehicle.");
+		}
+		int paint = in.paint() == null ? 0 : Math.floorMod(in.paint(), 12);
+		return new Vehicles.Claim(in.id(), in.vehicle(), paint, number(in.x(), MAX_COORDINATE),
+				number(in.z(), MAX_COORDINATE), number(in.heading(), 1000));
 	}
 
 	private static double number(Double value, double limit) {

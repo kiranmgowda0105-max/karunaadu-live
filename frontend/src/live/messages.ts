@@ -1,4 +1,5 @@
 import type { VehicleKind } from '../game/driving.ts'
+import type { Claim } from '../game/garage.ts'
 import type { Language } from '../text/languages.ts'
 
 /** id, x, z, heading, speed, mode, vehicle. A list, because it is sent 10 times a second. */
@@ -17,6 +18,9 @@ export type PlayerCard = {
   spot: SpotList
 }
 
+/** A vehicle that someone took. driver is a player id, or empty when it stands free at this place. */
+export type SharedVehicle = Claim & { driver: string }
+
 /** The server's whole view of a lesson. It is sent again after every change. */
 export type Lesson = {
   /** The player id of the local who teaches. */
@@ -30,13 +34,16 @@ export type Lesson = {
   match: boolean
 }
 
-export type Rewards = { stamps?: number; guru?: number }
+export type Rewards = { stamps?: number; guru?: number; kannada?: number }
 
 export type ServerMessage =
-  | { type: 'joined'; you: string; players: PlayerCard[]; talkingTo?: string; asking?: string; askedBy?: string; rewards?: Rewards }
+  | { type: 'joined'; you: string; players: PlayerCard[]; talkingTo?: string; asking?: string; askedBy?: string; rewards?: Rewards; vehicles: SharedVehicle[] }
   | { type: 'player'; player: PlayerCard }
   | { type: 'player-left'; id: string }
   | { type: 'moves'; spots: SpotList[] }
+  | { type: 'vehicle'; vehicle: SharedVehicle }
+  | { type: 'vehicle-gone'; id: string }
+  | { type: 'take-refused'; id: string; message: string }
   | { type: 'asking'; id: string }
   | { type: 'asked'; id: string }
   | { type: 'ask-ended'; reason: string }

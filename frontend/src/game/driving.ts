@@ -1,7 +1,7 @@
 // The one driving code that every vehicle uses. It has no graphics, so it can be tested alone.
 // Units: metres, seconds and tonnes. Heading 0 faces north (-z), and turning left makes it grow.
 
-import { overlap, type Obstacle } from './collisions.ts'
+import { inTheWay, overlap, settle, type Body, type Ground, type Obstacle } from './collisions.ts'
 
 export type VehicleSpec = {
   /** Fastest speed in metres per second. */
@@ -14,29 +14,39 @@ export type VehicleSpec = {
   turnRadius: number
   /** Half of its width, used for bumping into things. */
   halfWidth: number
+  /** How tall it is, so it passes below bridges but not below a low roof. */
+  height: number
   /** Points along its length that can bump into things, from front (+) to back (-). */
   bumpers: number[]
 }
 
 export const VEHICLES = {
-  auto: { topSpeed: 13.9, enginePush: 3, brakePush: 7, weight: 0.6, turnRadius: 5, halfWidth: 0.8, bumpers: [0.8, -0.7] },
-  scooter: { topSpeed: 19.4, enginePush: 1.35, brakePush: 2.6, weight: 0.2, turnRadius: 4, halfWidth: 0.45, bumpers: [0.6, -0.5] },
-  bus: { topSpeed: 15.3, enginePush: 26, brakePush: 60, weight: 10, turnRadius: 7.5, halfWidth: 1.35, bumpers: [3.6, 1.8, 0, -1.8, -3.6] },
+  auto: { topSpeed: 13.9, enginePush: 3, brakePush: 7, weight: 0.6, turnRadius: 5, halfWidth: 0.8, height: 1.9, bumpers: [0.8, -0.7] },
+  scooter: { topSpeed: 19.4, enginePush: 1.35, brakePush: 2.6, weight: 0.2, turnRadius: 4, halfWidth: 0.45, height: 1.7, bumpers: [0.6, -0.5] },
+  bike: { topSpeed: 25, enginePush: 1.9, brakePush: 3, weight: 0.24, turnRadius: 4.6, halfWidth: 0.42, height: 1.7, bumpers: [0.65, -0.55] },
+  cycle: { topSpeed: 6.4, enginePush: 0.17, brakePush: 0.45, weight: 0.09, turnRadius: 3, halfWidth: 0.32, height: 1.75, bumpers: [0.55, -0.5] },
+  car: { topSpeed: 22, enginePush: 4.2, brakePush: 9.5, weight: 1, turnRadius: 5.4, halfWidth: 0.84, height: 1.5, bumpers: [1.05, 0, -1] },
+  van: { topSpeed: 17, enginePush: 4.6, brakePush: 11, weight: 1.7, turnRadius: 6.2, halfWidth: 0.86, height: 1.95, bumpers: [1.25, 0, -1.2] },
+  bus: { topSpeed: 15.3, enginePush: 26, brakePush: 60, weight: 10, turnRadius: 7.5, halfWidth: 1.35, height: 3.1, bumpers: [3.6, 1.8, 0, -1.8, -3.6] },
 } satisfies Record<string, VehicleSpec>
 
 export type VehicleKind = keyof typeof VEHICLES
 
 /** pedal is how far the accelerator is pressed right now, from 0 to 1. */
-export type Car = { x: number; z: number; heading: number; speed: number; steer: number; pedal: number }
+export type Car = { x: number; y: number; z: number; /** How fast it is falling. */ fall: number; heading: number; speed: number; steer: number; pedal: number }
 
 /** throttle: 1 forward, -1 brake or reverse. steer: 1 left, -1 right. */
 export type DriveInput = { throttle: number; steer: number; handbrake: boolean }
 
+/** Wheels roll over kerbs, but not up a flight of steps. */
+export const WHEEL_CLIMB = 0.16
+export const bodyOf = ({ height }: VehicleSpec): Body => ({ climb: WHEEL_CLIMB, tall: height, feet: 0.3 })
+
 const REVERSE_SPEED = 4
 const ROLLING_DRAG = 0.8
 
-/** Moves the vehicle forward by dt seconds. */
-export function drive(car: Car, input: DriveInput, spec: VehicleSpec, obstacles: Obstacle[], dt: number) {
+/** Moves the vehicle forward by dt seconds. Returns how deep it is still stuck in something. */
+export function drive(car: Car, input: DriveInput, spec: VehicleSpec, obstacles: Obstacle[], dt: number, ground?: Ground) {
   // Same push, more weight: slower to speed up. This is force = mass x acceleration.
   const acceleration = spec.enginePush / spec.weight
   const braking = spec.brakePush / spec.weight
@@ -69,21 +79,36 @@ export function drive(car: Car, input: DriveInput, spec: VehicleSpec, obstacles:
   const radius = spec.turnRadius * (1 + (Math.abs(car.speed) / spec.topSpeed) * 2.5)
   car.heading += (car.speed / radius) * car.steer * dt
 
+  const before = { x: car.x, z: car.z, heading: car.heading }
   car.x -= Math.sin(car.heading) * car.speed * dt
   car.z -= Math.cos(car.heading) * car.speed * dt
-  bump(car, spec, obstacles)
+  const body = bodyOf(spec)
+  const solids = obstacles.filter((o) => inTheWay(o, car.y, body))
+  let inside = bump(car, spec, solids)
+  // The gap is too narrow, for example between a bench and a tree: stay where there was room.
+  if (inside > 0.02) {
+    const was = deepest({ ...car, ...before }, spec, solids)
+    if (was < inside) {
+      Object.assign(car, before, { speed: 0 })
+      inside = was
+    }
+  }
+  settle(car, body, obstacles, ground, dt)
+  return inside
 }
 
 /** Pushes the vehicle out of anything it touches. Hitting head-on stops it; brushing past only slows it. */
 function bump(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
-  // Two rounds, because leaving one wall can push you into another in a corner.
-  for (let round = 0; round < 2; round++) {
+  // Up to four rounds, because leaving one wall can push you into another in a corner.
+  for (let round = 0; round < 4; round++) {
+    let touched = false
     for (const along of spec.bumpers) {
       const forwardX = -Math.sin(car.heading)
       const forwardZ = -Math.cos(car.heading)
       for (const obstacle of obstacles) {
         const push = overlap(car.x + forwardX * along, car.z + forwardZ * along, spec.halfWidth, obstacle)
         if (!push) continue
+        touched = true
         car.x += push.x * push.depth
         car.z += push.z * push.depth
         const facing = push.x * forwardX + push.z * forwardZ
@@ -96,7 +121,18 @@ function bump(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
         if (along > 0) car.heading += pushedLeft * (1 - headOn) * 0.05
       }
     }
+    if (!touched) return 0
   }
+  return deepest(car, spec, obstacles)
+}
+
+/** How far the vehicle is inside of something. */
+function deepest(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
+  let deep = 0
+  for (const along of spec.bumpers) for (const o of obstacles) {
+    deep = Math.max(deep, overlap(car.x - Math.sin(car.heading) * along, car.z - Math.cos(car.heading) * along, spec.halfWidth, o)?.depth ?? 0)
+  }
+  return deep
 }
 
 function towardsZero(value: number, amount: number) {

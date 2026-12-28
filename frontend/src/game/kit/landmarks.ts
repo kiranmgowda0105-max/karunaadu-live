@@ -14,11 +14,18 @@ const unit = (card: string, x: number, z: number, turn = 0, scale: Unit['scale']
 const NONE: Landmarks = { units: [], done: new Set() }
 
 export function landmarksOf(map: Map): Landmarks {
+  if (map.id === 'centre') return government(map)
   if (map.id === 'indiranagar') return metro(map)
   if (map.id === 'koramangala') return { units: [unit('stadium', 825, 735, 30 / 57.2958, [0.87, 0.92, 0.87])], done: new Set() }
   if (map.id === 'hsr') return { units: lakeFront(map), done: new Set() }
   if (map.id === 'majestic') return busStand(map)
   return NONE
+}
+
+/** Vidhana Soudha takes the place of its real outline, and looks at the road in front like the real one. */
+function government({ buildings }: Map): Landmarks {
+  const real = buildings.find(({ name }) => name === 'Vidhana Soudha')
+  return real ? { units: [unit('vidhana-soudha', -18.12, -136.45, 0.80928)], done: new Set([real]) } : NONE
 }
 
 const PLATFORM = 8.6 // From the middle of the tracks to the outer edge

@@ -70,7 +70,8 @@ def house_modern(m):
         pipe(m, -3.4, 0, top)
     with m.at(0, o0, 0, 180):
         pipe(m, 0, 0, top)
-    walllamp(m, -1.95, 1.9)
+    with m.at(0, o1):
+        walllamp(m, -1.95, 1.9)
     column(m, 4.35, front - .25, .03, f - .22, .14)
     compound(m, -5, 5, 5.42, 1.4, (.6, 4.2), side_to=o1 - 2.5)
     planter(m, -4.7, -4.1, 2.5, 5.0, .03, .3, 'trim')
@@ -377,6 +378,8 @@ def house_garden(m):
     for u in (-.9, 1.9):
         for o in (-1.6, .8):
             m.box(u - .06, u + .06, o - .06, o + .06, top + .02, top + 2.3, 'accentwood', skip='td')
+    for u in (-.9, 1.9):
+        m.box(u - .05, u + .05, -1.8, 1.0, top + 2.2, top + 2.3, 'accentwood', skip='d')
     for i in range(7):
         o = -1.8 + i * .45
         m.box(-1.1, 2.1, o, o + .07, top + 2.3, top + 2.42, 'accentwood')
@@ -451,10 +454,10 @@ def office_glass(m):
             for u in (-3.4, -1.1, 1.1, 3.4):
                 m.box(u - .04, u + .04, 0, .09, 0, 2.7, 'darkframe', skip='bd')
             m.box(-hw + 1.1, hw - 1.1, 0, .09, 2.65, 2.75, 'darkframe', skip='blr')
-            m.stick((-.12, .16, .8), (-.12, .16, 1.7), .022, 'steel')
-            m.stick((.12, .16, .8), (.12, .16, 1.7), .022, 'steel')
+            m.stick((-.12, .1, .8), (-.12, .1, 1.7), .022, 'steel')
+            m.stick((.12, .1, .8), (.12, .1, 1.7), .022, 'steel')
         with m.at(.6, .55):
-            m.box(-2.6, 2.6, 0, 1.5, 2.95, 3.15, 'accent', .03, 'b')
+            m.box(-2.6, 2.6, -.46, 1.5, 2.95, 3.15, 'accent', .03, 'b')
             m.box(-2.3, 2.3, .3, 1.2, 2.935, 2.95, 'lamp', skip='t')
             for u in (-2.4, 2.4):
                 m.stick((u, 1.35, 3.12), (u, .02, 3.9), .02, 'steel')
@@ -467,7 +470,7 @@ def office_glass(m):
         planter(m, a, b, front + .35, front + 1.0, .03, .5, 'stone')
     parapet(m, -hw, hw, back, front - .4, H, .9)
     for u in (-3.6, -1.2):
-        m.box(u - .9, u + .9, -4.2, -2.4, H + .2, H + 1.5, 'white metal', .03, 'd')
+        m.box(u - .9, u + .9, -4.2, -2.4, H + .02, H + 1.5, 'white metal', .03, 'd')
         m.round(u, -3.3, H + 1.5, H + 1.62, .62, 'iron', 12)
     roofroom(m, 1.6, 4.6, -4.8, -1.6, H + .02, 2.6)
     tank(m, 4.6, .6, H + .02)
@@ -524,13 +527,15 @@ def office_tech(m):
     for a, b in ((-12.4, -6.4), (2.2, 6.4), (8.4, 12.4)):
         planter(m, a, b, 8.6, 9.6, .03, .5, 'stone')
     for u, o in ((-8, -5), (-4.4, -5), (-8, -1.6), (-4.4, -1.6)):
-        m.box(u - 1.3, u + 1.3, o - 1.2, o + 1.2, H + .3, H + 1.9, 'white metal', .04, 'd')
+        m.box(u - 1.3, u + 1.3, o - 1.2, o + 1.2, H + .02, H + 1.9, 'white metal', .04, 'd')
         m.round(u, o, H + 1.9, H + 2.05, .85, 'iron', 14)
     roofroom(m, 3.4, 8.2, -5.5, .5, H + .02, 3)
     # Solar panels, as many new offices have
     for k in range(4 if not m.far else 1):
         u = -.6 + k * .9 - 1.2
         m.box(-1.9, 2.4, -8.2 + k * 1.7, -7.0 + k * 1.7, H + .5, H + .56, 'panel', skip='d')
+        for v in (-1.6, 2.1):
+            m.box(v - .04, v + .04, -7.8 + k * 1.7, -7.4 + k * 1.7, H + .02, H + .5, 'steel', skip='td')
     m.solid(-hw + .6, hw - .6, back, front - 2)
 
 
@@ -864,7 +869,7 @@ def hotel_modern(m):
     parapet(m, -hw, hw, back, front, top, 1.1)
     roofroom(m, -3, 0, -4, -1, top + .02, 2.6)
     for u in (3, 5.2):
-        m.box(u - .8, u + .8, -4.4, -2.6, top + .2, top + 1.5, 'white metal', .03, 'd')
+        m.box(u - .8, u + .8, -4.4, -2.6, top + .02, top + 1.5, 'white metal', .03, 'd')
     tank(m, -5.6, -4.6, top + .02)
     m.solid(-hw, hw, back, front - .6)
 

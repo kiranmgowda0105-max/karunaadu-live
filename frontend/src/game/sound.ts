@@ -4,6 +4,11 @@ import type { VehicleKind } from './driving.ts'
 const ENGINES: Record<VehicleKind, { idle: number; top: number; throb: number; loud: number; horn: number[] }> = {
   auto: { idle: 46, top: 128, throb: 11, loud: 0.12, horn: [410, 518] },
   scooter: { idle: 62, top: 190, throb: 15, loud: 0.075, horn: [620, 740] },
+  bike: { idle: 38, top: 165, throb: 9, loud: 0.11, horn: [560, 690] },
+  /** No engine, and a bell for a horn. */
+  cycle: { idle: 20, top: 20, throb: 1, loud: 0, horn: [2100, 2650] },
+  car: { idle: 34, top: 118, throb: 18, loud: 0.07, horn: [392, 494] },
+  van: { idle: 32, top: 96, throb: 10, loud: 0.13, horn: [330, 415] },
   bus: { idle: 28, top: 74, throb: 7, loud: 0.17, horn: [236, 298] },
 }
 
@@ -75,7 +80,7 @@ export class Sound {
     if (!this.audio) return
     const now = this.audio.currentTime
     const { idle, top, throb, loud } = ENGINES[kind]
-    // The pitch climbs, drops back at each gear change, then climbs again.
+    // The pitch climbs, drops back at each gear change, then climbs again. A scooter has no gears.
     const gear = kind === 'scooter' ? speedShare : (speedShare * 3) % 1
     const share = kind === 'scooter' ? speedShare : speedShare * 0.55 + gear * 0.35
     const pitch = idle + (top - idle) * Math.min(1, share + pedal * 0.08)
@@ -88,6 +93,7 @@ export class Sound {
 
   horn(kind: VehicleKind) {
     if (!this.audio) return
+    if (kind === 'cycle') return [0, 0.16].forEach((later) => ENGINES.cycle.horn.forEach((pitch) => this.note('sine', pitch, pitch, 0.05, 0.35, later)))
     const now = this.audio.currentTime
     const volume = this.audio.createGain()
     volume.gain.setValueAtTime(0, now)
@@ -211,6 +217,20 @@ export class Sound {
     return clip.duration
   }
 
+  /** Plays a recorded voice on top of the others. Used for a crowd that talks all at once. */
+  async speakOver(address: string, loud: number, side: number) {
+    const { audio } = this
+    if (!audio || this.muted) return
+    const clip = await fetch(address).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
+    if (!clip || !this.audio) return
+    const [player, level, pan] = [audio.createBufferSource(), audio.createGain(), audio.createStereoPanner()]
+    player.buffer = clip
+    level.gain.value = loud
+    pan.pan.value = side
+    player.connect(level).connect(pan).connect(this.master)
+    player.start()
+  }
+
   moveVoice(loud: number, side: number) {
     if (!this.voice || !this.audio) return
     this.voice.level.gain.setTargetAtTime(loud, this.audio.currentTime, 0.1)
@@ -228,6 +248,37 @@ export class Sound {
   /** One beat of a wedding drum. */
   drum(deep: boolean, loud: number) {
     this.note('sine', deep ? 120 : 240, deep ? 58 : 170, 0.22 * loud, deep ? 0.26 : 0.12)
+  }
+
+  // --- Street scenes. loud goes from 0 to 1 and falls with the distance.
+
+  /** One note of the wedding pipe: two reeds that are a little out of tune with each other. */
+  pipe(pitch: number, seconds: number, loud: number) {
+    for (const each of [pitch, pitch * 1.006]) this.note('sawtooth', each * 0.985, each, 0.022 * loud, seconds)
+  }
+
+  /** A wooden bat on a ball, or a ball on the wickets. */
+  knock(loud: number, deep = false) {
+    this.note('triangle', deep ? 320 : 760, deep ? 150 : 260, 0.3 * loud, 0.11)
+    this.note('square', deep ? 210 : 1500, 300, 0.05 * loud, 0.04)
+  }
+
+  /** Glasses at the tea stall. */
+  clink(loud: number) {
+    for (const pitch of [2300, 3150]) this.note('sine', pitch, pitch, 0.025 * loud, 0.22, Math.random() * 0.04)
+  }
+
+  private cheering: GainNode | null = null
+  /** Many people shout together for a moment. */
+  cheer(loud: number, seconds = 1.6) {
+    if (!this.audio) return
+    this.cheering ??= this.noise(1050, 1.1)
+    const { gain } = this.cheering
+    const now = this.audio.currentTime
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(0.32 * loud, now, 0.09)
+    gain.setTargetAtTime(0, now + seconds, 0.35)
+    for (let i = 0; i < 3; i++) this.note('sine', 900 + i * 260, 1500 + i * 300, 0.02 * loud, 0.45, 0.1 + i * 0.22)
   }
 
   bell() {

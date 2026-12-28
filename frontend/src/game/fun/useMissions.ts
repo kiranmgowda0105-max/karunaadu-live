@@ -3,7 +3,7 @@ import { text } from '../../text/text.ts'
 import type { Status } from '../cityGame.ts'
 import type { Game } from '../game.ts'
 import type { Phrase } from './aiTalk.ts'
-import { meaningOf, playVoice, stopLine, voiceOf, type LineBook } from './lines.ts'
+import { phraseOf, playVoice, stopLine, voiceOf, type LineBook } from './lines.ts'
 import type { MissionInfo } from './mission.ts'
 import { goWay, keepCard, loadBest, loadMissions, startMission, type Answer, type Step } from './missionApi.ts'
 
@@ -29,7 +29,7 @@ export function useMissions(gameRef: RefObject<Game | null>, built: number, stat
 
   const phrase = useCallback((id: string): Phrase | null => {
     const line = book?.lines[id]
-    return line ? { kannada: line.kannada, say: line.say, meaning: meaningOf(line), voice: voiceOf(id) } : null
+    return line ? phraseOf(line) : null
   }, [book])
 
   const load = useCallback(async () => {

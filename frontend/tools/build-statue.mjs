@@ -1,25 +1,35 @@
-// Makes public/models/Kempegowda.glb: one still bronze shape in three versions, for close by, near and far away.
+// Makes a statue: one still shape in three versions, for close by, near and far away.
 //
 //   npm install --no-save meshoptimizer
-//   node tools/build-statue.mjs Male_Adult_15.fbx [output.glb] [detail in cm]
+//   node tools/build-statue.mjs kempegowda Male_Adult_15.fbx [output folder] [detail in cm]
+//
+// The other names are in statue-people.mjs. Some of them stand on a person from public/models, and need no file.
 //
 // Male_Adult_15 is one of the people of the game. It comes from Microsoft Rocketbox (MIT licence, see CREDITS.md):
 // https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_15/Export
-import { writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import * as THREE from 'three'
 import { poseBody } from './statue-pose.mjs'
-import { BASE, measureSkin, noise, sculpt, SKINS } from './statue-shape.mjs'
+import { PEOPLE } from './statue-people.mjs'
+import { BASE, kempegowda, measureSkin, noise, SKINS } from './statue-shape.mjs'
 
-const [file, output = 'public/models/Kempegowda.glb', detail = '0.32'] = isMainThread ? process.argv.slice(2) : workerData.args
+const [who, given, folder = 'public/models', detail = '0.32'] = isMainThread ? process.argv.slice(2) : workerData.args
+const person = who === 'kempegowda' ? { pose: undefined, sculpt: kempegowda } : PEOPLE[who]
+const file = person.body ? `public/models/${person.body}.glb` : given
+const NAME = who[0].toUpperCase() + who.slice(1)
+const output = `${folder}/${NAME}.glb`
 const STEP = Number(detail)
-const LOW = [-48, BASE - 2, -44]
-const SIZE = [96, 204, 82].map((v) => Math.ceil(v / STEP / 4) * 4 + 1)
+const SIDE = person.side ?? 48
+const LOW = [-SIDE, BASE - 2, -44]
+const SIZE = [SIDE * 2, 208, 82].map((v) => Math.ceil(v / STEP / 4) * 4 + 1)
 /** From his shoes to the top of the turban is 5 metres. */
 const METRES = 5 / 193
-const TRIANGLES = { close: 45000, near: 12000, far: 3500 }
+const TRIANGLES = who === 'kempegowda' ? { close: 45000, near: 12000, far: 3500 } : { close: 36000, near: 10000, far: 2600 }
 
+const openBody = async () => Object.assign(await poseBody(file, person.pose), { gaps: person.gaps })
 const started = performance.now()
 const say = (text) => console.log(`${((performance.now() - started) / 1000).toFixed(1)} s  ${text}`)
 
@@ -31,12 +41,12 @@ const B = 4
 // 1. Measure the distance everywhere near the surface. Far from it a rough look is enough.
 // This is most of the work, so several helpers do it together.
 if (!isMainThread) {
-  const body = await poseBody(file)
+  const body = await openBody()
   const field = new Float32Array(workerData.field)
   let distance
   parentPort.on('message', ({ skin, memory, k }) => {
     if (skin) return parentPort.postMessage({ skin, values: measureSkin(body, skin).values.buffer })
-    distance ??= sculpt(body, memory)
+    distance ??= person.sculpt(body, memory)
     const reach = STEP * B * 1.9 + 1.6
     for (let j = 0; j < ny - 1; j += B) for (let i = 0; i < nx - 1; i += B) {
       const middle = distance(...place(i + B / 2, j + B / 2, k + B / 2))
@@ -49,7 +59,7 @@ if (!isMainThread) {
 }
 
 const field = new Float32Array(new SharedArrayBuffer(nx * ny * nz * 4))
-const helpers = Array.from({ length: Math.max(1, Math.min(8, availableParallelism() - 2)) }, () => new Worker(new URL(import.meta.url), { workerData: { args: [file, output, detail], field: field.buffer } }))
+const helpers = Array.from({ length: Math.max(1, Math.min(Number(process.env.STATUE_HELPERS ?? 8), availableParallelism() - 2)) }, () => new Worker(new URL(import.meta.url), { workerData: { args: [who, given, folder, detail], field: field.buffer } }))
 /** Gives every helper a new job as soon as it has finished one. */
 const share = async (jobs) => {
   const answers = []
@@ -61,7 +71,23 @@ const share = async (jobs) => {
   }))
   return answers
 }
-const memory = Object.fromEntries((await share([...SKINS].reverse().map((skin) => ({ skin })))).map(({ skin, values }) => [skin, values]))
+// Measuring the body takes long. With STATUE_CACHE set to a folder, a pose is measured only once.
+const memory = {}
+const cache = process.env.STATUE_CACHE
+if (cache) {
+  const { points } = await openBody()
+  const key = createHash('sha1').update(JSON.stringify(points.map((p) => p.toArray().map((v) => v.toFixed(2))))).digest('hex').slice(0, 12)
+  const pathOf = (skin) => `${cache}/${key}-${skin}.bin`
+  for (const skin of SKINS) if (existsSync(pathOf(skin))) {
+    const bytes = readFileSync(pathOf(skin))
+    memory[skin] = new SharedArrayBuffer(bytes.length)
+    new Uint8Array(memory[skin]).set(bytes)
+  }
+  for (const { skin, values } of await share(SKINS.filter((skin) => !memory[skin]).reverse().map((skin) => ({ skin })))) {
+    memory[skin] = values
+    writeFileSync(pathOf(skin), new Uint8Array(values))
+  }
+} else for (const { skin, values } of await share([...SKINS].reverse().map((skin) => ({ skin })))) memory[skin] = values
 say('body measured')
 await share(Array.from({ length: (nz - 1) / B }, (_, k) => ({ memory, k: k * B })))
 helpers.forEach((helper) => helper.terminate())
@@ -137,7 +163,7 @@ const read = (x, y, z) => {
   return (row(o) * (1 - v) + row(o + nx) * v) * (1 - w) + (row(o + n) * (1 - v) + row(o + n + nx) * v) * w
 }
 
-// 4. Bronze. Raised parts are rubbed light, deep folds are dark with a little green.
+// 4. Bronze or stone. Raised parts are rubbed light, deep folds are dark with a little green.
 const slope = (x, y, z) => {
   const e = STEP * 1.1
   return new THREE.Vector3(read(x + e, y, z) - read(x - e, y, z), read(x, y + e, z) - read(x, y - e, z), read(x, y, z + e) - read(x, y, z - e)).normalize()
@@ -147,7 +173,7 @@ const DIRECTIONS = Array.from({ length: 40 }, (_, i) => {
   const r = Math.sqrt(1 - y * y)
   return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r]
 })
-const [DARK, BROWN, LIGHT, GREEN] = [0x1c140d, 0x4d3825, 0x876c4b, 0x557562].map((c) => new THREE.Color(c))
+const [DARK, BROWN, LIGHT, GREEN] = (person.stone ? [0x6b6152, 0xb8ab95, 0xe2d8c6, 0x80806a] : [0x1c140d, 0x4d3825, 0x876c4b, 0x557562]).map((c) => new THREE.Color(c))
 function paint([x, y, z]) {
   const normal = slope(x, y, z)
   // How much of the sky can this place see?
@@ -177,7 +203,7 @@ function paint([x, y, z]) {
 const { MeshoptSimplifier } = await import('meshoptimizer')
 await MeshoptSimplifier.ready
 const places = new Float32Array(position)
-const fine = MeshoptSimplifier.simplify(new Uint32Array(index), places, 3, 400000 * 3, 0.0004, [])[0]
+const fine = MeshoptSimplifier.simplify(new Uint32Array(index), places, 3, Math.min(index.length, 400000 * 3), 0.0004, [])[0]
 say(`${fine.length / 3} triangles after the first step`)
 const painted = new Map()
 const looks = new Float32Array(places.length * 2)
@@ -187,7 +213,7 @@ for (const v of new Set(fine)) {
   looks.set([...normal, color.r, color.g, color.b], v * 6)
 }
 say('painted')
-const reduce = (from, triangles) => MeshoptSimplifier.simplifyWithAttributes(from, places, 3, looks, 6, [0.015, 0.015, 0.015, 0.05, 0.05, 0.05], null, triangles * 3, 1, [])[0]
+const reduce = (from, triangles) => MeshoptSimplifier.simplifyWithAttributes(from, places, 3, looks, 6, [0.015, 0.015, 0.015, 0.05, 0.05, 0.05], null, Math.min(from.length, triangles * 3), 1, [])[0]
 const close = reduce(fine, TRIANGLES.close)
 const near = reduce(close, TRIANGLES.near)
 const far = reduce(near, TRIANGLES.far)
@@ -234,7 +260,7 @@ function shape(triangles, name) {
 /** The finest version is a file of its own. Phones never load it. */
 async function write(path, meshes) {
   const scene = new THREE.Group()
-  scene.name = 'Kempegowda'
+  scene.name = NAME
   scene.add(...meshes)
   const glb = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true }))
   writeFileSync(path, glb)

@@ -23,6 +23,57 @@ Last update: December 28, 2026.
   incognito. If the page still can't start, it shows a *Repair and open again* button that keeps your points.
 - Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
 
+## Solid world (branch `solid-world`)
+
+**Stage 1: one collision system.** `frontend/src/game/collisions.ts` holds all of it.
+
+- Every solid thing is a box, a circle, a wall or the outline of a building, with a **bottom and a top**.
+- `world/solids.ts` gives every part its shape at the moment it is drawn, so nothing can be forgotten. Models from Blender do the same:
+  `shapes.py` remembers every box and pillar, and `cards.json` carries them to the game.
+- People climb up to 0.4 m, slide along walls, and fall from edges. Wheels climb 0.16 m, so a kerb is fine and steps are not.
+- AI people and other players ask `floorAt` for the height of the step or platform they are on.
+- Below the world, inside something, or shut in on all sides: back to the nearest footpath.
+- **F3** shows the shapes. Green can be stepped on, red is a wall, blue is a pole or pillar, yellow is a building.
+- Checked: 945 runs into random things in all areas, on foot and in each vehicle. Nobody stayed inside anything.
+
+**Stage 2: a check of every place.** `node tools/check-city.ts [area] [--all]` in `frontend` fills every area the same way as the game
+(`world/area.ts`) and lists what is floating, buried, on a road, in a building, overlapping, unsupported or not solid. It takes 4 seconds.
+For the parts inside a model, `build.py` now reports everything that does not reach the ground.
+
+What it found, and the causes that were fixed:
+
+- 8 houses and 2 flats stood in the metro line: the choice of a model did not know about the rails.
+- Trees reached into walls: only the trunk kept its distance. A tree now gets as big as its place allows.
+- Lines on the road went through speed breakers, and the map has a house drawn on another one.
+- Lamps, machines on roofs, seats and solar panels hung a little in the air in 9 models.
+
+City Centre and MG Road now use the Blender buildings too.
+
+**Stage 3: Vidhana Soudha.** `tools/blender/vidhana.py` builds it as one connected model of 39,940 triangles: stone base, 18 wide steps with side
+walls, three floors, pillars with a foot and a lotus head, the beam and roof on them, corner domes, and the central dome on its drum.
+Our own simplified design, without the state emblem. The old building, its loose pillars, its dome and its steps are gone.
+People walk up the steps; the risers are 17 cm, so vehicles stay below.
+
+**Stage 4: statues.** Eight statues, each made from a posed person of the game with the clothes as one solid shape: Kempegowda, Ambedkar, Gandhi,
+Nehru, Bose, Basaveshwara, Vivekananda and Bhuvaneshwari. The last seven are new and replace the stone blocks with a yellow ball.
+- `frontend/tools/statue-people.mjs` holds the pose and clothes of each one. `node tools/build-statue.mjs gandhi Male_Adult_15.fbx` builds one.
+- `frontend/src/game/street/statues.ts` puts them on a pedestal with a Kannada and English name plate, in a paved circle. They are downloaded only when you come near.
+
+**Stage 5: the look.** Lawns are now laid out as gardens: paved walks with stone edges, trees at equal distances, low hedges, lamps and benches
+(`street/greens.ts`). One walk leads to the steps of Vidhana Soudha.
+- Grass: our own two greens in wide calm patches, and it fades out softly over the paving (`world/ground.ts`).
+- Palms are one Blender model, so leaves and trunk can't separate. Tree trunks are round with wide roots, and every branch ends inside leaves.
+- Most trees are green. Pink and orange ones are about one in ten.
+- Flat layers of the ground tell the graphics card which one is on top, so they don't flicker far away.
+
+**Final checks.** Steps walked and run at 4 places. About 976 runs into objects in all six areas on foot and in every vehicle, then 17,770 extra vehicle runs.
+They showed two last bugs, both fixed in `driving.ts` and `cityGame.ts`: a vehicle in a gap that is too narrow stays where there was room, and a vehicle
+inside something is put back on the road after a second. Two players on the steps see each other at exactly the same place and height.
+The height rule now reads the same road outlines as the drawing, so nobody hovers at rounded street corners (`groundHeight` in `world/plan.ts`).
+Leaning on a wall and then turning around no longer counts as being stuck.
+About 80 fps in every area on this laptop (low quality 91).
+Still open: 5 tiny faces lie on each other in the bus station and one metro station; Kannada name plates need a check by a Kannada speaker; no real phone test yet.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.
@@ -59,11 +110,11 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `flats-3` | Apartments, 3 floors | 3914 | 1054 | built and checked |
 | `flats-9` | Apartments, 9 floors | 5798 | 2086 | built and checked |
 | `house-old` | Old tiled house | 2200 | 532 | built and checked |
-| `house-garden` | House with a garden | 3256 | 825 | built and checked |
+| `house-garden` | House with a garden | 3276 | 845 | built and checked |
 | `shops-2` | Two shops with homes above | 3430 | 440 | built and checked |
 | `shops-4` | Four shops with homes above | 5947 | 1020 | built and checked |
 | `office-glass` | Small glass office | 2856 | 556 | built and checked |
-| `office-tech` | Large tech office | 4272 | 756 | built and checked |
+| `office-tech` | Large tech office | 4336 | 772 | built and checked |
 | `cafe-corner` | Corner cafe | 3402 | 612 | built and checked |
 | `cafe-house` | Old house, now a cafe | 3400 | 582 | built and checked |
 | `darshini` | Darshini with standing tables | 2869 | 564 | built and checked |
@@ -77,14 +128,14 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `house-slim` | Narrow house | 3616 | 560 | built and checked |
 | `shop-row` | Shallow shop with a home above | 2438 | 334 | built and checked |
 | `house-row` | Shallow house | 2178 | 330 | built and checked |
-| `metro-station` | Raised metro station | 4480 | 668 | built and checked |
+| `metro-station` | Raised metro station | 4720 | 668 | built and checked |
 | `metro-entrance` | Metro entrance with stairs | 2104 | 268 | built and checked |
 | `metro-bridge` | Bridge to the platform | 132 | 116 | built and checked |
 | `stadium` | Indoor stadium | 2892 | 1208 | built and checked |
 | `lake-walk` | Walkway beside the lake, 6 m | 72 | 44 | built and checked |
 | `lake-deck` | Viewing deck with a pavilion | 712 | 301 | built and checked |
 | `lake-gate` | Gate of the lake park | 568 | 182 | built and checked |
-| `bus-station` | Bus station | 14336 | 1292 | 7 faces lie on top of each other, for example at (-18.24, 74.07, 0.06) |
+| `bus-station` | Bus station | 14336 | 1292 | 3 faces lie on top of each other, for example at (-18.24, 74.07, 0.06) |
 | `station-1` | Station building | 7899 | 1405 | built and checked |
 | `station-2` | Railway station | 4621 | 753 | built and checked |
 | `station-3` | Station building | 3963 | 749 | built and checked |
@@ -102,6 +153,8 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `name-board` | Area name board | 208 | 64 | built and checked |
 | `road-plate` | Road name plate | 64 | 32 | built and checked |
 | `parked-bus` | Bus waiting at the station | 524 | 308 | built and checked |
+| `street-palm` | Palm tree | 756 | 152 | built and checked |
+| `vidhana-soudha` | Vidhana Soudha | 39940 | 6851 | built and checked |
 <!-- /models -->
 
 ## How missions work
@@ -143,3 +196,66 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 ## Not built
 
 - A list of the locals who are online and free. For now you find them in the city by the name above their head.
+
+## Any vehicle, slang, scenes and film (branch `solid-world`)
+
+**Stage 1: any vehicle.** The game starts on foot on a footpath. The Auto / Scooter / Bus buttons are gone.
+
+- **F** (or *Get in*) works for every vehicle: the ones waiting at the kerb in each area, the parked scooters and bikes, and anything in
+  traffic within 5.5 m. A moving one stops, its driver steps out on the footpath side, says something funny and walks to the footpath.
+- Seven kinds with their own speed, weight and turning in `driving.ts`: auto, scooter, bike, bicycle, car, van, bus.
+- Get out with **F**. The vehicle stays, and traffic moves over to pass it when the other half of the road is free (`wayAround` in `route.ts`).
+- **The server decides who gets it** (`Vehicles.java`). Every vehicle has an id. The browser sends `take`, and the first one wins; the other
+  player reads "Ravi got it first". When a driver disconnects for good, the vehicle is free again where it was left.
+- Limit: each browser has its own traffic. Two players see the same parked vehicles and every vehicle that a player has used,
+  but not the same car driving past.
+
+**Stage 2: local Kannada.** All 158 lines are in one file, `backend/src/main/resources/kannada-lines.json`: Kannada script, English
+letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read them** and change `no` to `yes`.
+
+- New: the nine lines from Kiran, and 38 friendly ones for drivers, friends and the street scenes. No caste, religion, region or gender jokes.
+- 39 lines were spoken once by Bulbul (limit was 40) and saved in `resources/voices`. If a line's words are corrected, only that line
+  is spoken again, the next time the real backend runs on the laptop.
+- Tap what someone says, or press **T** for the last words, to see the meaning, hear it and save it with ☆. *My Kannada* has a new part, *Street Kannada*.
+- Meanings of the new lines are in English and Hindi. The other languages show the English meaning for now.
+
+**Stage 3: lively scenes** (`frontend/src/game/fun/scenes`). At most two near the player, one on weak devices. Each player sees their own.
+
+- **Gully cricket** (8 people): sixes, a lost ball, and "out or not out" arguments. Press **B** near the pitch to bat, then **Space** or *Hit!*.
+- **Wedding** (9): drums and our own pipe tune, dancing, and an aunty who calls you to eat. Stays 130 m away from places of worship.
+- **Traffic argument** (5): two drivers shout and wave their hands, then the tea seller calms them down. Nobody touches anybody.
+- **Tea stall gossip** (4 to 6) and **the cow** (4), which goes only after three horns or 75 seconds.
+- Each shows one phrase to learn (*Learn this*). The story of each scene is one function, `acts()`, read from top to bottom.
+- Dancing, arguing, bowling and batting are our own arm movements (`people/moves.ts`). All new sounds are made in code (`sound.ts`).
+- On weak devices each scene has 4 to 6 people.
+
+**Stage 4: points.** Two numbers at the top left, both counted by the server.
+
+- **Kannada points** (newcomer): 20 for a phrase that is right *without help*. Two ways to earn them:
+  - Alone: tap a line, then *Say it without help*. Only the meaning is shown. *Show me* is told to the server first, and then the phrase
+    brings no points. Each phrase counts once (`Recall.java`).
+  - With a local: a lesson phrase that is right on the first try. After "Again", or when the local had to repeat it, there are no points.
+- **Guru points** (local): 10 for each phrase the newcomer learned from them, so 30 for a lesson, as before.
+- Points stay in the browser on a signed card. **Without `SCORE_SECRET` on the server they start at 0 after every restart.**
+- *Say it without help* uses speech-to-text (about ₹0.04 a try), at most 200 tries a day.
+
+**Stage 5: recording mode** (`frontend/src/game/film`), opened only with `?film=1`. No menus, no names, no buttons.
+
+- **1** LOST: a newcomer with a backpack at the Majestic bus bays. Nine people talk around him, only in Kannada script. 18 seconds.
+- **2** CITY: 20 seconds: Vidhana Soudha, Kempegowda, MG Road, Koramangala, the lake road and the bus station.
+- **3** TITLE: "Karunaadu Live" over the city. It keeps moving, so stop your recorder when you like.
+- **4 to 8** play the street scenes: cricket, wedding, argument, tea stall, cow. **Esc** goes back to the list.
+- Every key starts its shot from the first moment, as often as you like. The camera paths are plain numbers in `film/shots.ts`.
+- Bug fixed on the way: turning the neck twisted the shoulders (they hang from the neck in this skeleton). Now only the head turns.
+
+**Stage 6: video maker.** `node tools/make-video.mjs` joins the clips in `video/raw` in number order, adds `video/narration.*` and
+`video/subtitles.txt`, and writes a 1080p MP4. Phone clips get blurred sides, and the clips become quieter while you speak.
+It needs ffmpeg (`winget install Gyan.FFmpeg`). How to record everything: [RECORDING.md](RECORDING.md).
+
+**Final tests (Dec 28, with a fake Sarvam, on one laptop)**
+
+- Works: six vehicle types from the kerb and from traffic, two players and one vehicle, all five scenes, batting, points alone and in a
+  lesson, two players talking, all eight film keys, the video maker with test clips. 60 pictures a second. 71 page tests and all server tests pass.
+- Not tested: real phones, the real mic with *Say it without help*, and a film made from real recordings.
+- Known: traffic and scenes are not the same on every player's screen. The new lines have meanings in English and Hindi only.
+  All new Kannada lines still say `"checked": "no"`.

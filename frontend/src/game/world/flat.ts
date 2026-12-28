@@ -15,7 +15,9 @@ export function trianglesOf([outline, ...holes]: Region): { points: Point[]; ind
 }
 
 /** One flat layer of the ground, for example all the roads of an area. */
-export function layer(regions: Region[], y: number, material: THREE.Material) {
+export function layer(regions: Region[], y: number, material: THREE.Material, above = 0) {
+  // Layers lie only a few centimetres apart. This tells the graphics card which one is on top, so that they never flicker far away.
+  Object.assign(material, { polygonOffset: above > 0, polygonOffsetFactor: -above, polygonOffsetUnits: -above * 4 })
   const position: number[] = []
   const index: number[] = []
   for (const region of regions) {

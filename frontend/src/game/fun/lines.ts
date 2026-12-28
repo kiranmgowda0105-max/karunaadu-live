@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { currentTexts } from '../../text/text.ts'
 import { silence } from '../../live/wav.ts'
+import type { Phrase } from './aiTalk.ts'
 
 /** The Kannada lines come from the server file kannada-lines.json, the only place where they are written. */
-export type Line = { id: string; kannada: string; say: string; english: string }
+export type Line = { id: string; kannada: string; say: string; english: string; who?: string }
 export type LineBook = { lines: Record<string, Line> }
 
 let loading: Promise<LineBook | null> | null = null
@@ -32,6 +33,8 @@ export function useLines() {
 /** In the player's language, or in English. */
 export const meaningOf = (line: Line) => currentTexts().lines?.[line.id] ?? line.english
 export const voiceOf = (id: string) => `/api/lines/${id}/voice`
+/** The line with everything that a card needs. */
+export const phraseOf = (line: Line): Phrase => ({ id: line.id, kannada: line.kannada, say: line.say, meaning: meaningOf(line), voice: voiceOf(line.id) })
 
 const voice = new Audio()
 let unlocked = false

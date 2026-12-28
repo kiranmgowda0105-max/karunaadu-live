@@ -13,7 +13,10 @@ and talk. Each of you speaks your own language and hears the other in yours. Bui
   It counts only when speech-to-text and the local both agree. You get a stamp, and they get Guru points.
 - **Explore six real areas**: City Centre, MG Road, Indiranagar, Koramangala, HSR Layout and Majestic.
   Roads and building outlines come from OpenStreetMap. The areas are joined by shortened roads.
-- **Drive** an auto, a scooter or a city bus among traffic that keeps left and stops at signals.
+- **Get into any vehicle**: walk up to an auto, bike, scooter, car, van or bus and press **F**. The driver steps out with a joke.
+  Traffic keeps left and stops at signals. When two players want the same one, the server decides.
+- **Meet the street**: gully cricket where you can bat, a wedding, a traffic argument, tea stall gossip and a cow that won't move.
+  Tap what people say to see the meaning, then *Say it without help* for Kannada points.
 - **Take a passenger** in your auto. They say in Kannada where they want to go, and you find it on the map.
 - **Play eight missions.** Order a filter coffee, bargain for fruit, fix an auto fare, follow Kannada directions, take the bus,
   visit a medical shop, look at a room, make a friend. Each teaches a few phrases. Speak, type or pick, and collect points.
@@ -66,6 +69,7 @@ Phones only allow the mic on an `https` address, so a small tunnel program gives
 
 ## Read more
 
+- [RECORDING.md](RECORDING.md): how to record the demo video (`?film=1` and `tools/make-video.mjs`)
 - [SERVER.md](SERVER.md): how the live server works, and questions about it
 - [PROGRESS.md](PROGRESS.md): what is done, what is not checked yet
 - [CREDITS.md](CREDITS.md): everything we used. Map data © OpenStreetMap contributors, ODbL

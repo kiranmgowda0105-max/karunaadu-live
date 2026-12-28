@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLOW, ModelBuilder } from '../modelBuilder.ts'
 import { makeSign } from '../signs.ts'
 import type { Look } from '../people/looks.ts'
-import { CHROME, DARK, seatedPerson, startModel, type VehicleModel } from './model.ts'
+import { addWheel, CHROME, DARK, seatedPerson, startModel, type VehicleModel } from './model.ts'
 
 // Vehicles that only drive in traffic. Their windows are dark paint and their wheels are part of
 // the body, so each one is drawn in two or three calls.
@@ -24,14 +24,16 @@ function wheels(body: ModelBuilder, r: number, width: number, places: [number, n
   }
 }
 
-function finish(body: ModelBuilder, lights: ModelBuilder): VehicleModel {
-  const model = startModel(new THREE.Group(), 0.3)
+/** With places, the wheels are parts of their own that turn and steer. That is for the ones a player drives. */
+function finish(body: ModelBuilder, lights: ModelBuilder, radius = 0.3, width = 0, places: [number, number][] = []): VehicleModel {
+  const model = startModel(new THREE.Group(), radius)
   model.body.add(body.build(), lights.build(GLOW))
+  for (const [x, z] of places) addWheel(model, x, z, width, z < 0)
   return model
 }
 
 /** A small hatchback, the most common car here. An invented shape. */
-export function makeCar(color: number, taxi = false) {
+export function makeCar(color: number, taxi = false, driven = false) {
   const body = new ModelBuilder()
     .add(side([[-1.78, 0.34], [-1.82, 0.62], [-1.66, 0.8], [-0.95, 0.93], [1.66, 0.96], [1.76, 0.6], [1.7, 0.34]], 1.58), 0, 0, 0, color)
     .add(side([[-0.92, 0.9], [-0.28, 1.4], [1.1, 1.42], [1.6, 0.92]], 1.36), 0, 0, 0, WINDOW)
@@ -42,14 +44,15 @@ export function makeCar(color: number, taxi = false) {
     body.box(x * 0.695, 1.16, 0.42, 0.03, 0.5, 0.07, color).rounded(x * 0.87, 0.98, -0.62, 0.16, 0.12, 0.09, color, 0.03)
       .box(x * 0.795, 0.78, 0.62, 0.02, 0.03, 0.16, CHROME).box(x * 0.795, 0.78, -0.12, 0.02, 0.03, 0.16, CHROME)
   }
-  wheels(body, 0.29, 0.18, [[-0.7, -1.12], [0.7, -1.12], [-0.7, 1.14], [0.7, 1.14]])
+  const places: [number, number][] = [[-0.7, -1.12], [0.7, -1.12], [-0.7, 1.14], [0.7, 1.14]]
+  if (!driven) wheels(body, 0.29, 0.18, places)
   const lights = new ModelBuilder()
   for (const x of [-1, 1]) lights.rounded(x * 0.58, 0.7, -1.79, 0.3, 0.13, 0.1, LAMP, 0.04).rounded(x * 0.64, 0.78, 1.76, 0.18, 0.22, 0.08, BACK_LAMP, 0.03)
-  return finish(body, lights)
+  return finish(body, lights, 0.29, 0.18, driven ? places : [])
 }
 
 /** A small goods van, open at the back and full of vegetables. */
-export function makeVan(color: number) {
+export function makeVan(color: number, driven = false) {
   const body = new ModelBuilder()
     .add(side([[-2.02, 0.42], [-2.06, 0.95], [-1.6, 1.86], [-0.62, 1.88], [-0.58, 0.42]], 1.5), 0, 0, 0, color)
     .box(0, 1.42, -1.83, 1.24, 0.52, 0.06, WINDOW, { rx: -0.46 })
@@ -66,10 +69,11 @@ export function makeVan(color: number) {
     body.box(x, 0.86, z, 0.66, 0.42, 0.74, 0xa8743f)
     for (const [a, b] of [[-0.15, -0.18], [0.15, -0.18], [-0.15, 0.18], [0.15, 0.18]]) body.ball(x + a, 1.1, z + b, 0.17, load[i % 4])
   }
-  wheels(body, 0.31, 0.2, [[-0.64, -1.34], [0.64, -1.34], [-0.66, 1.22], [0.66, 1.22]])
+  const places: [number, number][] = [[-0.64, -1.34], [0.64, -1.34], [-0.66, 1.22], [0.66, 1.22]]
+  if (!driven) wheels(body, 0.31, 0.2, places)
   const lights = new ModelBuilder()
   for (const x of [-1, 1]) lights.rounded(x * 0.52, 0.72, -2.05, 0.24, 0.16, 0.08, LAMP, 0.03).box(x * 0.7, 0.62, 2.07, 0.16, 0.12, 0.04, BACK_LAMP)
-  return finish(body, lights)
+  return finish(body, lights, 0.31, 0.2, driven ? places : [])
 }
 
 /** A plain bicycle with a rider. */
