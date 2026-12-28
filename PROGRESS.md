@@ -86,6 +86,18 @@ Leaning on a wall and then turning around no longer counts as being stuck.
 About 80 fps in every area on this laptop (low quality 91).
 Still open: 5 tiny faces lie on each other in the bus station and one metro station; Kannada name plates need a check by a Kannada speaker; no real phone test yet.
 
+## Vehicles from Blender (branch `promo-video`)
+
+All seven vehicles are made by `tools/blender/vehicles.py` with the tools in `forge.py`. Build them with `sh tools/blender/vehicles.sh` (about 15 seconds).
+
+- **One file, three versions.** `vehicles.glb` holds a near, a far and a very simple version of each. The game shows the one that fits the distance (`vehicles/parts.ts`).
+- **Moving parts are separate:** wheels, handlebar with fork, pedals, side stand and lamps. `vehicles/makers.ts` puts them together.
+- **Driving** (`driving.ts`): the vehicle turns around its back axle, and fast turns are limited by the grip of the tyres.
+- **Movement** (`vehicles/index.ts`): bodies nod and roll on springs, two-wheelers lean, and the front wheels point where the vehicle goes.
+- **Lights:** brake lamps, white lamps for reversing, and indicators. Yours blink when you turn the steering far at town speed. Traffic blinks before a corner and when it passes something parked.
+- **Riders** hold the handlebar, and the cyclist's legs follow the pedals (16 leg positions, made once).
+- The server and the voice part did not change. Other players see how you steer, because the game works it out from how fast you turn.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.

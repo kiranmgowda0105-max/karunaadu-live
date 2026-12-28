@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import type { Obstacle } from './collisions.ts'
 import { gapAhead, laneOf, Trail, wayAround, type Spot, type Thing } from './route.ts'
 import type { Heavy } from './people/crowd.ts'
-import type { VehicleKind } from './driving.ts'
+import { VEHICLES, type VehicleKind } from './driving.ts'
 import type { Character } from './people/looks.ts'
-import { leanFor } from './vehicles/index.ts'
+import { Blinker, leanFor, PEDAL_TURN } from './vehicles/index.ts'
 import { makeVehicle, onTwoWheels } from './vehicles/makers.ts'
-import type { VehicleModel } from './vehicles/model.ts'
+import { pedalTo, type VehicleModel } from './vehicles/model.ts'
 import { lightFor, signalClock } from './signals.ts'
 import { EDGES, nearestRoad, type Way } from './world/network.ts'
 import { groundHeight } from './world/plan.ts'
@@ -73,6 +73,12 @@ export type Mover = {
   wheelRadius: number
   tilt: THREE.Object3D
   brake: THREE.Object3D
+  front: THREE.Object3D[]
+  left: THREE.Object3D[]
+  right: THREE.Object3D[]
+  rider: THREE.Object3D
+  crank: THREE.Object3D | null
+  blinker: Blinker
   /** How long the brake light stays on, in seconds, so that it doesn't flicker. */
   braking: number
 }
@@ -100,7 +106,7 @@ export class Traffic {
       this.movers.push({
         kind, paint, driver, held: false, shift: 0, trail, ...copy, speed: 0, spot: { x: 1e6, z: 1e6, heading: 0 },
         cruise: type.cruise * (1 + ((i * 7) % 5) * 0.045),
-        halfWidth: type.halfWidth, nose: type.nose, wide: type.wide ?? false, waiting: 0, braking: 0,
+        halfWidth: type.halfWidth, nose: type.nose, wide: type.wide ?? false, waiting: 0, braking: 0, blinker: new Blinker(),
       })
     }
   }
@@ -202,13 +208,28 @@ export class Traffic {
       me.spot = { x: lane.x + Math.cos(lane.heading) * me.shift, z: lane.z - Math.sin(lane.heading) * me.shift, heading: lane.heading }
 
       me.body.position.set(me.spot.x, groundHeight(me.spot.x, me.spot.z), me.spot.z)
+      const turned = me.spot.heading - me.body.rotation.y
+      const turnRate = dt > 0 ? Math.atan2(Math.sin(turned), Math.cos(turned)) / dt : 0
+      if (me.speed > 0.5) {
+        // The front wheels point along the circle that it drives.
+        const { front, back } = VEHICLES[me.kind].axles
+        const angle = Math.max(-0.6, Math.min(0.6, Math.atan(((back - front) * turnRate) / me.speed)))
+        for (const holder of me.front) holder.rotation.y += (angle - holder.rotation.y) * Math.min(1, 6 * dt)
+      }
       if (onTwoWheels(me.kind) && dt > 0) {
-        const turned = me.spot.heading - me.body.rotation.y
-        const sidePull = (me.speed * Math.atan2(Math.sin(turned), Math.cos(turned))) / dt
+        const sidePull = me.speed * turnRate
         me.tilt.rotation.z += (leanFor(sidePull) - me.tilt.rotation.z) * Math.min(1, 5 * dt)
       }
       me.body.rotation.y = me.spot.heading
       me.brake.visible = me.braking > 0
+      // It shows where it goes: into the next street, or around something parked.
+      const soon = me.trail.at(13).heading - lane.heading
+      const corner = Math.atan2(Math.sin(soon), Math.cos(soon))
+      me.blinker.show(me, Math.abs(corner) > 0.5 ? Math.sign(corner) : goal - me.shift > 0.3 ? -1 : me.shift - goal > 0.3 ? 1 : 0, dt)
+      if (me.crank && me.speed > 0.1) {
+        me.crank.rotation.x -= me.speed * PEDAL_TURN * dt
+        pedalTo(me.rider, -me.crank.rotation.x)
+      }
       for (const wheel of me.wheels) wheel.rotation.x -= (me.speed * dt) / me.wheelRadius
     })
   }
@@ -259,5 +280,6 @@ function copyOf(original: VehicleModel) {
   original.root.traverse((part) => before.push(part))
   body.traverse((part) => after.push(part))
   const same = (part: THREE.Object3D) => after[before.indexOf(part)]
-  return { body, wheels: original.wheels.map(same), wheelRadius: original.wheelRadius, tilt: same(original.tilt), brake: same(original.brake) }
+  const { wheels, front, left, right, crank, wheelRadius, tilt, brake, rider } = original
+  return { body, wheels: wheels.map(same), front: front.map(same), left: left.map(same), right: right.map(same), crank: crank && same(crank), wheelRadius, tilt: same(tilt), brake: same(brake), rider: same(rider) }
 }

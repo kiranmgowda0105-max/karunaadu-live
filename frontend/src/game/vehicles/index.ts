@@ -1,7 +1,7 @@
 import type { Car, VehicleKind } from '../driving.ts'
 import { turnRadiusAt, VEHICLES, wheelAngle } from '../driving.ts'
 import { makeVehicle, ON_STAND, onTwoWheels } from './makers.ts'
-import type { VehicleModel } from './model.ts'
+import { pedalTo, type VehicleModel } from './model.ts'
 
 /** How far the body rolls to the outside in a hard turn, and how far the nose dips when braking, in radians. */
 const ROLL: Record<VehicleKind, number> = { auto: 0.065, scooter: 0, bike: 0, cycle: 0, car: 0.045, van: 0.06, bus: 0.04 }
@@ -13,6 +13,41 @@ const FURTHEST_LEAN = 0.62
 
 /** How far someone on two wheels leans into a turn, so that they don't fall over. Used by the traffic too. */
 export const leanFor = (sidePull: number) => Math.max(-FURTHEST_LEAN, Math.min(FURTHEST_LEAN, Math.atan(sidePull / GRAVITY) * 0.8))
+
+/** An indicator blinks this many times a second, and at least this long, in seconds. */
+const BLINKS = 1.5
+const BLINK_TIME = 1.4
+
+/** The indicators of one vehicle. side: 1 left, -1 right, 0 none. */
+export class Blinker {
+  private side = 0
+  private left = 0
+  private time = 0
+
+  /** other: it now steers to this side, so an indicator on the opposite side goes off, like in a real car. */
+  show({ left, right }: Pick<VehicleModel, 'left' | 'right'>, side: number, dt: number, other = 0) {
+    if (other && other === -this.side) this.left = 0
+    if (side) {
+      if (side !== this.side) this.time = 0
+      this.side = side
+      this.left = BLINK_TIME
+    }
+    this.left -= dt
+    this.time += dt
+    if (this.left <= 0) this.side = 0
+    const bright = (this.time * BLINKS) % 1 < 0.55
+    for (const lamp of left) lamp.visible = bright && this.side === 1
+    for (const lamp of right) lamp.visible = bright && this.side === -1
+  }
+
+  off(model: Pick<VehicleModel, 'left' | 'right'>) {
+    this.left = 0
+    this.show(model, 0, 0)
+  }
+}
+
+/** The pedals turn this far for every metre, in radians. */
+export const PEDAL_TURN = 1.35
 
 /** A value on a spring: it swings a little and comes to rest. */
 class Spring {
@@ -49,6 +84,7 @@ export class Vehicle {
   private readonly nod = new Spring()
   private readonly roll = new Spring()
   private readonly bounce = new Spring()
+  private readonly blinker = new Blinker()
 
   constructor(id: string, kind: VehicleKind, paint: number, x: number, z: number, heading: number) {
     this.id = id
@@ -69,6 +105,8 @@ export class Vehicle {
     body.position.y = 0
     tilt.rotation.z = onTwoWheels(this.kind) ? ON_STAND : 0
     brake.visible = false
+    if (this.model.reverse) this.model.reverse.visible = false
+    this.blinker.off(this.model)
     for (const holder of front) holder.rotation.y = 0
     this.draw(place, place.y, 0)
   }
@@ -103,7 +141,17 @@ export class Vehicle {
     const slow = 1 - Math.min(1, Math.abs(car.speed) / 6)
     model.body.position.y = this.bounce.move(0, dt) + Math.sin(this.time * 71) * SHAKE[kind] * slow
 
-    const braking = this.push < -1.4 || (Math.abs(car.speed) < 0.15 && car.pedal < 0.1)
+    // Backwards, slowing down is a push the other way.
+    const braking = this.push * (car.speed < -0.2 ? -1 : 1) < -1.4 || (Math.abs(car.speed) < 0.15 && Math.abs(car.pedal) < 0.1)
     model.brake.visible = braking
+    if (model.reverse) model.reverse.visible = car.speed < -0.2
+    // Turning the steering far at town speed switches the indicator on.
+    const turning = Math.abs(car.steer) > 0.6 && Math.abs(car.speed) > 0.5 && Math.abs(car.speed) < 11
+    this.blinker.show(model, turning ? Math.sign(car.steer) : 0, dt, Math.abs(car.steer) > 0.25 ? Math.sign(car.steer) : 0)
+    // The rider stops pedalling to roll, and pushes again to go on.
+    if (model.crank && car.speed > 0.1 && (car.pedal > 0.1 || !this.id)) {
+      model.crank.rotation.x -= car.speed * PEDAL_TURN * dt
+      pedalTo(model.rider, -model.crank.rotation.x)
+    }
   }
 }

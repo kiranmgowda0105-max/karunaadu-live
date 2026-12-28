@@ -54,7 +54,7 @@ def auto(f):
     f.lathe((0, .84, -1.262), [(0, .06), (.12, .05), (.135, .015), (.132, -.006), (.115, -.014)], 'chrome', axis='z', sides=30, caps=False)
     lamp(f, 0, .84, -1.262, .108)
     f.pair(lambda s: f.ball(s * .36, .84, -1.205, .1, .1, .06, 'chrome'))
-    f.pair(lambda s: f.ball(s * .36, .84, -1.222, .078, .078, .05, 'amber'))
+    f.pair(lambda s: f.blinker(s, 'ball', .36, .84, -1.222, .078, .078, .05))
     for i in range(4):
         f.box(0, .60 + i * .03, -1.262 + abs(i - 1.5) * .001, .34 - i * .02, .012, .02, 'plastic', r=.004, little=True)
     f.pipe([(-.52, .99, -1.115), (0, .99, -1.175), (.52, .99, -1.115)], .012, 'yellow', sides=8, little=True)
@@ -110,8 +110,9 @@ def auto(f):
     # Behind: lamps, engine lid, bumper and plate.
     f.pair(lambda s: f.box(s * .50, .735, 1.352, .13, .2, .05, 'chrome', r=.02))
     f.pair(lambda s: f.box(s * .50, .775, 1.37, .1, .09, .04, 'redlens', r=.012))
-    f.pair(lambda s: f.box(s * .50, .685, 1.37, .1, .06, .04, 'amber', r=.012))
+    f.pair(lambda s: f.blinker(s, 'box', .50, .685, 1.37, .1, .06, .04, r=.012))
     f.pair(lambda s: f.box(s * .50, .775, 1.376, .094, .084, .036, 'stop', r=.012, group='brake'))
+    f.pair(lambda s: f.reverse_lamp(s * .375, .60, 1.352, .07, .045, .04))
     for i in range(5):
         f.box(0, .54 + i * .028, 1.348 + i * .005, .5, .012, .03, 'under', r=.004, little=True)
     f.pipe([(-.60, .43, 1.24), (-.56, .43, 1.395), (-.3, .43, 1.415), (.3, .43, 1.415), (.56, .43, 1.395), (.60, .43, 1.24)], .022, 'chrome', sides=10)
@@ -157,7 +158,7 @@ def scooter(f):
     f.pipe([rows[k][0] for k in range(0, len(rows), 2)] , .009, 'chrome', sides=6, little=True)
     f.pipe([rows[k][-1] for k in range(0, len(rows), 2)], .009, 'chrome', sides=6, little=True)
     f.hull([(.40, .055, -.56, -.44, 3), (.62, .06, -.545, -.45, 3), (.85, .05, -.51, -.44, 3), (.94, .035, -.475, -.43, 3)], 'paint', along='y', sides=22)
-    f.pair(lambda s: f.ball(s * .135, .74, -.475, .07, .05, .035, 'amber', little=True))
+    f.pair(lambda s: f.blinker(s, 'ball', .135, .74, -.475, .07, .05, .035))
     f.box(0, .66, -.392, .2, .17, .03, 'plastic', r=.012, little=True)
     # Engine, exhaust, stand, back mudguard and lamp.
     f.hull([(.24, .05, .19, .33, 3), (.32, .075, .15, .37, 3), (.5, .075, .15, .34, 3), (.62, .05, .18, .30, 3)], 'engine', sides=18)
@@ -169,7 +170,7 @@ def scooter(f):
     f.box(0, .665, .918, .16, .075, .05, 'chrome', r=.02, rx=.25)
     f.box(0, .665, .935, .14, .058, .04, 'redlens', r=.018, rx=.25)
     f.box(0, .665, .941, .134, .052, .034, 'stop', r=.018, rx=.25, group='brake')
-    f.pair(lambda s: f.ball(s * .115, .635, .885, .05, .04, .05, 'amber', little=True))
+    f.pair(lambda s: f.blinker(s, 'ball', .115, .635, .885, .05, .04, .05))
     f.box(0, .53, .885, .2, .13, .012, 'plastic', r=.005)
     f.plate('KA 00 SK 0712', .52, .894, True, False, .2, .07)
     f.to = 'fork'
@@ -191,8 +192,9 @@ def bike(f):
     """A simple classic motorbike. Wheels: front -.70, back .62, radius .30."""
     r = .30
     # Tank, side covers, seat.
-    f.hull([(-.44, .05, .84, .90, 2.4), (-.38, .10, .77, .95, 2.4), (-.24, .15, .745, .985, 2.4), (-.08, .15, .745, .975, 2.4), (.06, .11, .755, .92, 2.4), (.12, .07, .77, .875, 2.4)], 'paint', sides=36)
-    f.pair(lambda s: f.ball(s * .138, .855, -.20, .03, .1, .2, 'chrome', rx=0, little=True))
+    tank = [(-.44, .05, .84, .90, 2.4), (-.38, .10, .77, .95, 2.4), (-.24, .15, .745, .985, 2.4), (-.08, .15, .745, .975, 2.4), (.06, .11, .755, .92, 2.4), (.12, .07, .77, .875, 2.4)]
+    f.hull(tank, 'paint', sides=36)
+    f.pair(lambda s: f.patch(tank, [(-.21 + .095 * math.cos(i / 24 * math.tau), .865 + .042 * math.sin(i / 24 * math.tau)) for i in range(24)], 'chrome', 'right' if s > 0 else 'left', out=.004, little=True))
     f.pair(lambda s: f.box(s * .108, .845, .0, .02, .11, .13, 'rubber', r=.008, little=True))
     f.lathe((0, .975, -.20), [(.032, 0), (.032, .018), (.02, .026), (0, .026)], 'chrome', axis='y', sides=16)
     f.hull([(.08, .10, .80, .86, 3), (.14, .125, .79, .885, 3.2), (.30, .135, .785, .885, 3.2), (.46, .13, .79, .91, 3.2), (.70, .115, .80, .93, 3), (.84, .08, .81, .915, 2.6), (.87, .05, .825, .895, 2.4)], 'saddle', sides=26)
@@ -237,7 +239,7 @@ def bike(f):
     f.box(0, .72, .965, .1, .056, .045, 'redlens', r=.018)
     f.box(0, .72, .97, .096, .052, .042, 'stop', r=.018, group='brake')
     f.pair(lambda s: f.rod((0, .71, .90), (s * .13, .71, .90), .007, 'chrome', sides=6, little=True))
-    f.pair(lambda s: f.ball(s * .15, .71, .905, .055, .055, .07, 'amber'))
+    f.pair(lambda s: f.blinker(s, 'ball', .15, .71, .905, .055, .055, .07))
     f.plate('KA 00 BK 0404', .60, .977, True, False, .2, .075)
     f.box(0, .625, .955, .06, .1, .03, 'black', r=.008)
     # What turns: fork, front mudguard, lamp, handlebar.
@@ -251,7 +253,7 @@ def bike(f):
     f.lathe((0, .885, -.60), [(0, .13), (.05, .12), (.085, .06), (.095, 0)], 'black', axis='z', sides=26, caps=False)
     lamp(f, 0, .885, -.605, .085, depth=.02)
     f.pair(lambda s: f.lathe((s * .05, 1.02, -.47), [(.036, .04), (.04, 0), (.036, -.012), (0, -.012)], 'chrome', axis='y', sides=16, little=True))
-    f.pair(lambda s: f.ball(s * .15, .87, -.56, .055, .055, .07, 'amber'))
+    f.pair(lambda s: f.blinker(s, 'ball', .15, .87, -.56, .055, .055, .07))
     f.pair(lambda s: f.rod((s * .08, .87, -.545), (s * .15, .87, -.55), .007, 'chrome', sides=6, little=True))
     f.pipe([(-.31, 1.085, -.375), (-.20, 1.09, -.41), (-.07, 1.0, -.435), (.07, 1.0, -.435), (.20, 1.09, -.41), (.31, 1.085, -.375)], .012, 'chrome', sides=8)
     grips(f, 1.085, -.378, .285)
@@ -283,11 +285,8 @@ def cycle(f):
     for i in range(4):
         f.rod((-.065, .732, .42 + i * .11), (.065, .732, .42 + i * .11), .005, 'black', sides=6, little=True)
     f.rod((0, .732, .30), (0, .732, .80), .005, 'black', sides=6, little=True)
-    f.lathe((.045, .30, .075), [(.0, 0), (.085, 0), (.09, .003), (.085, .006), (.0, .006)], 'chrome', sides=30)
     f.side([(.02, .395), (.16, .40), (.52, .375), (.58, .33), (.52, .29), (.16, .20), (.02, .205), (-.03, .30)], .05, .066, 'black', r=.004, smooth=3)
     f.lathe((.05, r, axle), [(0, 0), (.035, 0), (.035, .008), (0, .008)], 'steel', sides=16, little=True)
-    f.pair(lambda s: f.rod((s * .05, .30, .075), (s * .085, .30 - s * .10, .075 - s * .125), .009, 'chrome', sides=8))
-    f.pair(lambda s: f.box(s * .13, .30 - s * .10, .075 - s * .125, .09, .02, .07, 'rubber', r=.006))
     f.fender(r, axle, .355, 55, 190, .03, 'paint', thick=.005, drop=.012)
     f.box(0, .50, .875, .05, .05, .02, 'reflector', r=.01)
     f.box(0, .50, .878, .046, .046, .02, 'stop', r=.01, group='brake')
@@ -311,6 +310,12 @@ def cycle(f):
             f.rod((x * .9, .70, -.76), (x, .88, -.80), .0035, 'black', sides=4)
             f.rod((x * .9, .70, -.56), (x, .88, -.56), .0035, 'black', sides=4)
             f.rod((x * .9, .70, -.56), (x * .9, .70, -.76), .0035, 'black', sides=4)
+    # The crank turns around 0, 0, 0. The pedals are round, so they look right in every position.
+    f.to = 'crank'
+    f.rod((-.05, 0, 0), (.05, 0, 0), .014, 'chrome', sides=10)
+    f.lathe((.045, 0, 0), [(.0, 0), (.085, 0), (.09, .003), (.085, .006), (.0, .006)], 'chrome', sides=30)
+    f.pair(lambda s: f.rod((s * .058, 0, 0), (s * .085, -s * .10, -s * .125), .009, 'chrome', sides=8))
+    f.pair(lambda s: f.rod((s * .085, -s * .10, -s * .125), (s * .185, -s * .10, -s * .125), .022, 'rubber', sides=12, bevel=.005))
     f.to = 'wheel'
     f.lathe((0, 0, 0), [(r - .026, -.012), (r - .008, -.016), (r, -.006), (r, .006), (r - .008, .016), (r - .026, .012), (r - .026, -.012)], 'tyre', sides=48, caps=False)
     f.lathe((0, 0, 0), [(r - .03, -.012), (r - .022, -.012), (r - .022, .012), (r - .03, .012), (r - .038, 0), (r - .03, -.012)], 'chrome', sides=48, caps=False)
@@ -325,7 +330,8 @@ def car(f):
     """A small hatchback. Wheels at .70, -1.12 and 1.14, radius .29."""
     r = .29
     arch = [('drum', r, z, .345, s * .44, s * 1.0) for s in (-1, 1) for z in (-1.12, 1.14)]
-    f.hull([(-1.85, .50, .34, .62, 3.4), (-1.80, .64, .27, .70, 4), (-1.66, .74, .22, .775, 5), (-1.35, .785, .20, .84, 5.5), (-1.0, .797, .19, .905, 6), (-.6, .80, .19, .945, 6), (.2, .80, .19, .955, 6), (.9, .80, .19, .965, 6), (1.4, .785, .21, .965, 5.5), (1.68, .75, .25, .95, 5), (1.79, .68, .30, .90, 4.4), (1.83, .56, .37, .82, 3.6)], 'paint', sides=56, cuts=arch, sharp=42)
+    body = [(-1.85, .50, .34, .62, 3.4), (-1.80, .64, .27, .70, 4), (-1.66, .74, .22, .775, 5), (-1.35, .785, .20, .84, 5.5), (-1.0, .797, .19, .905, 6), (-.6, .80, .19, .945, 6), (.2, .80, .19, .955, 6), (.9, .80, .19, .965, 6), (1.4, .785, .21, .965, 5.5), (1.68, .75, .25, .95, 5), (1.79, .68, .30, .90, 4.4), (1.83, .56, .37, .82, 3.6)]
+    f.hull(body, 'paint', sides=56, cuts=arch, sharp=42)
     # The cabin: dark glass, a painted roof and painted posts.
     cabin = [(.90, .715, -1.02, 1.70, 5), (1.0, .712, -.90, 1.66, 5), (1.15, .675, -.68, 1.55, 5), (1.30, .625, -.46, 1.41, 5), (1.39, .585, -.31, 1.30, 5), (1.425, .53, -.20, 1.20, 4.6)]
     f.hull(cabin, 'tint', along='y', sides=52)
@@ -349,10 +355,20 @@ def car(f):
     for i in range(3):
         f.box(0, .57 + i * .03, -1.853, .68, .008, .012, 'chrome', r=.003, little=True)
     f.box(0, .60, -1.858, .09, .07, .012, 'chrome', r=.03)
-    f.pair(lambda s: f.ball(s * .57, .655, -1.735, .30, .15, .2, 'chrome', sides=20))
-    f.pair(lambda s: f.ball(s * .57, .655, -1.75, .275, .128, .2, 'lens', sides=20))
-    f.pair(lambda s: f.ball(s * .55, .655, -1.81, .13, .10, .1, 'lamp', group='head'))
-    f.pair(lambda s: f.ball(s * .685, .65, -1.70, .08, .09, .14, 'amber', little=True))
+    # Lamps that follow the shape of the body, with rounded corners.
+    def shape(s, x0, x1, y0, y1, r=.025, slope=0):
+        # slope makes the outer end lower or higher
+        n = 1 if f.low else 4
+        spots = [(x + r * math.cos(a), y + r * math.sin(a)) for x, y, first in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 1), (x0 + r, y0 + r, 2), (x1 - r, y0 + r, 3)) for a in (PI / 2 * (first + i / n) for i in range(n + 1))]
+        edge = [(x, y + slope * (x - x0) / (x1 - x0) * (y > (y0 + y1) / 2)) for x, y in spots]
+        return [(s * x, y) for x, y in edge]
+    round_ = lambda s, x, y, r: [(s * x + r * math.cos(a), y + r * math.sin(a)) for a in (i / (8 if f.low else 20) * math.tau for i in range(8 if f.low else 20))]  # noqa: E731
+    f.pair(lambda s: f.patch(body, shape(s, .405, .752, .535, .690, .04, -.02), 'black', out=.004))
+    f.pair(lambda s: f.patch(body, shape(s, .418, .655, .548, .678, .034, -.012), 'lens', out=.011))
+    f.pair(lambda s: f.patch(body, shape(s, .665, .742, .550, .660, .02, -.006), 'amber', out=.011))
+    f.pair(lambda s: f.patch(body, shape(s, .662, .744, .547, .663, .02, -.006), 'blink', out=.017, group='left' if s < 0 else 'right'))
+    f.pair(lambda s: f.patch(body, round_(s, .482, .612, .046), 'lamp', out=.018, group='head'))
+    f.pair(lambda s: f.patch(body, round_(s, .592, .610, .040), 'lamp', out=.018, group='head'))
     f.hull([(-1.905, .44, .30, .43, 4), (-1.88, .60, .265, .455, 5), (-1.78, .70, .25, .47, 5), (-1.64, .74, .25, .46, 5)], 'plastic', sides=30)
     f.box(0, .335, -1.905, .62, .07, .02, 'under', r=.01, little=True)
     f.pair(lambda s: f.ball(s * .52, .355, -1.885, .09, .07, .05, 'lens', little=True))
@@ -360,9 +376,13 @@ def car(f):
     f.pipe([(.12, .912, -1.0), (.36, .96, -.94), (.44, 1.10, -.755)], .006, 'black', sides=5, little=True)
     # Back.
     f.hull([(1.60, .745, .27, .48, 5), (1.76, .71, .27, .485, 5), (1.86, .61, .285, .47, 5), (1.885, .45, .31, .44, 4)], 'plastic', sides=30)
-    f.pair(lambda s: f.box(s * .625, .775, 1.725, .16, .26, .17, 'redlens', r=.04, seg=3, ry=s * .22))
-    f.pair(lambda s: f.box(s * .625, .825, 1.730, .15, .135, .17, 'stop', r=.035, seg=3, ry=s * .22, group='brake'))
-    f.pair(lambda s: f.box(s * .625, .69, 1.728, .148, .06, .17, 'amber', r=.022, ry=s * .22, little=True))
+    f.pair(lambda s: f.patch(body, shape(s, .465, .684, .530, .794, .05), 'black', 'back', out=.004))
+    f.pair(lambda s: f.patch(body, shape(s, .475, .674, .668, .784, .045), 'redlens', 'back', out=.011))
+    f.pair(lambda s: f.patch(body, shape(s, .472, .676, .665, .786, .045), 'stop', 'back', out=.026, group='brake'))
+    f.pair(lambda s: f.patch(body, shape(s, .475, .680, .602, .660, .02), 'amber', 'back', out=.011))
+    f.pair(lambda s: f.patch(body, shape(s, .472, .683, .599, .663, .02), 'blink', 'back', out=.017, group='left' if s < 0 else 'right'))
+    f.pair(lambda s: f.patch(body, shape(s, .475, .680, .540, .594, .02), 'lens', 'back', out=.011))
+    f.pair(lambda s: f.patch(body, shape(s, .472, .683, .537, .597, .02), 'lamp', 'back', out=.017, group='reverse'))
     f.box(0, .945, 1.655, .5, .025, .05, 'chrome', r=.008, little=True)
     f.pipe([(-.1, .99, 1.70), (-.2, 1.08, 1.635), (-.32, 1.12, 1.60)], .007, 'black', sides=5, little=True)
     f.pipe([(-.38, .27, 1.5), (-.38, .25, 1.88)], .022, 'steel', sides=10)
@@ -412,7 +432,7 @@ def van(f):
     f.box(0, .80, -2.09, 1.04, .14, .05, 'black', r=.02)
     f.box(0, .80, -2.115, .98, .010, .012, 'chrome', r=.003, little=True)
     f.pair(lambda s: lamp(f, s * .55, .80, -2.105, .082, depth=.05))
-    f.pair(lambda s: f.ball(s * .705, .80, -2.03, .07, .1, .12, 'amber'))
+    f.pair(lambda s: f.blinker(s, 'ball', .705, .80, -2.03, .07, .1, .12))
     f.hull([(-2.135, .60, .42, .52, 5), (-2.10, .74, .385, .555, 6), (-1.98, .77, .38, .56, 6), (-1.80, .765, .39, .55, 6)], 'plastic', sides=30)
     f.plate('KA 00 VN 1973', .47, -2.142, False, True, .38, .09)
     # Open back: ribs on the sides, a wooden floor and the load.
@@ -442,8 +462,9 @@ def van(f):
     f.pair(lambda s: f.box(s * .66, .29, 1.72, .22, .26, .014, 'rubber', r=.005, little=True))
     f.pair(lambda s: f.box(s * .66, .56, 2.095, .22, .1, .04, 'plastic', r=.012))
     f.pair(lambda s: f.box(s * .70, .56, 2.11, .12, .075, .03, 'redlens', r=.01))
-    f.pair(lambda s: f.box(s * .60, .56, 2.11, .065, .075, .03, 'amber', r=.01))
+    f.pair(lambda s: f.blinker(s, 'box', .605, .56, 2.11, .06, .075, .03, r=.01))
     f.pair(lambda s: f.box(s * .70, .56, 2.116, .112, .068, .026, 'stop', r=.01, group='brake'))
+    f.pair(lambda s: f.reverse_lamp(s * .50, .56, 2.095, .09, .06, .05))
     f.box(0, .47, 2.05, 1.5, .07, .07, 'black', r=.015)
     f.plate('KA 00 VN 1973', .57, 2.10, True, True, .38, .09)
     f.rod((-.66, r, 1.22), (.66, r, 1.22), .045, 'iron')
@@ -465,7 +486,9 @@ def bus(f):
         return 'cream' if y > high + .02 or 1.36 < y < 1.50 else 'blue'
     from forge import G
     import bmesh
-    rows = curve([(-4.74, 1.05, .52, 2.98, 7), (-4.71, 1.15, .46, 3.06, 8), (-4.60, 1.225, .42, 3.12, 9), (-4.35, 1.25, .40, 3.14, 10), (0, 1.25, .40, 3.15, 10), (4.35, 1.25, .40, 3.14, 10), (4.60, 1.225, .42, 3.12, 9), (4.71, 1.15, .46, 3.06, 8), (4.74, 1.05, .52, 2.98, 7)], 1 if f.low else 2)
+    turns = [i / (3 if f.low else 6) * PI / 2 for i in range(4 if f.low else 7)]
+    end = [(4.74 - .2 * (1 - math.cos(a)), .2 * (1 - math.sin(a))) for a in turns]  # A round edge: how far along, and how much smaller
+    rows = [(z, 1.25 - less, .40 + less * .5, 3.15 - less, 9) for z, less in [(-z, less) for z, less in end] + [(0, 0)] + end[::-1]]
     bm = bmesh.new()
     sides, rings = 24 if f.low else 48, []
     for at, half, y0, y1, e in rows:
@@ -521,7 +544,7 @@ def bus(f):
     f.pair(lambda s: f.box(s * .86, 1.02, -4.735, .42, .24, .05, 'black', r=.04))
     f.pair(lambda s: lamp(f, s * .95, 1.02, -4.765, .085, depth=.03))
     f.pair(lambda s: lamp(f, s * .75, 1.02, -4.765, .07, depth=.03))
-    f.pair(lambda s: f.box(s * 1.10, 1.25, -4.70, .12, .07, .06, 'amber', r=.02))
+    f.pair(lambda s: f.blinker(s, 'box', .93, 1.25, -4.735, .22, .07, .04, r=.015))
     f.hull([(-4.86, 1.02, .46, .68, 6), (-4.83, 1.17, .42, .72, 7), (-4.70, 1.25, .40, .74, 8), (-4.45, 1.265, .40, .74, 8)], 'black', sides=36)
     f.hull([(4.45, 1.265, .40, .74, 8), (4.70, 1.25, .40, .74, 8), (4.83, 1.17, .42, .72, 7), (4.86, 1.02, .46, .68, 6)], 'black', sides=36)
     f.pair(lambda s: f.pipe([(s * 1.16, 2.86, -4.66), (s * 1.34, 2.84, -4.92), (s * 1.42, 2.62, -4.96)], .017, 'black', sides=8))
@@ -532,7 +555,8 @@ def bus(f):
     # Sides and roof.
     f.pair(lambda s: f.box(s * 1.252, .80, .25, .02, .035, 3.9, 'steel', r=.006, little=True))
     f.pair(lambda s: [f.box(s * 1.252, .62, z, .012, .30, .008, 'under', r=.002, little=True) for z in (-1.9, -.7, .5, 1.7, 3.8)])
-    f.pair(lambda s: [f.ball(s * 1.255, 1.02, z, .02, .06, .1, 'amber', little=True) for z in (-2.05, 1.6, 3.9)])
+    f.pair(lambda s: [f.ball(s * 1.255, 1.02, z, .02, .06, .1, 'amber', little=True) for z in (1.6, 3.9)])
+    f.pair(lambda s: f.blinker(s, 'ball', 1.255, 1.02, -2.05, .03, .08, .13))
     f.box(0, 3.2, 1.6, 1.4, .18, 2.2, 'cream', r=.07, seg=3)
     f.box(0, 3.17, -2.2, .8, .08, .8, 'cream', r=.03)
     for i in range(5):
@@ -540,8 +564,9 @@ def bus(f):
     # Back.
     f.pair(lambda s: f.box(s * 1.0, 1.18, 4.74, .2, .52, .05, 'black', r=.03))
     f.pair(lambda s: f.box(s * 1.0, 1.31, 4.758, .15, .2, .035, 'redlens', r=.02))
-    f.pair(lambda s: f.box(s * 1.0, 1.08, 4.758, .15, .14, .035, 'amber', r=.02))
+    f.pair(lambda s: f.blinker(s, 'box', 1.0, 1.115, 4.758, .15, .11, .035, r=.02))
     f.pair(lambda s: f.box(s * 1.0, 1.31, 4.764, .144, .194, .032, 'stop', r=.02, group='brake'))
+    f.pair(lambda s: f.reverse_lamp(s * 1.0, .985, 4.758, .15, .08, .035))
     for i in range(7):
         f.box(0, .90 + i * .055, 4.745, 1.3, .022, .03, 'under', r=.006, little=True)
     f.plate('KA 00 NB 0080', .57, 4.868, True, True, .5, .12)
@@ -565,7 +590,7 @@ def main():
         for version in ('near', 'far', 'tiny'):
             f = Forge(version)
             globals()[name](f)
-            made = f.finish({'wheel': PLACES[name]})
+            made = f.finish({'wheel': PLACES[name], 'crank': (0, .30, .075)})
             total = 0
             for group, (keep, seen, index) in made.items():
                 kind = keep[:, 6]

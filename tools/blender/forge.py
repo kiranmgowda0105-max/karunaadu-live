@@ -19,12 +19,13 @@ LOOKS = {
     'leather': (0x6b2a25, .58, .0), 'seam': (0x3e1714, .8, .0), 'saddle': (0x201d1e, .6, .0), 'tan': (0x8a5430, .6, .0), 'tint': (0x16222b, .07, .35), 'mirror': (0xb9c8d4, .05, .9),
     'under': (0x101113, .95, .0), 'crate': (0x3f7fae, .6, .0), 'wood': (0xa9743f, .8, .0), 'plate': (0xf4f2ea, .5, .0), 'plateyellow': (0xf4c21f, .5, .0), 'ink': (0x15151a, .7, .0),
     'glass': (0x9fc0cc, .05, .2), 'lens': (0xf3efe2, .08, .1), 'amber': (0xf08a1c, .15, .0), 'redlens': (0x9c1712, .15, .0), 'reflector': (0xc8281c, .25, .0),
-    'lamp': (0xfff2cc, .3, .0), 'stop': (0xff2a18, .3, .0), 'digits': (0xff5a2a, .3, .0), 'greenlamp': (0x7dffb0, .3, .0),
+    'lamp': (0xfff2cc, .3, .0), 'stop': (0xff2a18, .3, .0), 'digits': (0xff5a2a, .3, .0), 'greenlamp': (0x7dffb0, .3, .0), 'blink': (0xffa21e, .3, .0),
     'tomato': (0xc8372a, .4, .0), 'orange': (0xe47a26, .5, .0), 'lime': (0x6fa03e, .5, .0), 'onion': (0x9a4a68, .5, .0), 'bus seat': (0x2f6f8f, .7, .0),
 }
 NAMES = list(LOOKS)
 SHINES = ('lamp', 'digits', 'greenlamp')  # These give light
-FLAT = ('glass', 'head', 'forkhead', 'brake')  # No shade is measured on these
+MOVABLE = ('head', 'left', 'right')  # Lamps that turn with the fork when they are on it
+FLAT = ('glass', 'brake', 'reverse', *MOVABLE, *('fork' + name for name in MOVABLE))  # No shade is measured on these
 
 
 def G(p):
@@ -60,8 +61,8 @@ class Forge:
 
     # ---- turning a shape into finished triangles ----
     def put(self, bm, mat, bevel=0, seg=2, cuts=(), sharp=38, thick=0, group=None, clean=True):
-        if group == 'head' and self.to == 'fork':
-            group = 'forkhead'
+        if group in MOVABLE and self.to == 'fork':
+            group = 'fork' + group
         """mat is a name, or a function that chooses one from the middle of a face."""
         if clean:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -223,6 +224,35 @@ class Forge:
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         return (half * math.copysign(abs(c) ** (2 / square), c) + out * c, at, (low + high) / 2 + (high - low) / 2 * math.copysign(abs(s) ** (2 / square), s) + out * s)
 
+    def patch(self, stations, outline, mat, look='front', out=.006, steps=4, little=False, **k):
+        """A thin piece that follows the skin of a hull made along 'z', such as a lamp or a badge.
+        The outline is seen from the 'front' or 'back' as (x, y), or from the 'left' or 'right' side as (z, y)."""
+        if little and self.low:
+            return
+        rows = np.array(curve(stations, 1 if self.low else steps))
+        rows = np.column_stack([np.interp(np.linspace(0, 1, 1200), (rows[:, 0] - rows[0, 0]) / (rows[-1, 0] - rows[0, 0]), rows[:, i]) for i in range(5)])
+        at, half, low, high, square = rows.T
+        middle, tall = (low + high) / 2, (high - low) / 2
+
+        def skin(a, b, out):
+            if look in ('front', 'back'):
+                inside = np.nonzero(np.abs(a / half) ** square + np.abs((b - middle) / tall) ** square <= 1)[0]
+                assert len(inside), ('This point is beside the hull', a, b)
+                return (a, b, at[inside[0]] - out) if look == 'front' else (a, b, at[inside[-1]] + out)
+            i = int(np.argmin(np.abs(at - a)))
+            x = half[i] * max(0, 1 - abs((b - middle[i]) / tall[i]) ** square[i]) ** (1 / square[i]) + out
+            return (x if look == 'right' else -x, b, a)
+
+        outline = np.array(outline, float)
+        centre = outline.mean(axis=0)
+        bm = bmesh.new()
+        rings = [[bm.verts.new(G(skin(*(centre + (p - centre) * t), o))) for p in outline] for t, o in ((.02, out), (.35, out), (.7, out), (.94, out), (1, out - .003), (1.01, -.03))]
+        for one, two in zip(rings, rings[1:]):
+            for i in range(len(one)):
+                bm.faces.new((one[i], one[(i + 1) % len(one)], two[(i + 1) % len(one)], two[i]))
+        bm.faces.new(rings[0])
+        self.put(bm, mat, sharp=60, **k)
+
     def side(self, outline, x0, x1, mat, r=.02, smooth=0, **k):
         """An outline of (z, y) points seen from the side, as thick as x0 to x1."""
         if smooth and not self.low:
@@ -345,6 +375,17 @@ class Forge:
             for i in range(bolts):
                 a = (i + .5) * math.tau / bolts
                 self.rod((h * .5, math.cos(a) * rim * .36, math.sin(a) * rim * .36), (h * .68, math.cos(a) * rim * .36, math.sin(a) * rim * .36), rim * .035, 'iron', sides=6, little=True)
+
+    def blinker(self, s, shape, x, y, z, w, h, d, **k):
+        """An indicator, and the bright version that is only shown while it blinks. s is -1 for left and 1 for right."""
+        make = getattr(self, shape)
+        make(s * x, y, z, w, h, d, 'amber', **k)
+        more = 1.16 if shape == 'ball' else 1.05
+        make(s * x, y, z, w * more + .003, h * more + .003, d * more + .003, 'blink', group='left' if s < 0 else 'right', **k)
+
+    def reverse_lamp(self, x, y, z, w, h, d):
+        self.box(x, y, z, w, h, d, 'lens', r=.01)
+        self.box(x, y, z, w * .94, h * .92, d + .008, 'lamp', r=.01, group='reverse')
 
     # ---- finishing ----
     def finish(self, moving, rays=22, reach=.9):

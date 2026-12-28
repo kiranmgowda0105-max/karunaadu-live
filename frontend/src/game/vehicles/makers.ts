@@ -25,7 +25,7 @@ type Plan = {
   front: number
   back: number
   /** Top of the seat, and how far back it is. Cars and vans have dark windows, so nobody is seen. */
-  seat?: { x?: number; y: number; z: number; helmet?: boolean; feet?: Feet }
+  seat?: { x?: number; y: number; z: number; helmet?: boolean; feet?: Feet; pedals?: boolean }
   /** The slanted axis that the handlebar and front wheel turn around: a point on it, and how far it leans back. */
   bar?: { y: number; z: number; lean: number }
   glass?: boolean
@@ -35,7 +35,7 @@ const PLANS: Record<VehicleKind, Plan> = {
   auto: { wheel: 0.25, front: 0, back: 0.58, seat: { y: 0.78, z: -0.12, feet: [[-0.13, -0.4, -0.38], [0.13, -0.4, -0.38]] }, bar: { y: 0.25, z: -1.12, lean: 0.49 }, glass: true },
   scooter: { wheel: 0.24, front: 0, back: 0, seat: { y: 0.86, z: 0.18, helmet: true, feet: [[-0.11, -0.465, -0.36], [0.11, -0.465, -0.32]] }, bar: { y: 0.24, z: -0.64, lean: 0.256 } },
   bike: { wheel: 0.3, front: 0, back: 0, seat: { y: 0.84, z: 0.2, helmet: true, feet: [[-0.175, -0.56, -0.13], [0.175, -0.56, -0.13]] }, bar: { y: 0.3, z: -0.7, lean: 0.38 } },
-  cycle: { wheel: 0.33, front: 0, back: 0, seat: { y: 0.86, z: 0.2, feet: [[-0.13, -0.45, 0.06], [0.13, -0.65, -0.19]] }, bar: { y: 0.33, z: -0.55, lean: 0.207 } },
+  cycle: { wheel: 0.33, front: 0, back: 0, seat: { y: 0.86, z: 0.2, pedals: true }, bar: { y: 0.33, z: -0.55, lean: 0.207 } },
   car: { wheel: 0.29, front: 0.7, back: 0.7 },
   van: { wheel: 0.31, front: 0.64, back: 0.66 },
   bus: { wheel: 0.48, front: 1.08, back: 1.08, seat: { x: 0.65, y: 1.35, z: -3.6 }, glass: true },
@@ -45,8 +45,12 @@ const PLANS: Record<VehicleKind, Plan> = {
 export const ON_STAND = 0.09
 export const onTwoWheels = (kind: VehicleKind) => PLANS[kind].back === 0
 
-const BRAKE_LIGHT = new THREE.MeshBasicMaterial({ color: 0xff2a18 })
-BRAKE_LIGHT.userData.shared = true
+const light = (color: number) => {
+  const material = new THREE.MeshBasicMaterial({ color })
+  material.userData.shared = true
+  return material
+}
+const [BRAKE_LIGHT, AMBER_LIGHT, WHITE_LIGHT] = [0xff2a18, 0xffa21e, 0xfffaf0].map(light)
 
 /** One wheel in the middle, or a left and a right one. */
 const wheelsAt = (half: number): Piece[] => (half ? [-half, half] : [0]).map((x) => ({ part: 'wheel', x, left: x < 0 }))
@@ -63,11 +67,9 @@ export function makeVehicle(kind: VehicleKind, { paint = 0, look = PLAYER_LOOKS[
   tilt.add(body)
 
   const { seat, bar } = plan
-  const rider = seat ? seatedPerson(seat.y, seat.z, look, { helmet: seat.helmet, feet: seat.feet, simple }) : new THREE.Group()
+  const rider = seat ? seatedPerson(seat.y, seat.z, look, { helmet: seat.helmet, feet: seat.feet, pedals: seat.pedals, simple }) : new THREE.Group()
   rider.position.x = seat?.x ?? 0
-  const brake = simplePart(kind, 'brake', BRAKE_LIGHT)
-  brake.visible = false
-  body.add(drawn(kind, [...bodyPieces(kind, paint), ...(simple && bar ? ['fork', 'forkhead'] : [])], color), brake, rider)
+  body.add(drawn(kind, [...bodyPieces(kind, paint), ...(simple && bar ? ['fork', 'forkhead'] : [])], color), rider)
   if (plan.glass) body.add(simplePart(kind, 'glass', GLASS))
   if (kind === 'bus') {
     const sign = makeSign('ನಗರ ಬಸ್', 'City Bus', 1.86, 0.3, '#14161a', '#ffc24d')
@@ -76,11 +78,26 @@ export function makeVehicle(kind: VehicleKind, { paint = 0, look = PLAYER_LOOKS[
     body.add(sign)
   }
 
+  // Lamps that are only shown while they are on.
+  const lamp = (piece: string, material: THREE.Material, into: THREE.Object3D = body) => {
+    const thing = simplePart(kind, piece, material)
+    thing.visible = false
+    into.add(thing)
+    return thing
+  }
+  const brake = lamp('brake', BRAKE_LIGHT)
+  const [left, right] = kind === 'cycle' ? [[], []] : [[lamp('left', AMBER_LIGHT)], [lamp('right', AMBER_LIGHT)]]
+  const reverse = bar && plan.back === 0 ? null : lamp('reverse', WHITE_LIGHT)
+
+  const crank = kind === 'cycle' ? drawn(kind, ['crank'], color) : null
+  if (crank) body.add(crank)
+  crank?.position.set(0, 0.3, 0.075)
+
   // Bikes stand on it while nobody rides them.
   const stand = !simple && onTwoWheels(kind) ? simplePart(kind, 'stand', skinOf(color)) : null
   if (stand) tilt.add(stand)
 
-  const model: VehicleModel = { root, tilt, body, rider, brake, stand, wheels: [], front: [], wheelRadius: plan.wheel }
+  const model: VehicleModel = { root, tilt, body, rider, brake, left, right, reverse, crank, stand, wheels: [], front: [], wheelRadius: plan.wheel }
   /** Wheels on one axle that roll together. */
   const axle = (into: THREE.Object3D, pieces: Piece[], x: number, z: number) => {
     const holder = new THREE.Group()
@@ -92,7 +109,7 @@ export function makeVehicle(kind: VehicleKind, { paint = 0, look = PLAYER_LOOKS[
   }
 
   axle(tilt, wheelsAt(plan.back), 0, back)
-  if (simple) axle(tilt, wheelsAt(plan.front), 0, front)
+  if (simple && bar) axle(tilt, wheelsAt(0), 0, front)
   else if (bar) {
     // The handlebar, fork and front wheel turn together around the slanted axis.
     const axis = new THREE.Group()
@@ -104,6 +121,10 @@ export function makeVehicle(kind: VehicleKind, { paint = 0, look = PLAYER_LOOKS[
     straight.position.set(0, -bar.y, -bar.z).applyAxisAngle(new THREE.Vector3(1, 0, 0), -bar.lean)
     tilt.add(axis.add(turning.add(straight)))
     straight.add(drawn(kind, ['fork', 'forkhead'], color))
+    if (kind === 'bike') {
+      left.push(lamp('forkleft', AMBER_LIGHT, straight))
+      right.push(lamp('forkright', AMBER_LIGHT, straight))
+    }
     axle(straight, wheelsAt(0), 0, front)
     model.front.push(turning)
   } else {
