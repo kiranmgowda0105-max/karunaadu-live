@@ -4,6 +4,11 @@ import type { VehicleKind } from './driving.ts'
 const ENGINES: Record<VehicleKind, { idle: number; top: number; throb: number; loud: number; horn: number[] }> = {
   auto: { idle: 46, top: 128, throb: 11, loud: 0.12, horn: [410, 518] },
   scooter: { idle: 62, top: 190, throb: 15, loud: 0.075, horn: [620, 740] },
+  bike: { idle: 38, top: 165, throb: 9, loud: 0.11, horn: [560, 690] },
+  /** No engine, and a bell for a horn. */
+  cycle: { idle: 20, top: 20, throb: 1, loud: 0, horn: [2100, 2650] },
+  car: { idle: 34, top: 118, throb: 18, loud: 0.07, horn: [392, 494] },
+  van: { idle: 32, top: 96, throb: 10, loud: 0.13, horn: [330, 415] },
   bus: { idle: 28, top: 74, throb: 7, loud: 0.17, horn: [236, 298] },
 }
 
@@ -75,7 +80,7 @@ export class Sound {
     if (!this.audio) return
     const now = this.audio.currentTime
     const { idle, top, throb, loud } = ENGINES[kind]
-    // The pitch climbs, drops back at each gear change, then climbs again.
+    // The pitch climbs, drops back at each gear change, then climbs again. A scooter has no gears.
     const gear = kind === 'scooter' ? speedShare : (speedShare * 3) % 1
     const share = kind === 'scooter' ? speedShare : speedShare * 0.55 + gear * 0.35
     const pitch = idle + (top - idle) * Math.min(1, share + pedal * 0.08)
@@ -88,6 +93,7 @@ export class Sound {
 
   horn(kind: VehicleKind) {
     if (!this.audio) return
+    if (kind === 'cycle') return [0, 0.16].forEach((later) => ENGINES.cycle.horn.forEach((pitch) => this.note('sine', pitch, pitch, 0.05, 0.35, later)))
     const now = this.audio.currentTime
     const volume = this.audio.createGain()
     volume.gain.setValueAtTime(0, now)

@@ -23,6 +23,10 @@ export type VehicleSpec = {
 export const VEHICLES = {
   auto: { topSpeed: 13.9, enginePush: 3, brakePush: 7, weight: 0.6, turnRadius: 5, halfWidth: 0.8, height: 1.9, bumpers: [0.8, -0.7] },
   scooter: { topSpeed: 19.4, enginePush: 1.35, brakePush: 2.6, weight: 0.2, turnRadius: 4, halfWidth: 0.45, height: 1.7, bumpers: [0.6, -0.5] },
+  bike: { topSpeed: 25, enginePush: 1.9, brakePush: 3, weight: 0.24, turnRadius: 4.6, halfWidth: 0.42, height: 1.7, bumpers: [0.65, -0.55] },
+  cycle: { topSpeed: 6.4, enginePush: 0.17, brakePush: 0.45, weight: 0.09, turnRadius: 3, halfWidth: 0.32, height: 1.75, bumpers: [0.55, -0.5] },
+  car: { topSpeed: 22, enginePush: 4.2, brakePush: 9.5, weight: 1, turnRadius: 5.4, halfWidth: 0.84, height: 1.5, bumpers: [1.05, 0, -1] },
+  van: { topSpeed: 17, enginePush: 4.6, brakePush: 11, weight: 1.7, turnRadius: 6.2, halfWidth: 0.86, height: 1.95, bumpers: [1.25, 0, -1.2] },
   bus: { topSpeed: 15.3, enginePush: 26, brakePush: 60, weight: 10, turnRadius: 7.5, halfWidth: 1.35, height: 3.1, bumpers: [3.6, 1.8, 0, -1.8, -3.6] },
 } satisfies Record<string, VehicleSpec>
 

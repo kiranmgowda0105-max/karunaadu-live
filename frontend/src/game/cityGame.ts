@@ -10,7 +10,7 @@ import { MissionStage, type MissionInfo, type MissionStatus } from './fun/missio
 import { Ride, type RideStatus } from './fun/ride.ts'
 import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
 import { StreetVoices } from './fun/streetVoices.ts'
-import { Garage, placeToStepOut } from './garage.ts'
+import { claimOf, Garage, placeToStepOut, waitingVehicles, type Claim } from './garage.ts'
 import { Animals } from './people/animals.ts'
 import { Crowd, type Member } from './people/crowd.ts'
 import { PLAYER_LOOKS } from './people/looks.ts'
@@ -20,6 +20,7 @@ import { round, tidyAngle, type PlayerState } from './playerState.ts'
 import { QUALITY, type Quality, type QualitySettings } from './quality.ts'
 import type { Thing } from './route.ts'
 import { Sound } from './sound.ts'
+import { Takeover } from './takeover.ts'
 import { Traffic } from './traffic.ts'
 import { SignalPosts } from './street/signalPosts.ts'
 import type { Vehicle } from './vehicles/index.ts'
@@ -29,6 +30,7 @@ import { City } from './world/index.ts'
 import { nearestRoad, type OnRoad } from './world/network.ts'
 import { ShapesView } from './world/shapesView.ts'
 import { AREAS, areaAt, FOOTPATH, groundHeight, KERB, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
+import type { SharedVehicle } from '../live/messages.ts'
 import type { Roster } from '../live/roster.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
 import { Overhead, type Guest } from '../live/overhead.ts'
@@ -39,14 +41,15 @@ const CAMERA = { climb: 0.3, tall: 0.3, feet: 0.2 }
 type Spot = Place & { y: number }
 const SUNLIGHT = 4
 const EXPOSURE = 0.82
-// India drives on the left. This looks up the main road towards the landmark.
+/** The main road towards the landmark. The game starts on the footpath next to it. */
 const START: Place = AREAS[0].arrive
-/** Parked at the kerb, this many metres behind the start. */
-const behind = (metres: number, side: number) =>
-  stopOnRoad(START.x + Math.sin(START.heading) * metres, START.z + Math.cos(START.heading) * metres, START.heading, side)
 const VIEWS: Record<VehicleKind, View> = {
   auto: { back: 6.4, up: 3, lookUp: 1.3 },
   scooter: { back: 5.2, up: 2.5, lookUp: 1.2 },
+  bike: { back: 5.4, up: 2.4, lookUp: 1.2 },
+  cycle: { back: 4.8, up: 2.4, lookUp: 1.3 },
+  car: { back: 6.8, up: 2.9, lookUp: 1.1 },
+  van: { back: 7.6, up: 3.4, lookUp: 1.5 },
   bus: { back: 13.5, up: 6, lookUp: 2.4 },
 }
 
@@ -64,9 +67,21 @@ const WET = new THREE.Color(0x8f969c)
 export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
 type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
-export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Spot[] }
+export type Saved = { driving: string | null; walker: Walker; vehicles: Claim[] }
 /** What the page needs to know to show the right buttons. */
 export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null; mission: MissionStatus | null }
+
+/** How the game tells the page something. */
+export type Page = {
+  onSpeed: (kmh: number) => void
+  onStatus: (status: Status) => void
+  onAsk: (id: string) => void
+  /** Even the lightest city is too slow here, or the graphics stopped working. */
+  onTrouble: (trouble: 'slow' | 'broken') => void
+  /** Asks the server for a vehicle. */
+  onTake: (claim: Claim) => Promise<boolean>
+  onPark: (claim: Claim) => void
+}
 
 /** An even 30 pictures a second looks smoother than anything that jumps between 60 and 25. */
 const STEADY_GAP = 26
@@ -102,18 +117,14 @@ export class CityGame {
   private readonly obstacles: ObstacleGrid
   private height = 0
   private readonly container: HTMLElement
-  private readonly onSpeed: (kmh: number) => void
-  private readonly onStatus: (status: Status) => void
+  private readonly page: Page
   private lastStatus = ''
   private readonly resizeWatcher: ResizeObserver
-  private readonly garage = new Garage([
-    { kind: 'auto', ...START },
-    { kind: 'scooter', ...behind(9, 0.82) },
-    { kind: 'bus', ...behind(22, 0.62) },
-  ])
-  /** The vehicle being driven, or the last one used. */
-  private vehicle = this.garage.find('auto')
-  private mode: Status['mode'] = 'driving'
+  private readonly garage: Garage
+  private readonly takeover: Takeover
+  /** The vehicle being driven, or null when walking. */
+  private vehicle: Vehicle | null = null
+  private lastKind: VehicleKind = 'auto'
   private person = new Person()
   private character = 0
   private readonly walker: Walker = { x: 0, y: 0, z: 0, heading: 0, speed: 0, fall: 0 }
@@ -123,7 +134,6 @@ export class CityGame {
   private talking = false
   private sharpness: number
   private slowness = 0
-  private readonly onTrouble: (trouble: 'slow' | 'broken') => void
   /** How many times the game has made itself lighter. */
   private relief = 0
   private shadowEvery: number
@@ -132,17 +142,12 @@ export class CityGame {
   /** Milliseconds between pictures, at least. A 120 Hz screen gets 60, which saves a lot of battery. */
   private gap = 10
 
-  constructor(
-    container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster,
-    onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
-    /** Even the lightest city is too slow here, or the graphics stopped working. */
-    onTrouble: (trouble: 'slow' | 'broken') => void,
-  ) {
-    this.onTrouble = onTrouble
+  constructor(container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster, page: Page) {
+    this.page = page
     setPictureShare(quality === 'high' ? 1 : 0.5)
     this.roster = roster
     this.others = new OtherPlayers(roster)
-    this.overhead = new Overhead(roster, (id) => this.pressTag(id, onAsk))
+    this.overhead = new Overhead(roster, (id) => this.pressTag(id, page.onAsk))
     this.quality = QUALITY[quality]
     this.city = new City(quality === 'high')
     this.traffic = new Traffic(this.quality.traffic)
@@ -152,13 +157,15 @@ export class CityGame {
     this.voices = new StreetVoices(this.crowd, this.sound)
     this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
     this.mission = new MissionStage(this.crowd, this.city)
-    this.garage.find('auto').model.body.add(this.passenger)
+    this.garage = new Garage(saved?.vehicles ?? waitingVehicles())
+    this.takeover = new Takeover({
+      traffic: this.traffic, garage: this.garage, crowd: this.crowd, voices: this.voices, city: this.city,
+      solidsNear: (x, z, except) => this.solidsNear(x, z, except), ask: page.onTake, giveBack: page.onPark,
+    })
     this.container = container
-    this.onSpeed = onSpeed
-    this.onStatus = onStatus
     this.renderer = new THREE.WebGLRenderer({ antialias: quality === 'high', powerPreference: 'high-performance' })
     this.renderer.domElement.addEventListener('webglcontextlost', () => {
-      if (!this.closed) onTrouble('broken')
+      if (!this.closed) page.onTrouble('broken')
     })
     this.sharpness = Math.min(devicePixelRatio, this.quality.pixelRatio)
     this.renderer.setPixelRatio(this.sharpness)
@@ -173,17 +180,16 @@ export class CityGame {
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.2, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon, this.mission.group)
+    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.garage.group, this.ride.beacon, this.mission.group)
     this.obstacles = this.city.obstacles
     this.follow.snap(START.heading)
     if (saved) this.restore(saved)
-    this.city.load(this.place.x, this.place.z, 0)
-    for (const { car, model } of this.garage.vehicles) {
-      car.y = this.floorAt(car.x, car.z, 0.2)
-      model.root.position.set(car.x, car.y, car.z)
-      model.root.rotation.y = car.heading
-      this.scene.add(model.root)
+    else {
+      this.city.load(START.x, START.z, 0)
+      Object.assign(this.walker, this.footpathBy(START))
+      this.before = this.spot
     }
+    this.city.load(this.place.x, this.place.z, 0)
     this.scene.add(this.person.root)
     this.showRiders()
 
@@ -205,48 +211,72 @@ export class CityGame {
     })
   }
 
-  /** Swaps places with another of your vehicles, so it arrives where you are. */
-  setVehicle(kind: VehicleKind) {
-    const next = this.garage.find(kind)
-    if (this.mode !== 'driving' || next === this.vehicle) return
-    const here = placeOf(this.vehicle)
-    this.vehicle.moveTo(placeOf(next))
-    next.moveTo(here)
-    this.vehicle = next
-    this.before = here
+  private get mode(): Status['mode'] {
+    return this.vehicle ? 'driving' : 'walking'
+  }
+
+  /** The F key: get out if driving, or get into the closest vehicle. */
+  switchMode() {
+    if (this.vehicle) this.getOut()
+    else this.takeover.start(this.walker.x, this.walker.z)
+  }
+
+  private getIn(vehicle: Vehicle) {
+    this.vehicle = vehicle
+    this.lastKind = vehicle.kind
+    this.endLesson()
+    setRider(vehicle.model.rider, PLAYER_LOOKS[this.character % PLAYER_LOOKS.length].look)
+    if (vehicle.kind === 'auto') vehicle.model.body.add(this.passenger)
+    this.before = placeOf(vehicle)
     this.showRiders()
   }
 
-  /** The F key: get out if driving, get in if a vehicle is close. */
-  switchMode() {
-    if (this.mode === 'driving') {
-      const { car } = this.vehicle
-      if (Math.abs(car.speed) > GET_OUT_SPEED) return
-      const spot = placeToStepOut(this.vehicle, this.solidsNear(car.x, car.z, this.vehicle), groundHeight)
-      if (!spot) return
-      this.vehicle.moveTo(placeOf(this.vehicle)) // Stops it completely.
-      Object.assign(this.walker, spot, { heading: car.heading, speed: 0, fall: 0 })
-      this.mode = 'walking'
-      this.before = placeOf({ car: this.walker })
-    } else {
-      const vehicle = this.garage.within(this.walker.x, this.walker.z)
-      if (!vehicle) return
-      this.vehicle = vehicle
-      this.mode = 'driving'
-      this.before = placeOf(vehicle)
-    }
+  /** The vehicle stays where it is, for anyone to take. force is for when someone else has it now. */
+  getOut(force = false) {
+    const { vehicle } = this
+    if (!vehicle) return
+    const { car } = vehicle
+    if (!force && Math.abs(car.speed) > GET_OUT_SPEED) return
+    const spot = placeToStepOut(vehicle, this.solidsNear(car.x, car.z, vehicle), groundHeight)
+    if (!spot && !force) return
+    vehicle.moveTo(placeOf(vehicle)) // Stops it completely.
+    vehicle.model.rider.visible = false
+    Object.assign(this.walker, spot ?? { x: car.x, y: car.y, z: car.z }, { heading: car.heading, speed: 0, fall: 0 })
+    this.vehicle = null
+    this.before = placeOf({ car: this.walker })
     this.showRiders()
+    if (!force) this.page.onPark(claimOf(vehicle))
   }
+
+  /** The vehicle being driven, for the server. */
+  get driving(): Claim | null {
+    return this.vehicle && claimOf(this.vehicle)
+  }
+
+  /** Puts vehicles where the server says they are, after other players used them. */
+  private syncVehicles() {
+    const { vehicles, goneVehicles, me } = this.roster
+    for (const id of goneVehicles.splice(0)) if (this.vehicle?.id !== id) this.garage.remove(id)
+    for (const [id, shared] of vehicles) {
+      if (this.seen.get(id) === shared) continue
+      this.seen.set(id, shared)
+      if (shared.driver === me || this.vehicle?.id === id) continue
+      this.city.takeParked(id)
+      const here = this.garage.find(id)?.car
+      if (shared.driver) this.garage.remove(id)
+      else if (!here || Math.hypot(here.x - shared.x, here.z - shared.z) > 0.3) this.garage.put(shared)
+    }
+  }
+  private readonly seen = new Map<string, SharedVehicle>()
 
   /** A fresh copy of the player's state. Multiplayer can read this about 10 times a second. */
   get player(): PlayerState {
-    const driving = this.mode === 'driving'
-    const { x, z, heading, speed } = driving ? this.vehicle.car : this.walker
+    const { x, z, heading, speed } = this.vehicle?.car ?? this.walker
     return {
       x: round(x), y: round(this.height), z: round(z),
       heading: round(tidyAngle(heading)),
       mode: this.mode,
-      vehicle: driving ? this.vehicle.kind : null,
+      vehicle: this.vehicle?.kind ?? null,
       speed: round(speed),
       area: areaAt(x, z).id,
     }
@@ -258,31 +288,42 @@ export class CityGame {
   }
 
   private get spot(): Spot {
-    return placeOf(this.mode === 'driving' ? this.vehicle : { car: this.walker })
+    return placeOf(this.vehicle ?? { car: this.walker })
   }
 
   jumpTo(id: AreaId) {
-    this.teleport(AREAS.find((area) => area.id === id)!.arrive)
+    this.goTo(AREAS.find((area) => area.id === id)!.arrive)
   }
 
   backToStart() {
-    this.teleport(START)
+    this.goTo(START)
   }
 
-  /** People who enter start side by side, close enough to talk: everyone takes the first free place. */
-  lineUp() {
-    const { x, z } = this.place
-    if (this.mode !== 'driving' || Math.hypot(x - START.x, z - START.z) > 1) return
-    const now = performance.now()
-    const others = [...this.roster.players.values()].map(({ track }) => track.at(now))
-    for (let slot = 0; slot < 12; slot++) {
-      const ahead = Math.floor(slot / 2) * 12 + (slot % 2) * 5.5
-      const across = slot % 2 ? -1.7 : 1.7
-      const { x: sx, z: sz, heading } = stopOnRoad(START.x - Math.sin(START.heading) * ahead, START.z - Math.cos(START.heading) * ahead, START.heading)
-      const place = { x: sx - Math.cos(heading) * across, z: sz + Math.sin(heading) * across, heading }
-      if (others.some((other) => Math.hypot(other.x - place.x, other.z - place.z) < 3)) continue
-      return this.teleport(place)
+  /** Vehicles arrive on the road, people on the footpath next to it. */
+  private goTo(place: Place) {
+    this.city.load(place.x, place.z, 0)
+    this.teleport(this.vehicle ? place : this.footpathBy(place))
+  }
+
+  /** The closest free spot on the footpath beside a road. taken is where others stand. */
+  private footpathBy(place: Place, taken: { x: number; z: number }[] = []): Place {
+    for (let i = 0; i < 30; i++) {
+      const along = Math.ceil(i / 2) * 1.3 * (i % 2 ? 1 : -1)
+      const [x, z] = [place.x - Math.sin(place.heading) * along, place.z - Math.cos(place.heading) * along]
+      const road = nearestRoad(x, z)
+      if (!road) continue
+      const spot = { ...sideOf(road, x, z), heading: place.heading }
+      if (groundHeight(spot.x, spot.z) < KERB || taken.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < 1.1)) continue
+      if (!this.obstacles.near(spot.x, spot.z).some((o) => inTheWay(o, KERB, PERSON) && overlap(spot.x, spot.z, BODY_RADIUS + 0.15, o))) return spot
     }
+    return place
+  }
+
+  /** People who enter start side by side on the footpath, close enough to talk. */
+  lineUp() {
+    if (this.vehicle || Math.hypot(this.walker.x - START.x, this.walker.z - START.z) > 25) return
+    const now = performance.now()
+    this.teleport(this.footpathBy(START, [...this.roster.players.values()].map(({ track }) => track.at(now))))
   }
 
   /** Moves the player, and the vehicle if they are in one. */
@@ -290,10 +331,11 @@ export class CityGame {
     this.voices.stop()
     this.events.stop()
     this.ride.cancel()
+    this.takeover.cancel()
     this.endLesson()
     this.city.load(place.x, place.z, 0)
     const spot: Spot = { x: place.x, y: this.floorAt(place.x, place.z, 0.2), z: place.z, heading: place.heading }
-    if (this.mode === 'driving') this.vehicle.moveTo(spot)
+    if (this.vehicle) this.vehicle.moveTo(spot)
     else Object.assign(this.walker, spot, { speed: 0, fall: 0 })
     this.before = spot
     this.height = spot.y
@@ -307,7 +349,7 @@ export class CityGame {
     if (look === this.character) return
     this.character = look
     this.scene.remove(this.person.root)
-    for (const { model } of this.garage.vehicles) setRider(model.rider, PLAYER_LOOKS[look % PLAYER_LOOKS.length].look)
+    if (this.vehicle) setRider(this.vehicle.model.rider, PLAYER_LOOKS[look % PLAYER_LOOKS.length].look)
     this.person = new Person(look)
     this.scene.add(this.person.root)
     this.showRiders()
@@ -465,20 +507,21 @@ export class CityGame {
   }
 
   horn() {
-    if (this.mode !== 'driving') return
+    if (!this.vehicle) return
     this.sound.horn(this.vehicle.kind)
     this.events.honk(this.vehicle.car.x, this.vehicle.car.z)
   }
 
   save(): Saved {
-    return { mode: this.mode, vehicle: this.vehicle.kind, walker: { ...this.walker }, places: this.garage.vehicles.map(placeOf) }
+    this.takeover.cancel()
+    return { driving: this.vehicle?.id ?? null, walker: { ...this.walker }, vehicles: this.garage.claims() }
   }
 
-  private restore(saved: Saved) {
-    this.garage.vehicles.forEach((vehicle, i) => vehicle.moveTo(saved.places[i]))
-    this.vehicle = this.garage.find(saved.vehicle)
-    this.mode = saved.mode
-    Object.assign(this.walker, saved.walker)
+  private restore({ driving, walker, vehicles }: Saved) {
+    Object.assign(this.walker, walker)
+    for (const { id } of vehicles) this.city.takeParked(id)
+    const mine = vehicles.find(({ id }) => id === driving)
+    if (mine) this.getIn(this.garage.build(mine, groundHeight(mine.x, mine.z)))
     this.before = this.spot
     this.follow.snap(this.before.heading)
   }
@@ -532,7 +575,7 @@ export class CityGame {
     } else if (this.sharpness > 0.7) this.setSharpness(Math.max(0.7, this.sharpness * 0.85))
     else if (dt > 1 / 14 && !this.told) {
       this.told = true
-      this.onTrouble('slow')
+      this.page.onTrouble('slow')
     }
   }
 
@@ -543,15 +586,18 @@ export class CityGame {
     this.renderer.setPixelRatio(sharpness)
   }
 
-  /** Traffic sees the player and all three of their vehicles, and stops for them. */
+  /** Everyone else in the city moves. Traffic stops for the player and goes around vehicles that stand still. */
   private moveTraffic(dt: number) {
     const { x, z, heading } = this.place
-    const things: Thing[] = this.garage.obstacles().filter((o) => o.kind === 'circle')
-    if (this.mode === 'walking') things.push({ x, z, r: 0.5 })
+    this.syncVehicles()
+    this.garage.update(x, z, this.quality.view, this.floorAt)
+    const ready = this.takeover.update(dt, { x, z, heading })
+    if (ready && !this.vehicle) return this.getIn(ready)
+    const things: Thing[] = this.vehicle ? thingsOf(this.vehicle) : [{ x, z, r: 0.5 }]
     things.push(...this.crowd.onRoad(), ...this.animals.things())
-    this.traffic.update(dt, things, x, z, heading)
+    this.traffic.update(dt, things, this.garage.things(this.vehicle), x, z, heading)
     const heavies = this.traffic.heavies()
-    if (this.mode === 'driving') {
+    if (this.vehicle) {
       const { car, kind } = this.vehicle
       const { halfWidth, bumpers } = VEHICLES[kind]
       heavies.push({ x, z, heading, speed: car.speed, halfWidth, nose: bumpers[0] + halfWidth })
@@ -561,8 +607,8 @@ export class CityGame {
     this.animals.update(dt, player, heavies)
     this.signals.update(dt, x, z)
     this.events.update(dt, player, this.talking)
-    const inAuto = this.mode === 'driving' && this.vehicle.kind === 'auto' && !this.mission.actor
-    this.ride.update(dt, { x, z, heading, speed: this.vehicle.car.speed }, inAuto, this.talking)
+    const inAuto = this.vehicle?.kind === 'auto' && !this.mission.actor
+    this.ride.update(dt, { x, z, heading, speed: this.vehicle?.car.speed ?? 0 }, inAuto, this.talking)
     this.passenger.visible = this.ride.inside
     if (!this.talking) this.mission.update(dt, player)
     this.voices.update(dt, { x, z, heading }, this.talking || this.lesson !== null || this.mission.actor !== null || this.ride.inside)
@@ -573,7 +619,7 @@ export class CityGame {
   }
 
   private step() {
-    if (this.mode === 'driving') {
+    if (this.vehicle) {
       const { car, kind } = this.vehicle
       this.before = placeOf(this.vehicle)
       const solids = this.solidsNear(car.x, car.z, this.vehicle)
@@ -621,10 +667,11 @@ export class CityGame {
   /** The nearest free place on a footpath. */
   private rescue() {
     const { x, z } = this.place
-    const driving = this.mode === 'driving'
-    const body = driving ? bodyOf(VEHICLES[this.vehicle.kind]) : PERSON
+    const { vehicle } = this
+    const driving = vehicle !== null
+    const body = driving ? bodyOf(VEHICLES[vehicle.kind]) : PERSON
     const fits = (px: number, pz: number, r: number) => {
-      const solids = this.solidsNear(px, pz, driving ? this.vehicle : undefined)
+      const solids = this.solidsNear(px, pz, vehicle ?? undefined)
       const y = floorBelow(px, pz, 0.2, body, solids, groundHeight)
       return !solids.some((o) => inTheWay(o, y, body) && overlap(px, pz, r, o))
     }
@@ -636,7 +683,7 @@ export class CityGame {
         const road = nearestRoad(px, pz)
         if (!road) continue
         // A vehicle goes back to its lane, a person to the footpath on their side.
-        const place = driving ? stopOnRoad(px, pz, this.vehicle.car.heading) : sideOf(road, x, z)
+        const place = driving ? stopOnRoad(px, pz, vehicle.car.heading) : sideOf(road, x, z)
         // Some strips between two carriageways are drawn as road.
         if (!driving && groundHeight(place.x, place.z) < KERB) continue
         if (fits(place.x, place.z, driving ? 1.4 : BODY_RADIUS + 0.1)) return this.teleport(place)
@@ -660,8 +707,9 @@ export class CityGame {
 
   /** share is how far we are between the last step and the next one, from 0 to 1. */
   private draw(dt: number, share: number) {
-    const driving = this.mode === 'driving'
-    const now = driving ? this.vehicle.car : this.walker
+    const { vehicle } = this
+    const driving = vehicle !== null
+    const now = vehicle?.car ?? this.walker
     const at = {
       x: THREE.MathUtils.lerp(this.before.x, now.x, share),
       y: THREE.MathUtils.lerp(this.before.y, now.y, share),
@@ -670,13 +718,13 @@ export class CityGame {
     }
     // Climb kerbs and steps smoothly. A fall is drawn as it is.
     this.height += (at.y - this.height) * Math.min(1, (now.fall ? 60 : 14) * dt)
-    if (driving) this.vehicle.draw(at, this.height, dt)
+    if (vehicle) vehicle.draw(at, this.height, dt)
     else this.person.draw(at.x, this.height, at.z, at.heading, now.speed, dt)
 
-    const { kind } = this.vehicle
+    const kind = this.lastKind
     const view = driving ? VIEWS[kind] : WALK_VIEW
     const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
-    const target = driving ? this.vehicle.model.root : this.person.root
+    const target = vehicle ? vehicle.model.root : this.person.root
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.around(at.x, at.z), this.cameraFloor, dt)
     this.shapes?.update(at.x, at.z, () => [...this.obstacles.all, ...this.garage.obstacles(), ...this.traffic.obstaclesNear(at.x, at.z), ...this.animals.obstaclesNear(at.x, at.z), ...this.signals.obstaclesNear(at.x, at.z)])
     this.traffic.hideAround(this.follow.camera.position)
@@ -686,13 +734,12 @@ export class CityGame {
     this.city.load(at.x, at.z, 4)
     this.city.showNear(at.x, at.z, this.quality.view, this.follow.camera)
     this.others.update(dt, this.floorAt, this.quality.view, at)
-    const top = !driving ? 2.05 : kind === 'bus' ? 3.6 : 2.3
+    const top = driving ? VEHICLES[kind].height + 0.5 : 2.05
     const { clientWidth, clientHeight } = this.container
     this.overhead.update(this.others.places, this.guests(), { ...at, y: this.height, top }, this.follow.camera, clientWidth, clientHeight)
-    this.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
+    this.page.onSpeed(Math.round(Math.abs(now.speed) * 3.6))
     this.reportStatus()
-    const { car } = this.vehicle
-    this.sound.drive(kind, Math.abs(car.speed) / VEHICLES[kind].topSpeed, driving ? car.pedal : 0, driving)
+    this.sound.drive(kind, driving ? speedShare : 0, vehicle?.car.pedal ?? 0, driving)
     if (!driving) this.sound.footsteps(now.speed * dt)
     this.renderer.shadowMap.needsUpdate = this.pictures++ % this.shadowEvery === 0
     this.renderer.render(this.scene, this.follow.camera)
@@ -704,11 +751,11 @@ export class CityGame {
   /** Tells the page only when something changed, because re-drawing the page is slow. */
   private reportStatus() {
     const { mode, vehicle, walker } = this
-    const near = mode === 'walking' ? this.garage.within(walker.x, walker.z) : vehicle
+    const near = vehicle || this.takeover.busy ? null : this.takeover.nearest(walker.x, walker.z)
     const status: Status = {
       mode,
-      vehicle: (near ?? vehicle).kind,
-      canSwitch: mode === 'walking' ? near !== null : Math.abs(vehicle.car.speed) <= GET_OUT_SPEED,
+      vehicle: near?.claim.kind ?? this.lastKind,
+      canSwitch: vehicle ? Math.abs(vehicle.car.speed) <= GET_OUT_SPEED : near !== null,
       area: areaAt(this.place.x, this.place.z).id,
       near: this.overhead.nearest,
       lesson: this.lesson,
@@ -719,13 +766,11 @@ export class CityGame {
     const text = JSON.stringify(status)
     if (text === this.lastStatus) return
     this.lastStatus = text
-    this.onStatus(status)
+    this.page.onStatus(status)
   }
 
   private showRiders() {
-    for (const vehicle of this.garage.vehicles) {
-      vehicle.model.rider.visible = this.mode === 'driving' && vehicle === this.vehicle
-    }
+    if (this.vehicle) this.vehicle.model.rider.visible = true
     this.person.root.visible = this.mode === 'walking'
   }
 
@@ -796,6 +841,8 @@ export class CityGame {
     this.follow.camera.updateProjectionMatrix()
   }
 }
+
+const thingsOf = ({ car, kind }: Vehicle): Thing[] => VEHICLES[kind].bumpers.map((along) => ({ x: car.x - Math.sin(car.heading) * along, z: car.z - Math.cos(car.heading) * along, r: VEHICLES[kind].halfWidth }))
 
 function placeOf({ car }: Pick<Vehicle, 'car'> | { car: Walker }): Spot {
   return { x: car.x, y: car.y, z: car.z, heading: car.heading }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findWay, gapAhead, laneOf, startOf, endOf, Trail } from '../src/game/route.ts'
+import { findWay, gapAhead, laneOf, startOf, endOf, Trail, wayAround } from '../src/game/route.ts'
 import { EDGES, nearestRoad, roadGap } from '../src/game/world/network.ts'
 import { AREAS } from '../src/game/world/plan.ts'
 
@@ -48,4 +48,13 @@ test('traffic sees things in front, but not beside or behind', () => {
   const me = { x: 0, z: 0, heading: 0 }
   assert.ok(Math.abs(gapAhead(me, 0.7, [{ x: 0, z: -8, r: 1 }], 16) - 7) < 0.001)
   assert.equal(gapAhead(me, 0.7, [{ x: 4, z: -8, r: 1 }, { x: 0, z: 5, r: 1 }], 16), 16)
+})
+
+test('traffic goes around a parked vehicle, but not around one beside its lane', () => {
+  const me = { x: 0, z: 0, heading: 0 } // Facing north, so right is east.
+  assert.equal(wayAround(me, 0.8, [], 12, 3), 0)
+  assert.ok(Math.abs(wayAround(me, 0.8, [{ x: -0.5, z: -8, r: 0.8 }], 12, 3) - 1.65) < 1e-9)
+  assert.equal(wayAround(me, 0.8, [{ x: -2.5, z: -8, r: 0.8 }], 12, 3), 0)
+  assert.equal(wayAround(me, 0.8, [{ x: 0, z: -30, r: 0.8 }], 12, 3), 0)
+  assert.ok(wayAround(me, 0.8, [{ x: 0, z: 2, r: 0.8 }], 12, 3) > 0) // Not back in before it has passed.
 })

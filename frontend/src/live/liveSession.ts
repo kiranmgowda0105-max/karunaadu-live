@@ -1,3 +1,4 @@
+import type { Claim } from '../game/garage.ts'
 import type { PlayerState } from '../game/playerState.ts'
 import { Connection } from './connection.ts'
 import type { JoinDetails, Lesson, Rewards, ServerMessage } from './messages.ts'
@@ -8,6 +9,7 @@ import { Speaker } from './speaker.ts'
 import { clipToWav } from './wav.ts'
 
 const MOVES_EVERY_MS = 100
+const TAKE_WAIT_MS = 4000
 
 export type Person = { id: string; name: string; language: Language }
 export type Line = { id: string; mine: boolean; original: string; translated?: string; voice?: string; spoken?: string }
@@ -50,6 +52,15 @@ export function deviceId() {
   }
 }
 
+/** What the session needs from the game. */
+export type Body = {
+  player: () => PlayerState | null
+  /** The vehicle we drive now. */
+  driving: () => Claim | null
+  /** Someone else has our vehicle, for example after a long time without a connection. */
+  getOut: () => void
+}
+
 /** Our side of the live city: joins the room, keeps the list of players and runs the talk. */
 export class LiveSession {
   readonly roster = new Roster()
@@ -60,7 +71,9 @@ export class LiveSession {
   private readonly device = deviceId()
   private connection: Connection | null = null
   private me: { id: string; details: JoinDetails } | null = null
-  private getPlayer: () => PlayerState | null = () => null
+  private body: Body = { player: () => null, driving: () => null, getOut: () => {} }
+  /** Waiting for the server to say if we get this vehicle. */
+  private taking: { id: string; answer: (yes: boolean) => void } | null = null
   private lastMove = ''
   private noticeTimer = 0
 
@@ -85,8 +98,28 @@ export class LiveSession {
   }
 
   /** The session outlives the 3D game, which is built again when the quality changes. */
-  follow(getPlayer: () => PlayerState | null) {
-    this.getPlayer = getPlayer
+  follow(body: Body) {
+    this.body = body
+  }
+
+  /** Asks the server for a vehicle. Two players may press F at the same moment, and only the server knows who was first. */
+  async take(claim: Claim) {
+    if (this.state.stage !== 'in') return true // Alone in the city, everything is free.
+    if (!this.state.online) return false
+    this.taking?.answer(false)
+    const { id, kind: vehicle, paint, x, z, heading } = claim
+    this.connection?.send({ type: 'take', id, vehicle, paint, x, z, heading })
+    const answer = await new Promise<boolean>((resolve) => {
+      this.taking = { id, answer: resolve }
+      setTimeout(() => resolve(false), TAKE_WAIT_MS)
+    })
+    if (this.taking?.id === id) this.taking = null
+    return answer
+  }
+
+  /** We got out here. Anyone may take it now. */
+  park({ id, x, z, heading }: Claim) {
+    this.connection?.send({ type: 'park', id, x, z, heading })
   }
 
   /** Call this from a tap: phones only allow sound that starts with one. */
@@ -189,7 +222,7 @@ export class LiveSession {
   }
 
   private moveNow() {
-    const player = this.getPlayer()
+    const player = this.body.player()
     if (!player) return { x: 0, z: 0, heading: 0, speed: 0, mode: 'walking' }
     const { x, z, heading, speed, mode, vehicle } = player
     return { x, z, heading, speed, mode, vehicle }
@@ -210,7 +243,7 @@ export class LiveSession {
       case 'joined': {
         this.me = { id: message.you, details }
         this.lastMove = ''
-        this.roster.reset(message.players)
+        this.roster.reset(message.players, message.you, message.vehicles)
         const asked = message.asking ?? message.askedBy
         const person = asked ? this.person(asked) : null
         const partner = message.talkingTo ? this.person(message.talkingTo) : null
@@ -221,6 +254,8 @@ export class LiveSession {
           lesson: null, // If there is one, it comes next.
           rewards: message.rewards ?? {},
         })
+        const mine = this.body.driving()
+        if (mine) void this.take(mine).then((yes) => yes || this.body.getOut())
         break
       }
       case 'player':
@@ -231,6 +266,18 @@ export class LiveSession {
       case 'player-left':
         this.roster.remove(message.id)
         break
+      case 'vehicle':
+        this.roster.vehicles.set(message.vehicle.id, message.vehicle)
+        if (message.vehicle.driver === this.me?.id && this.taking?.id === message.vehicle.id) this.taking.answer(true)
+        return
+      case 'vehicle-gone':
+        this.roster.vehicles.delete(message.id)
+        this.roster.goneVehicles.push(message.id)
+        return
+      case 'take-refused':
+        if (this.taking?.id === message.id) this.taking.answer(false)
+        this.notify(message.message)
+        return
       case 'moves':
         this.roster.move(message.spots)
         return // Too often to re-draw the page.

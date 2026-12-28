@@ -21,7 +21,7 @@ test('every vehicle gets close to its top speed but never past it', () => {
 })
 
 test('the scooter is quickest off the line and the heavy bus is slowest', () => {
-  const [auto, scooter, bus] = KINDS.map((kind) => run(kind, go, 2).speed)
+  const [auto, scooter, bus] = (['auto', 'scooter', 'bus'] as const).map((kind) => run(kind, go, 2).speed)
   assert.ok(scooter > auto && auto > bus, `${scooter} > ${auto} > ${bus}`)
 })
 

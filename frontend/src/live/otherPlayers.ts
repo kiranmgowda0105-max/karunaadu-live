@@ -4,10 +4,10 @@ import { Vehicle } from '../game/vehicles/index.ts'
 import { PLAYER_LOOKS } from '../game/people/looks.ts'
 import { restWhileHidden } from '../game/still.ts'
 import { setRider } from '../game/vehicles/model.ts'
-import type { VehicleKind } from '../game/driving.ts'
+import { VEHICLES, type VehicleKind } from '../game/driving.ts'
 import type { Roster } from './roster.ts'
 
-type Body = { look: number; person: Person; vehicles: Map<VehicleKind, Vehicle>; height: number }
+type Body = { look: number; person: Person; vehicles: Map<string, Vehicle>; height: number }
 
 /** Draws the other real people in the room. */
 export class OtherPlayers {
@@ -42,14 +42,14 @@ export class OtherPlayers {
       body.person.root.visible = near && !driving
       for (const vehicle of body.vehicles.values()) vehicle.model.root.visible = false
       if (driving && other.vehicle) {
-        const vehicle = this.vehicle(body, other.vehicle)
+        const vehicle = this.vehicle(body, other.vehicle, this.roster.vehicleOf(other.id)?.paint ?? 0)
         vehicle.model.root.visible = near
         vehicle.car.speed = spot.speed
         vehicle.draw(spot, body.height, dt)
       } else {
         body.person.draw(spot.x, body.height, spot.z, spot.heading, Math.abs(spot.speed), dt)
       }
-      const top = !driving ? 2.05 : other.vehicle === 'bus' ? 3.6 : 2.3
+      const top = driving && other.vehicle ? VEHICLES[other.vehicle].height + 0.5 : 2.05
       this.places.set(other.id, { x: spot.x, y: body.height, z: spot.z, top })
     }
   }
@@ -62,12 +62,13 @@ export class OtherPlayers {
   }
 
   /** Built the first time someone drives that vehicle. */
-  private vehicle(body: Body, kind: VehicleKind) {
-    let vehicle = body.vehicles.get(kind)
+  private vehicle(body: Body, kind: VehicleKind, paint: number) {
+    const key = `${kind} ${paint}`
+    let vehicle = body.vehicles.get(key)
     if (!vehicle) {
-      vehicle = new Vehicle(kind, 0, 0, 0)
+      vehicle = new Vehicle('', kind, paint, 0, 0, 0)
       setRider(vehicle.model.rider, PLAYER_LOOKS[body.look % PLAYER_LOOKS.length].look)
-      body.vehicles.set(kind, vehicle)
+      body.vehicles.set(key, vehicle)
       restWhileHidden(vehicle.model.root)
       this.group.add(vehicle.model.root)
     }

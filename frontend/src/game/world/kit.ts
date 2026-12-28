@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { boundsOf, boxAt, overlap, prismOf, type Obstacle } from '../collisions.ts'
 import { parkedScooter } from '../street/parkedScooter.ts'
+import { parkedBike } from '../vehicles/bike.ts'
+import type { VehicleKind } from '../driving.ts'
 import { SignSheet, type SignText } from '../signs.ts'
 import { CASTS_SHADOW, makeMaterials, type MaterialName, type SurfaceName } from './materials.ts'
 import type { Point } from './network.ts'
@@ -27,6 +29,8 @@ const SHAPES = {
   scooterRed: () => parkedScooter(0xb8402f),
   scooterBlue: () => parkedScooter(0x35608f),
   scooterCream: () => parkedScooter(0xe6dcc6),
+  bikeBlack: () => parkedBike(0),
+  bikeRed: () => parkedBike(1),
 }
 export type Shape = keyof typeof SHAPES
 
@@ -65,7 +69,7 @@ function makeCrown() {
   return crown
 }
 
-type Piece = { matrix: THREE.Matrix4; color: THREE.Color }
+type Piece = { matrix: THREE.Matrix4; color: THREE.Color; /** Where it is drawn, once the area is built. */ drawn: { mesh: THREE.InstancedMesh; i: number } | null }
 type Quads = { position: number[]; uv: number[] }
 type Surface = { position: number[]; normal: number[]; uv: number[]; color: number[]; index: number[] }
 type Chunk = { x: number; z: number; pieces: Map<string, Piece[]>; surfaces: Map<SurfaceName, Surface>; signs: Quads; extras: THREE.Object3D[] }
@@ -74,6 +78,12 @@ export type Section = { x: number; z: number; group: THREE.Object3D; small?: THR
 
 /** Paint and signs that all areas use together. */
 export type Shared = { high: boolean; paints: ReturnType<typeof makeMaterials>; signs: SignSheet }
+
+const TWO_WHEELS = /^(scooter|bike)/
+/** Which vehicle each parked shape becomes, and its paint. */
+const PARKED = { scooterRed: ['scooter', 0], scooterBlue: ['scooter', 1], scooterCream: ['scooter', 2], bikeBlack: ['bike', 0], bikeRed: ['bike', 1] } satisfies Partial<Record<Shape, [VehicleKind, number]>>
+/** A parked vehicle of the street. take removes the drawn one, because a real one stands in its place now. */
+export type Parked = { id: string; kind: VehicleKind; paint: number; x: number; z: number; heading: number; take: () => void }
 
 const CHUNK = 90
 /** Shadows of repeated parts have their own paint. Sharing one with single parts makes three.js prepare it again and again. */
@@ -133,6 +143,27 @@ export class CityKit {
     if (material !== 'leaves') this.addMatrix(material, shape, matrix, color)
     else if (shape === 'ball') this.addMatrix(material, 'crown', matrix, color)
     else this.addMatrix('plain', shape, matrix, color)
+  }
+
+  /** Scooters and bikes that a player may take. */
+  readonly parked: Parked[] = []
+
+  /** Drawn together with all the others until someone takes it. */
+  park(shape: keyof typeof PARKED, x: number, z: number, turn: number) {
+    const solid = solidOf('painted', shape, x, 0.05, z, 1, 1, 1, turn)!
+    this.solidThing(solid)
+    const piece = this.addMatrix('painted', shape, new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0.05, z), 0xffffff)
+    if (!piece) return
+    const take = () => {
+      Object.assign(solid, { bottom: -9, top: -8 }) // Nobody touches it any more.
+      piece.matrix.makeScale(0, 0, 0)
+      if (!piece.drawn) return
+      piece.drawn.mesh.setMatrixAt(piece.drawn.i, piece.matrix)
+      piece.drawn.mesh.instanceMatrix.needsUpdate = true
+    }
+    const [kind, paint] = PARKED[shape]
+    // The place makes the name, so every browser gives it the same one.
+    this.parked.push({ id: `p${Math.round(x * 10)}_${Math.round(z * 10)}`, kind, paint, x, z, heading: turn, take })
   }
 
   /** A straight stick between two points: wires, ropes and slanted poles. */
@@ -313,6 +344,7 @@ export class CityKit {
         list.forEach((piece, i) => {
           mesh.setMatrixAt(i, piece.matrix)
           mesh.setColorAt(i, piece.color)
+          piece.drawn = { mesh, i }
         })
         mesh.castShadow = CASTS_SHADOW[material]
         if (!materials[material].alphaTest) mesh.customDepthMaterial = MANY_SHADOWS
@@ -343,15 +375,16 @@ export class CityKit {
   }
 
   private addMatrix(material: MaterialName, shape: Shape, matrix: THREE.Matrix4, color: number) {
-    if (this.pretending) return
+    if (this.pretending) return null
     const { pieces } = this.chunkAt(matrix.elements[12], matrix.elements[14])
     const e = matrix.elements
-    const size = shape.startsWith('scooter') ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))
+    const size = TWO_WHEELS.test(shape) ? 9 : Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]))
     const key = `${material} ${shape} ${size < SMALL ? 'small' : 'big'}`
     const list = pieces.get(key)
-    const piece = { matrix, color: new THREE.Color(color) }
+    const piece: Piece = { matrix, color: new THREE.Color(color), drawn: null }
     if (list) list.push(piece)
     else pieces.set(key, [piece])
+    return piece
   }
 
   private surface(name: SurfaceName, x: number, z: number) {

@@ -192,6 +192,20 @@ export class Crowd {
     return chosen.length === amount ? chosen : null
   }
 
+  /** Someone new arrives, such as a driver who gets out. The walker who is furthest away becomes this person, so there are never more. */
+  enter(character: Character, at: { x: number; z: number }, guide: Guide) {
+    const far = (me: Member) => (me.hidden ? 1e9 : Math.hypot(me.x - at.x, me.z - at.z))
+    const me = this.members.filter((each) => each.job === 'walk' && !each.guide && each.id !== this.held).sort((a, b) => far(b) - far(a))[0]
+    if (!me) return null
+    this.group.remove(me.person.root)
+    me.character = character
+    me.person = new Person(character.look)
+    this.group.add(me.person.root)
+    this.send(me, guide)
+    this.put(me, at.x, at.z, guide.heading, guide.pose)
+    return me
+  }
+
   /** Puts a borrowed person straight at their place. */
   send(me: Member, guide: Guide) {
     me.guide = guide

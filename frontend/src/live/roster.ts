@@ -1,4 +1,4 @@
-import type { PlayerCard, SpotList } from './messages.ts'
+import type { PlayerCard, SharedVehicle, SpotList } from './messages.ts'
 import type { Language } from '../text/languages.ts'
 import { SpotTrack } from './spotTrack.ts'
 
@@ -22,8 +22,17 @@ export class Roster {
   readonly players = new Map<string, Other>()
   /** By player id. 'me' is the bubble over your own head. */
   readonly bubbles = new Map<string, Bubble>()
+  /** Our own id, or null outside a room. */
+  me: string | null = null
+  /** Vehicles that someone has taken since the room opened: who drives them, or where they stand now. */
+  readonly vehicles = new Map<string, SharedVehicle>()
+  /** Vehicles the server has forgotten. The game takes them away and empties this list. */
+  readonly goneVehicles: string[] = []
 
-  reset(cards: PlayerCard[]) {
+  reset(cards: PlayerCard[], me: string | null = null, vehicles: SharedVehicle[] = []) {
+    this.me = me
+    this.vehicles.clear()
+    for (const vehicle of vehicles) this.vehicles.set(vehicle.id, vehicle)
     this.players.clear()
     for (const card of cards) this.put(card)
   }
@@ -34,6 +43,12 @@ export class Roster {
     const track = old?.track ?? new SpotTrack()
     if (!old) track.add(spot, performance.now())
     this.players.set(id, { id, name, language, look, busy, away, mode: spot[5], vehicle: spot[6], track })
+  }
+
+  /** What this player drives, with its paint. */
+  vehicleOf(id: string) {
+    for (const vehicle of this.vehicles.values()) if (vehicle.driver === id) return vehicle
+    return null
   }
 
   remove(id: string) {

@@ -196,3 +196,16 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 ## Not built
 
 - A list of the locals who are online and free. For now you find them in the city by the name above their head.
+
+## Any vehicle, slang, scenes and film (branch `solid-world`)
+
+**Stage 1: any vehicle.** The game starts on foot on a footpath. The Auto / Scooter / Bus buttons are gone.
+
+- **F** (or *Get in*) works for every vehicle: the ones waiting at the kerb in each area, the parked scooters and bikes, and anything in
+  traffic within 5.5 m. A moving one stops, its driver steps out on the footpath side, says something funny and walks to the footpath.
+- Seven kinds with their own speed, weight and turning in `driving.ts`: auto, scooter, bike, bicycle, car, van, bus.
+- Get out with **F**. The vehicle stays, and traffic moves over to pass it when the other half of the road is free (`wayAround` in `route.ts`).
+- **The server decides who gets it** (`Vehicles.java`). Every vehicle has an id. The browser sends `take`, and the first one wins; the other
+  player reads "Ravi got it first". When a driver disconnects for good, the vehicle is free again where it was left.
+- Limit: each browser has its own traffic. Two players see the same parked vehicles and every vehicle that a player has used,
+  but not the same car driving past.

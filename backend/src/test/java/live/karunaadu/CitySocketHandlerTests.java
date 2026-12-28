@@ -144,6 +144,41 @@ class CitySocketHandlerTests {
 		return pair;
 	}
 
+	private static String take(String id, double x) {
+		return "{\"type\":\"take\",\"id\":\"" + id + "\",\"vehicle\":\"car\",\"paint\":2,\"x\":" + x
+				+ ",\"z\":0,\"heading\":1}";
+	}
+
+	@Test
+	void onlyOnePlayerGetsAVehicle() throws Exception {
+		Client[] pair = pair("one-car");
+		pair[0].send(take("w-centre-car", 2));
+		assertEquals(pair[0].id, pair[0].expect("vehicle").path("vehicle").path("driver").asString());
+		pair[1].send(take("w-centre-car", 2));
+		assertTrue(pair[1].expect("take-refused").path("message").asString().contains("Asha"));
+		// After Asha gets out somewhere else, it stands there and Ravi may take it, but only from close by.
+		pair[0].send("{\"type\":\"park\",\"x\":300,\"z\":0,\"heading\":0}");
+		JsonNode free = pair[1].expect("vehicle").path("vehicle");
+		assertEquals("", free.path("driver").asString());
+		assertEquals(300, free.path("x").asDouble());
+		pair[1].send(take("w-centre-car", 2));
+		assertTrue(pair[1].expect("take-refused").path("message").asString().contains("closer"));
+		pair[1].move(298);
+		pair[1].send(take("w-centre-car", 2));
+		assertEquals(pair[1].id, pair[1].expect("vehicle").path("vehicle").path("driver").asString());
+	}
+
+	@Test
+	void aVehicleIsFreeAgainWhenItsDriverLeaves() throws Exception {
+		Client[] pair = pair("left-car");
+		pair[0].send(take("t1", 2));
+		assertEquals(pair[0].id, pair[1].expect("vehicle").path("vehicle").path("driver").asString());
+		pair[0].send("{\"type\":\"leave\"}");
+		assertEquals("", pair[1].expect("vehicle").path("vehicle").path("driver").asString());
+		Client late = new Client();
+		assertEquals("t1", late.join("left-car", "Late", "ta-IN", 0).path("vehicles").path(0).path("id").asString());
+	}
+
 	@Test
 	void playersSeeEachOtherMove() throws Exception {
 		Client asha = new Client();

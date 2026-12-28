@@ -8,7 +8,7 @@ import type { Hangout } from '../street/dressRoads.ts'
 import { standStill } from '../still.ts'
 import { fillArea } from './area.ts'
 import { groundOf } from './ground.ts'
-import { CityKit, type Section, type Shared } from './kit.ts'
+import { CityKit, type Parked, type Section, type Shared } from './kit.ts'
 import { DRY_ROAD, makeMaterials } from './materials.ts'
 import { PATCHES, type Patch } from './patches.ts'
 import { AREA_HALF, AREAS } from './plan.ts'
@@ -30,6 +30,10 @@ export class City {
   /** Where shopkeepers stand, and where people wait or drink tea. */
   readonly counters: Counter[] = []
   readonly hangouts: Hangout[] = []
+  /** Scooters and bikes at the kerb that nobody has taken yet, by id. */
+  readonly parked = new Map<string, Parked>()
+  /** The ones that were taken before their area was built. */
+  private readonly taken = new Set<string>()
   /** Called for every new square before it is seen, so its paint can be prepared early. */
   onNew: (part: THREE.Object3D) => void = () => {}
   private readonly shared: Shared
@@ -54,6 +58,13 @@ export class City {
     field.position.set(350, -0.06, 700)
     this.group.add(field, this.repeats.group)
     standStill(this.group)
+  }
+
+  /** Someone took this parked vehicle, so its drawn copy disappears. */
+  takeParked(id: string) {
+    this.taken.add(id)
+    this.parked.get(id)?.take()
+    this.parked.delete(id)
   }
 
   /** Wet roads shine. 0 is dry and 1 is wet. */
@@ -98,6 +109,10 @@ export class City {
     }
     yield* this.obstacles.add(kit.obstacles)
     this.signMaterial.map!.needsUpdate = true
+    for (const each of kit.parked) {
+      if (this.taken.has(each.id)) each.take()
+      else this.parked.set(each.id, each)
+    }
     this.counters.push(...counters)
     this.hangouts.push(...hangouts)
   }

@@ -103,7 +103,7 @@ export function* dressRoads(kit: CityKit, id: AreaId): Generator<void, Hangout[]
             const [sx, sz] = [x + ox * (edge.half - 0.95) + dx * n * 0.9, z + oz * (edge.half - 0.95) + dz * n * 0.9]
             if (kit.blocked(sx, sz, 0.5) || roadGap(sx, sz) < -1.3) continue
             kit.claim('scooter', sx, sz, 0.5)
-            kit.add('painted', kit.pick(['scooterRed', 'scooterBlue', 'scooterCream'] as const), sx, 0.05, sz, 1, 1, 1, 0xffffff, Math.atan2(ox, oz) + 0.4)
+            kit.park(kit.pick(['scooterRed', 'bikeBlack', 'scooterBlue', 'bikeRed', 'scooterCream'] as const), sx, sz, Math.atan2(ox, oz) + 0.4)
           }
         })
       }

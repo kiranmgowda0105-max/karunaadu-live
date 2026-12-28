@@ -64,6 +64,14 @@ export class StreetVoices {
     this.sound.stopVoice()
   }
 
+  /** Someone has something to say right now. */
+  say(who: Member, id: string, player: { x: number; z: number; heading: number }) {
+    if (!this.lines?.[id]) return
+    this.stop()
+    this.crew = [who]
+    this.speak({ who, id }, player)
+  }
+
   private choose(player: { x: number; z: number }) {
     const ready = (me: Member) => (this.rested.get(me.id) ?? 0) < this.clock
     const seller = this.crowd.members

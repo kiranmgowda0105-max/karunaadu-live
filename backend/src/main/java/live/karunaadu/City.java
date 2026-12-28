@@ -50,6 +50,8 @@ public class City {
 
 	/** Room code -> player id -> player. */
 	private final Map<String, Map<String, Player>> rooms = new HashMap<>();
+	/** Room code -> the vehicles that were taken there. */
+	private final Map<String, Vehicles> vehicles = new HashMap<>();
 	/** Who has blocked whom, by device, until the server restarts. */
 	private final Map<String, Set<String>> blocks = new HashMap<>();
 	private int lastId;
@@ -111,7 +113,7 @@ public class City {
 		List<Object> others = new ArrayList<>();
 		rooms.get(player.room).values().stream().filter(p -> p != player).forEach(p -> others.add(p.card()));
 		Map<String, Object> message = new HashMap<>(Map.of("type", "joined", "you", player.id, "players", others,
-				"rewards", player.rewards));
+				"rewards", player.rewards, "vehicles", vehiclesOf(player).cards()));
 		if (player.partner != null) {
 			message.put("talkingTo", player.partner.id);
 		}
@@ -148,9 +150,11 @@ public class City {
 		}
 		endRequest(player, player.name + " left.");
 		endTalk(player, player.name + " left.");
+		leaveVehicle(player, player.spot.x(), player.spot.z(), player.spot.heading());
 		tellOthers(player, Map.of("type", "player-left", "id", player.id));
 		if (room.isEmpty()) {
 			rooms.remove(player.room);
+			vehicles.remove(player.room);
 		}
 	}
 
@@ -181,6 +185,46 @@ public class City {
 				}
 			}
 		}
+	}
+
+	// ---- Vehicles ----
+
+	/** The first player to ask gets it. Everyone in the room is told who that was. */
+	synchronized void take(Player player, Vehicles.Claim claim) {
+		Vehicles list = vehiclesOf(player);
+		Vehicles.Vehicle old = list.drivenBy(player);
+		Vehicles.Vehicle taken;
+		try {
+			taken = list.take(player, claim);
+		}
+		catch (VoiceException e) {
+			player.send(write(Map.of("type", "take-refused", "id", claim.id(), "message", e.getMessage())));
+			return;
+		}
+		if (old != null && old != taken) {
+			old.driver = null;
+			tellRoom(player, Map.of("type", "vehicle", "vehicle", old.card()));
+		}
+		tellRoom(player, Map.of("type", "vehicle", "vehicle", taken.card()));
+		String forgotten = list.forgetOne();
+		if (forgotten != null) {
+			tellRoom(player, Map.of("type", "vehicle-gone", "id", forgotten));
+		}
+	}
+
+	/** The player got out. The vehicle stays there, and anyone may take it. */
+	synchronized void leaveVehicle(Player player, double x, double z, double heading) {
+		Vehicles.Vehicle vehicle = vehiclesOf(player).drivenBy(player);
+		if (vehicle == null) {
+			return;
+		}
+		vehicle.driver = null;
+		vehicle.moveTo(x, z, heading);
+		tellRoom(player, Map.of("type", "vehicle", "vehicle", vehicle.card()));
+	}
+
+	private Vehicles vehiclesOf(Player player) {
+		return vehicles.computeIfAbsent(player.room, code -> new Vehicles());
 	}
 
 	// ---- Asking and talking ----
@@ -421,6 +465,14 @@ public class City {
 			if (other != player && other.connection != null) {
 				other.connection.send(text);
 			}
+		}
+	}
+
+	/** To everyone in the room, the player too. Those who are away get it all again when they return. */
+	private void tellRoom(Player player, Map<String, Object> message) {
+		tellOthers(player, message);
+		if (player.connection != null) {
+			player.connection.send(write(message));
 		}
 	}
 

@@ -105,7 +105,8 @@ export class SimpleGame implements Game {
   horn() {}
   askNearest() {}
   switchMode() {}
-  setVehicle() {}
+  readonly driving = null
+  getOut() {}
   setLook() {}
   setTalk() {}
   sayAbove() {}

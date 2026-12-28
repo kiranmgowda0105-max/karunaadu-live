@@ -13,7 +13,6 @@ import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
 import { useMissions } from './fun/useMissions.ts'
 import { rememberQuality, startingQuality } from './quality.ts'
-import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
 import LanguagePicker from '../text/LanguagePicker.tsx'
 import { showLanguage, text, useText } from '../text/text.ts'
@@ -28,12 +27,6 @@ import { micHelp } from '../device/browser.ts'
 import { micProblemOf } from '../useRecorder.ts'
 import './city.css'
 import '../live/live.css'
-
-const CHOICES: { kind: VehicleKind; kannada: string }[] = [
-  { kind: 'auto', kannada: 'ಆಟೋ' },
-  { kind: 'scooter', kannada: 'ಸ್ಕೂಟರ್' },
-  { kind: 'bus', kannada: 'ಬಸ್' },
-]
 
 const KEYS: Record<string, Control> = {
   KeyW: 'go',
@@ -76,7 +69,7 @@ export default function CityScreen() {
   const gameRef = useRef<Game | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null, lesson: null, ride: null, event: null, mission: null })
+  const [status, setStatus] = useState<Status>({ mode: 'walking', vehicle: 'auto', canSwitch: false, area: 'centre', near: null, lesson: null, ride: null, event: null, mission: null })
   const [quality, setQuality] = useState(startingQuality)
   const [{ view, can3D }, setGraphics] = useState(startingView)
   const simple = view === 'simple'
@@ -134,18 +127,29 @@ export default function CityScreen() {
         await new Promise((done) => setTimeout(done, 60))
         if (!open) return
         // Speed changes 60 times a second, so write it straight to the page instead of re-drawing React.
-        begin(new CityGame(world, quality, savedRef.current, session.roster, (kmh) => {
-          if (speedRef.current) speedRef.current.textContent = String(kmh)
-        }, setStatus, (id) => session.ask(id), (trouble) => {
-          if (trouble === 'broken') giveUp()
-          else session.notify(text('slowCity'))
+        begin(new CityGame(world, quality, savedRef.current, session.roster, {
+          onSpeed: (kmh) => {
+            if (speedRef.current) speedRef.current.textContent = String(kmh)
+          },
+          onStatus: setStatus,
+          onAsk: (id) => session.ask(id),
+          onTrouble: (trouble) => {
+            if (trouble === 'broken') giveUp()
+            else session.notify(text('slowCity'))
+          },
+          onTake: (claim) => session.take(claim),
+          onPark: (claim) => session.park(claim),
         }))
       }).catch((error: unknown) => {
         console.error('The 3D city could not start.', error)
         giveUp()
       })
     }
-    session.follow(() => gameRef.current?.player ?? null)
+    session.follow({
+      player: () => gameRef.current?.player ?? null,
+      driving: () => gameRef.current?.driving ?? null,
+      getOut: () => gameRef.current?.getOut(true),
+    })
     const wakeSound = () => {
       gameRef.current?.sound.wake()
       unlockVoice()
@@ -295,19 +299,6 @@ export default function CityScreen() {
       )}
       <div className="city-vehicles" role="group" aria-label={t('menu')}>
         <button type="button" aria-expanded={menuOpen} onClick={(e) => { setMenuOpen(!menuOpen); e.currentTarget.blur() }}>☰ {t('menu')}</button>
-        {!walking && CHOICES.map(({ kind, kannada }) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={status.vehicle === kind}
-            onClick={(e) => {
-              gameRef.current?.setVehicle(kind)
-              e.currentTarget.blur() // Otherwise Space would press this button instead of braking.
-            }}
-          >
-            <span lang="kn">{kannada}</span> {t(kind)}
-          </button>
-        ))}
         {(live.stage === 'in' || alone) && built > 0 && (
           <button type="button" className="mode-switch" onClick={(e) => { setPhrasesOpen(false); setMenuOpen(false); gameRef.current?.endLesson(); missions.toggle(); e.currentTarget.blur() }}>
             {missions.open ? `🧭 ${t('freeRoam')}` : `🎯 ${t('missions')}`}
