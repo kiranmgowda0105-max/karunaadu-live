@@ -9,6 +9,8 @@ import SimpleCity from './SimpleCity.tsx'
 import AiTalkPanel from './fun/AiTalkPanel.tsx'
 import { meaningOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
 import MissionPanel from './fun/MissionPanel.tsx'
+import LineCard from './fun/LineCard.tsx'
+import type { Phrase } from './fun/aiTalk.ts'
 import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
 import { useMissions } from './fun/useMissions.ts'
@@ -79,6 +81,8 @@ export default function CityScreen() {
   const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const [phrasesOpen, setPhrasesOpen] = useState(false)
+  /** What someone said, after the player tapped it. */
+  const [tapped, setTapped] = useState<Phrase | null>(null)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
   const getRoute = useCallback(() => {
     const game = gameRef.current
@@ -133,6 +137,7 @@ export default function CityScreen() {
           },
           onStatus: setStatus,
           onAsk: (id) => session.ask(id),
+          onPhrase: setTapped,
           onTrouble: (trouble) => {
             if (trouble === 'broken') giveUp()
             else session.notify(text('slowCity'))
@@ -161,7 +166,11 @@ export default function CityScreen() {
       if (event.code === 'KeyE' && event.type === 'keydown' && !event.repeat) gameRef.current?.askNearest()
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
-      if (event.code === 'Escape') setMapOpen(false)
+      if (event.code === 'KeyT' && event.type === 'keydown' && !event.repeat) gameRef.current?.openLastLine()
+      if (event.code === 'Escape') {
+        setMapOpen(false)
+        setTapped(null)
+      }
       if (event.code === 'F3' && event.type === 'keydown') {
         event.preventDefault() // The browser would open its search box.
         if (!event.repeat) gameRef.current?.showShapes()
@@ -398,6 +407,7 @@ export default function CityScreen() {
       {ride && book && !live.partner && ride.stage !== 'waiting' && ride.stage !== 'close' && (
         <RideCard ride={ride} wrong={wrong} book={book} onMap={() => setMapOpen(true)} onCancel={() => gameRef.current?.ride.cancel()} />
       )}
+      {tapped && <LineCard key={tapped.kannada} phrase={tapped} book={book} onClose={() => setTapped(null)} />}
       {live.notice && <p className="live-notice" role="status">{live.notice}</p>}
       {live.request && (
         <div className="talk-request" role="alertdialog" aria-label="Talk request">

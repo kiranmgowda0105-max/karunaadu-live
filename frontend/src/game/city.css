@@ -852,3 +852,49 @@
   padding: 0.7rem 0;
   font-size: 1.6rem;
 }
+
+/* --- The card that opens when you tap what someone said --- */
+.tag-tap {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.line-card {
+  position: absolute;
+  left: 50%;
+  bottom: 5.2rem;
+  z-index: 6;
+  width: min(23rem, calc(100% - 1.6rem));
+  padding: 0.7rem 0.8rem;
+  background: rgb(59 36 51 / 94%);
+  border-radius: 1rem;
+  box-shadow: 0 6px 24px rgb(20 10 18 / 45%);
+  transform: translateX(-50%);
+}
+
+.line-card .phrase {
+  padding-right: 2.6rem;
+  background: none;
+}
+
+.city .line-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+}
+
+.line-who {
+  margin: 0.35rem 0 0;
+  padding-left: 0.65rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+@media (pointer: coarse) {
+  .line-card {
+    bottom: 12rem;
+  }
+}

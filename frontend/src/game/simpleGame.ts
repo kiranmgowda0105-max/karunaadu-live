@@ -56,6 +56,8 @@ export class SimpleGame implements Game {
     this.tell()
   }
 
+  openLastLine() {}
+
   endLesson() {
     this.lesson = null
     this.tell()

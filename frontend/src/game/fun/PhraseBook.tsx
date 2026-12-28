@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { loadSituations, type Phrase, type Situation } from './aiTalk.ts'
-import { meaningOf, stopLine, voiceOf, type LineBook } from './lines.ts'
+import { loadSituations, type Situation } from './aiTalk.ts'
+import { phraseOf, stopLine, type LineBook } from './lines.ts'
 import PhraseRow from './PhraseRow.tsx'
 import type { TextKey } from '../../text/english.ts'
 import { titled, useText } from '../../text/text.ts'
@@ -13,6 +13,9 @@ const FOR: { who: string; title: TextKey }[] = [
   { who: 'everyone', title: 'forEveryone' },
 ]
 
+/** What people say on the street. The first part of the id says where. */
+const STREET = /^(slang|cricket|wedding|fight|tea|cow|driver)-|^meter$/
+
 /** Useful phrases sorted by who needs them, and the ones the player saved. */
 export default function PhraseBook({ book, onClose }: { book: LineBook; onClose: () => void }) {
   const t = useText()
@@ -23,10 +26,7 @@ export default function PhraseBook({ book, onClose }: { book: LineBook; onClose:
     return stopLine
   }, [])
 
-  const phrase = (id: string): Phrase => {
-    const line = book.lines[id]
-    return { kannada: line.kannada, say: line.say, meaning: meaningOf(line), voice: voiceOf(id) }
-  }
+  const street = Object.values(book.lines).filter(({ id }) => STREET.test(id))
 
   return (
     <section className="phrase-book" aria-label="Kannada phrases">
@@ -39,13 +39,17 @@ export default function PhraseBook({ book, onClose }: { book: LineBook; onClose:
         {saved.length === 0 && <p>{t('saveHint')}</p>}
         {saved.map((one) => <PhraseRow key={one.kannada} phrase={one} />)}
       </details>
+      <details>
+        <summary>{t('streetKannada')}</summary>
+        {street.map((line) => <PhraseRow key={line.id} phrase={phraseOf(line)} />)}
+      </details>
       {FOR.map(({ who, title }) => (
         <details key={who}>
           <summary>{t(title)}</summary>
           {situations.filter((one) => one.who === who).map((one) => (
             <section key={one.id}>
               <h3>{titled('situations', one.id, one).title}</h3>
-              {one.tips.map((id) => <PhraseRow key={id} phrase={phrase(id)} />)}
+              {one.tips.map((id) => <PhraseRow key={id} phrase={phraseOf(book.lines[id])} />)}
             </section>
           ))}
         </details>

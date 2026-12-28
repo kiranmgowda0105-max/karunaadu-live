@@ -209,3 +209,12 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
   player reads "Ravi got it first". When a driver disconnects for good, the vehicle is free again where it was left.
 - Limit: each browser has its own traffic. Two players see the same parked vehicles and every vehicle that a player has used,
   but not the same car driving past.
+
+**Stage 2: local Kannada.** All 158 lines are in one file, `backend/src/main/resources/kannada-lines.json`: Kannada script, English
+letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read them** and change `no` to `yes`.
+
+- New: the nine lines from Kiran, and 38 friendly ones for drivers, friends and the street scenes. No caste, religion, region or gender jokes.
+- 39 lines were spoken once by Bulbul (limit was 40) and saved in `resources/voices`. If a line's words are corrected, only that line
+  is spoken again, the next time the real backend runs on the laptop.
+- Tap what someone says, or press **T** for the last words, to see the meaning, hear it and save it with ☆. *My Kannada* has a new part, *Street Kannada*.
+- Meanings of the new lines are in English and Hindi. The other languages show the English meaning for now.

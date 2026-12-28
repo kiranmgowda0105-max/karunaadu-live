@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { floorBelow, inTheWay, overlap, PERSON, standingHeight, type Obstacle, type ObstacleGrid } from './collisions.ts'
 import { bodyOf, drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { text } from '../text/text.ts'
-import { meaningOf } from './fun/lines.ts'
+import { phraseOf } from './fun/lines.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
@@ -76,6 +76,8 @@ export type Page = {
   onSpeed: (kmh: number) => void
   onStatus: (status: Status) => void
   onAsk: (id: string) => void
+  /** The player tapped what someone said. */
+  onPhrase: (phrase: Phrase) => void
   /** Even the lightest city is too slow here, or the graphics stopped working. */
   onTrouble: (trouble: 'slow' | 'broken') => void
   /** Asks the server for a vehicle. */
@@ -147,7 +149,7 @@ export class CityGame {
     setPictureShare(quality === 'high' ? 1 : 0.5)
     this.roster = roster
     this.others = new OtherPlayers(roster)
-    this.overhead = new Overhead(roster, (id) => this.pressTag(id, page.onAsk))
+    this.overhead = new Overhead(roster, (id) => this.pressTag(id, page.onAsk), page.onPhrase)
     this.quality = QUALITY[quality]
     this.city = new City(quality === 'high')
     this.traffic = new Traffic(this.quality.traffic)
@@ -382,6 +384,12 @@ export class CityGame {
     else if (this.student) this.startLesson(this.student)
   }
 
+  /** The T key: the meaning of what was said last. */
+  openLastLine() {
+    const { last } = this.voices
+    if (last) this.page.onPhrase(phraseOf(last))
+  }
+
   private pressTag(id: string, onAsk: (id: string) => void) {
     if (id === 'passenger') this.ride.pickUp()
     else if (id === 'voice' || id === 'mission') return
@@ -470,7 +478,7 @@ export class CityGame {
     const list: Guest[] = []
     const tag = (id: string, me: Member, button: string | null, line: Phrase | null = null) => list.push({
       id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : JOBS[me.character.role]}`, button,
-      place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '',
+      place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '', phrase: line,
     })
     const { stage, person } = this.ride
     if (person && (stage === 'waiting' || stage === 'close')) tag('passenger', person, stage === 'close' ? `🛺 ${text('getIn')}` : null)
@@ -484,10 +492,8 @@ export class CityGame {
     }
     const spoken = this.voices.now
     // One tag for each person is enough.
-    if (spoken && spoken.who !== this.student) {
-      tag('voice', spoken.who, null)
-      Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${meaningOf(spoken.line)}`, loose: true })
-    } else if (spoken) Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${meaningOf(spoken.line)}` })
+    if (spoken && spoken.who !== this.student) tag('voice', spoken.who, null, phraseOf(spoken.line))
+    if (spoken) Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: spoken.line.say, phrase: phraseOf(spoken.line), loose: spoken.who !== this.student })
     return list
   }
 

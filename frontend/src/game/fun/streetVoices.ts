@@ -19,6 +19,8 @@ export type Spoken = { who: Member; line: Line }
 export class StreetVoices {
   /** Who is speaking now, for the bubble. */
   now: Spoken | null = null
+  /** What was said last, so the player can still look it up. */
+  last: Line | null = null
   private lines: Record<string, Line> | null = null
   private turns: Turn[] = []
   private crew: Member[] = []
@@ -103,9 +105,10 @@ export class StreetVoices {
     const line = this.lines![id]
     if (!line) return
     this.now = { who, line }
+    this.last = line
     if (who.job === 'group') for (const me of this.crew) me.person.pose = me === who ? 'talk' : 'listen'
     // Long enough to read. If the voice is longer, the next person waits for it.
-    this.until = this.clock + 2.6
+    this.until = this.clock + 3.4
     void this.sound.speak(voiceOf(id), ...this.placeOf(who, player)).then((seconds) => {
       if (this.now?.line === line) this.until = Math.max(this.until, this.clock + seconds + 0.35)
     })

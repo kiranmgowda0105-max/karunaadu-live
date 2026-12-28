@@ -56,7 +56,7 @@ export const ENGLISH = {
   getIn: 'Get in',
   getOut: 'Get out',
   helpDrive: 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map',
-  helpWalk: 'W A S D to walk, Shift to run, F to get into any vehicle, E to talk, drag to look around, M for the map',
+  helpWalk: 'W A S D to walk, Shift to run, F to get into any vehicle, E to talk, T for the meaning of the last words, drag to look around, M for the map',
   helpTalk: 'Hold V to talk. You can keep moving.',
   whereTo: 'Where do you want to go?',
   whereRide: 'Where does your passenger want to go?',
@@ -110,6 +110,22 @@ export const ENGLISH = {
   forOffice: 'Office workers',
   forEveryone: 'Every day',
   noVoice: 'The voice is not ready now. Read it aloud instead.',
+
+  // Street lines, scenes and points
+  whoSays: 'Who says it',
+  streetKannada: 'Street Kannada',
+  learnThis: 'Learn this',
+  bat: 'Bat',
+  hit: 'Hit!',
+  batHelp: 'Press Space or tap “Hit!” when the ball reaches you.',
+  runs: '{count} runs',
+  kannadaPoints: 'Kannada points: {count}',
+  fromMemory: 'Say it without help',
+  memoryAsk: 'Say this in Kannada: {meaning}',
+  showMe: 'Show me',
+  helpedRight: 'Right! With help there are no points. Try it later without help.',
+  earned: '+{points} points!',
+  alreadyEarned: 'Right! You already have the points for this one.',
 
   // Auto passenger
   passenger: 'your passenger',

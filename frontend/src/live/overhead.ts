@@ -1,16 +1,17 @@
 import * as THREE from 'three'
 import { text } from '../text/text.ts'
 import { languageName } from '../text/languages.ts'
+import type { Phrase } from '../game/fun/aiTalk.ts'
 import type { Bubble, Roster } from './roster.ts'
 
 export const TALK_DISTANCE = 8
 const NAME_DISTANCE = 70
 
 export type Place = { x: number; y: number; z: number; top: number }
-type Tag = { root: HTMLDivElement; bubble: HTMLDivElement; name: HTMLElement; ask: HTMLButtonElement | null; shown: string }
+type Tag = { root: HTMLDivElement; bubble: HTMLDivElement; name: HTMLElement; ask: HTMLButtonElement | null; shown: string; phrase: Phrase | null }
 
 /** An AI person with a name tag, and perhaps a button. */
-export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string; /** Not held at the edge of the screen when out of sight. */ loose?: boolean }
+export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string; /** Tapping the bubble opens this. */ phrase?: Phrase | null; /** Not held at the edge of the screen when out of sight. */ loose?: boolean }
 
 const point = new THREE.Vector3()
 /** On phones the lower part of the screen belongs to the driving buttons. */
@@ -24,8 +25,10 @@ export class Overhead {
   private readonly tags = new Map<string, Tag>()
   private readonly roster: Roster
   readonly ask: (id: string) => void
+  private readonly open: (phrase: Phrase) => void
 
-  constructor(roster: Roster, ask: (id: string) => void) {
+  constructor(roster: Roster, ask: (id: string) => void, open: (phrase: Phrase) => void) {
+    this.open = open
     this.roster = roster
     this.ask = ask
     this.root.className = 'overhead'
@@ -42,6 +45,8 @@ export class Overhead {
     }
     for (const guest of guests) {
       const tag = this.tag(guest.id)
+      tag.phrase = guest.phrase ?? null
+      tag.bubble.classList.toggle('tag-tap', tag.phrase !== null)
       const bubble = guest.big ? { big: guest.big, small: guest.small, until: Infinity, waiting: false } : null
       this.write(tag, guest.name, guest.state, bubble, guest.button !== null, false, guest.button ?? '')
       this.place(tag, guest.place, camera, width, height, true, !guest.loose && (bubble !== null || guest.button !== null))
@@ -96,7 +101,9 @@ export class Overhead {
       root.append(ask)
     }
     this.root.append(root)
-    const tag = { root, bubble, name, ask, shown: '' }
+    const tag: Tag = { root, bubble, name, ask, shown: '', phrase: null }
+    // Pressing is enough, because the bubble moves while its person walks.
+    bubble.addEventListener('pointerdown', () => tag.phrase && this.open(tag.phrase))
     this.tags.set(id, tag)
     return tag
   }
