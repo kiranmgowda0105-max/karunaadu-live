@@ -11,3 +11,6 @@ services:
         sync: false
       - key: VOICE_DAILY_LIMIT
         value: "60"
+      # Render invents this secret itself. It protects the scores.
+      - key: SCORE_SECRET
+        generateValue: true

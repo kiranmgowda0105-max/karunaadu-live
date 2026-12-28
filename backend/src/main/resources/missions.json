@@ -68,7 +68,7 @@
     "person": "Geetha",
     "job": "bus conductor",
     "woman": true,
-    "place": "road",
+    "place": "stop",
     "steps": [
       { "hear": "m-bus", "say": "this-bus" },
       { "hear": "m-goes", "say": "ticket" },

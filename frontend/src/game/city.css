@@ -681,3 +681,94 @@
   border: 1px solid #b9a58c;
   border-radius: 0.5rem;
 }
+
+/* --- Missions --- */
+.city .mode-switch {
+  color: #14361c;
+  font-weight: 700;
+  background: #7fd98d;
+}
+
+.missions {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+}
+
+.city .missions .lesson-buttons button,
+.city .missions .lesson-buttons .yes {
+  max-width: 100%;
+}
+
+.mission-total {
+  color: #ffd98a;
+  font-weight: 700;
+}
+
+.mission-result {
+  display: grid;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  background: rgb(255 217 138 / 22%);
+  border-radius: 0.6rem;
+}
+
+.mission-result.right {
+  background: rgb(127 217 141 / 30%);
+}
+
+.mission-choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.city .mission-choices button {
+  text-align: left;
+  background: rgb(255 246 230 / 16%);
+}
+
+.mission-choices strong {
+  display: block;
+  font-size: 1.1rem;
+}
+
+/* The mic stays in sight, however long the phrases are. */
+.mission-actions {
+  position: sticky;
+  bottom: -0.8rem;
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 -0.8rem -0.8rem;
+  padding: 0.6rem 0.8rem 0.7rem;
+  background: #3b2433;
+}
+
+@media (pointer: coarse), (max-width: 560px) {
+  .city .mission-talk {
+    gap: 0.4rem;
+    max-height: 60%;
+  }
+
+  .mission-talk .phrase {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .mission-talk .phrase strong {
+    font-size: 1.05rem;
+  }
+
+  .mission-talk .phrase em {
+    font-size: 0.9rem;
+  }
+
+  .mission-talk .phrase-buttons {
+    flex-direction: column;
+  }
+
+  /* Listen is enough here. All the phrases come again at the end, with every button. */
+  .mission-talk .phrase-buttons button:not(:first-child) {
+    display: none;
+  }
+}

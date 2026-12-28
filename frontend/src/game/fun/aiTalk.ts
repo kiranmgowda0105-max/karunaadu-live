@@ -11,7 +11,7 @@ export type Reply = { heard: string | null; line: Phrase; next: Phrase | null; p
 export type Local = { id: string; name: string; job: string; woman: boolean; situation: string }
 
 /** Asks the server, and turns every kind of failure into a sentence for the player. */
-async function ask<T>(address: string, options?: RequestInit): Promise<T> {
+export async function ask<T>(address: string, options?: RequestInit): Promise<T> {
   let reply: Response
   try {
     reply = await fetch(address, options)
@@ -23,7 +23,7 @@ async function ask<T>(address: string, options?: RequestInit): Promise<T> {
   throw new Error(reply.status === 400 && body?.message ? body.message : 'The game server is not answering. Check that it is running.')
 }
 
-const post = (address: string, body: BodyInit, type: string) =>
+export const post = (address: string, body: BodyInit, type: string) =>
   ({ address, options: { method: 'POST', body, headers: { 'Content-Type': type, 'X-Device': deviceId() } } })
 
 export function loadSituations() {

@@ -53,21 +53,13 @@ public class AiTalkController {
 
 	@PostMapping(path = "/api/ai-talks/{id}/text")
 	AiTalk.Reply text(@PathVariable String id, @RequestHeader("X-Device") String device, @RequestBody Words words) {
-		String text = words.text() == null ? "" : words.text().strip();
-		if (text.isEmpty() || text.length() > MAX_TEXT) {
-			throw new VoiceException("Messages must be 1-" + MAX_TEXT + " characters.");
-		}
-		return talk.read(id, checkDevice(device), text);
+		return talk.read(id, checkDevice(device), checkText(words.text()));
 	}
 
 	@PostMapping(path = "/api/ai-talks/{id}/voice", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
 	AiTalk.Reply voice(@PathVariable String id, @RequestHeader("X-Device") String device, InputStream body)
 			throws IOException {
-		byte[] bytes = body.readNBytes(MAX_CLIP + 1);
-		if (bytes.length > MAX_CLIP) {
-			throw new VoiceException("That recording is too long.");
-		}
-		return talk.hear(id, checkDevice(device), AudioClip.fromBrowser(bytes));
+		return talk.hear(id, checkDevice(device), readClip(body));
 	}
 
 	@GetMapping("/api/ai-talks/{id}/voice/{number}")
@@ -87,7 +79,25 @@ public class AiTalkController {
 		return text != null && text.matches("[A-Za-z ]{1,30}");
 	}
 
-	private static String checkDevice(String device) {
+	// The missions use the three checks below too.
+
+	static AudioClip readClip(InputStream body) throws IOException {
+		byte[] bytes = body.readNBytes(MAX_CLIP + 1);
+		if (bytes.length > MAX_CLIP) {
+			throw new VoiceException("That recording is too long.");
+		}
+		return AudioClip.fromBrowser(bytes);
+	}
+
+	static String checkText(String words) {
+		String text = words == null ? "" : words.strip();
+		if (text.isEmpty() || text.length() > MAX_TEXT) {
+			throw new VoiceException("Messages must be 1-" + MAX_TEXT + " characters.");
+		}
+		return text;
+	}
+
+	static String checkDevice(String device) {
 		if (device == null || !device.matches("[A-Za-z0-9-]{16,64}")) {
 			throw new VoiceException("Please reload the page.");
 		}

@@ -14,7 +14,8 @@ const FORGET = 115
 /** Something heavy that is moving, so people get out of its way. */
 export type Heavy = { x: number; z: number; heading: number; speed: number; halfWidth: number; nose: number }
 
-type Job = 'walk' | 'group' | 'shop'
+/** An actor belongs to a mission. The crowd never moves them or uses them for something else. */
+type Job = 'walk' | 'group' | 'shop' | 'actor'
 export type Member = {
   id: string
   character: Character
@@ -55,6 +56,8 @@ export class Crowd {
   private readonly counters: Counter[]
   private readonly hangouts: Hangout[]
   private readonly keepers = new Map<Member, Counter>()
+  /** Kept free for the actor of a mission. */
+  private reserved: Counter | null = null
   private plan = 0
   private first = true
 
@@ -66,20 +69,46 @@ export class Crowd {
     for (let i = 0; i < amount; i++) {
       const job: Job = i < shops ? 'shop' : i < shops + standing ? 'group' : 'walk'
       const character = job === 'shop' ? SHOPKEEPERS[i % SHOPKEEPERS.length] : PEOPLE[(i * 5) % PEOPLE.length]
-      const person = new Person(character.look)
-      person.root.visible = false
-      this.group.add(person.root)
-      const member: Member = {
-        id: `ai-${i}`, character, job, person, x: 1e6, z: 1e6, heading: 0, speed: 0, height: 0, hidden: true, trade: null,
-        stroll: null, along: 0, pace: character.role === 'elder' ? 0.8 : 1.1 + ((i * 7) % 6) * 0.08, out: WALK_LINE + (((i * 3) % 5) - 2) * 0.14,
-        crossing: 0, waited: 0, stuck: 0, guide: null,
-      }
-      this.members.push(member)
+      const member = this.add(`ai-${i}`, job, character)
+      member.pace = character.role === 'elder' ? 0.8 : 1.1 + ((i * 7) % 6) * 0.08
+      member.out = WALK_LINE + (((i * 3) % 5) - 2) * 0.14
       if (job !== 'group') continue
       const last = this.groups.at(-1)
       if (last && last.members.length < 3) last.members.push(member)
       else this.groups.push({ members: [member], place: null })
     }
+  }
+
+  private add(id: string, job: Job, character: Character) {
+    const person = new Person(character.look)
+    person.root.visible = false
+    this.group.add(person.root)
+    const member: Member = {
+      id, character, job, person, x: 1e6, z: 1e6, heading: 0, speed: 0, height: 0, hidden: true, trade: null,
+      stroll: null, along: 0, pace: 1, out: WALK_LINE, crossing: 0, waited: 0, stuck: 0, guide: null,
+    }
+    this.members.push(member)
+    return member
+  }
+
+  /** Adds the person of a mission. If they stand at a counter, its shopkeeper makes room. */
+  addActor(character: Character, guide: Guide, counter: Counter | null) {
+    this.reserved = counter
+    for (const [keeper, place] of this.keepers) {
+      if (place !== counter) continue
+      this.keepers.delete(keeper)
+      keeper.hidden = true
+      keeper.person.root.visible = false
+    }
+    const actor = this.add('actor', 'actor', character)
+    this.send(actor, guide)
+    return actor
+  }
+
+  removeActor(actor: Member) {
+    this.reserved = null
+    this.group.remove(actor.person.root)
+    this.members.splice(this.members.indexOf(actor), 1)
   }
 
   update(dt: number, player: { x: number; z: number; heading: number; walking: boolean }, heavies: Heavy[], solid: ObstacleGrid, view: number) {
@@ -96,7 +125,7 @@ export class Crowd {
       else if (me.guide) this.follow(me, me.guide, dt)
       else if (me.job === 'walk') this.stroll(me, dt, heavies)
       this.stepAside(me, dt, heavies)
-      if (me.job !== 'shop') this.keepOut(me, player, solid, heavies)
+      if (me.job !== 'shop' && me.job !== 'actor') this.keepOut(me, player, solid, heavies)
 
       const moved = Math.hypot(me.x - oldX, me.z - oldZ)
       const speed = Math.min(6, moved / Math.max(dt, 0.001))
@@ -303,7 +332,7 @@ export class Crowd {
       this.first || gap(at) > 70 || (gap(at) > 12 && (at.x - player.x) * -Math.sin(player.heading) + (at.z - player.z) * -Math.cos(player.heading) < 0)
 
     const free = this.counters
-      .filter((counter) => gap(counter) < 95 && ![...this.keepers.values()].includes(counter))
+      .filter((counter) => gap(counter) < 95 && counter !== this.reserved && ![...this.keepers.values()].includes(counter))
       .sort((a, b) => gap(a) - gap(b))
     for (const me of this.members) {
       if (me.job !== 'shop' || me.id === this.held) continue
@@ -354,7 +383,7 @@ export class Crowd {
   restart() {
     this.first = true
     this.plan = 0
-    for (const me of this.members) me.hidden = true
+    for (const me of this.members) if (me.job !== 'actor') me.hidden = true
     for (const crew of this.groups) crew.place = null
     this.keepers.clear()
   }

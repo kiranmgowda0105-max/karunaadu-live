@@ -6,6 +6,7 @@ import { meaningOf } from './fun/lines.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
+import { MissionStage, type MissionInfo, type MissionStatus } from './fun/mission.ts'
 import { Ride, type RideStatus } from './fun/ride.ts'
 import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
 import { StreetVoices } from './fun/streetVoices.ts'
@@ -61,7 +62,7 @@ type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker; places: Place[] }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null; mission: MissionStatus | null }
 
 /** An even 30 pictures a second looks smoother than anything that jumps between 60 and 25. */
 const STEADY_GAP = 26
@@ -82,6 +83,8 @@ export class CityGame {
   private readonly animals: Animals
   readonly events: StreetEvents
   readonly ride: Ride
+  readonly mission: MissionStage
+  private missionLine: Phrase | null = null
   readonly voices: StreetVoices
   private readonly signals = new SignalPosts()
   /** Sits in the back of the auto during a trip. */
@@ -140,6 +143,7 @@ export class CityGame {
     this.events = new StreetEvents(this.crowd, this.animals, this.city.hangouts, this.city.obstacles, this.sound, quality === 'high')
     this.voices = new StreetVoices(this.crowd, this.sound)
     this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
+    this.mission = new MissionStage(this.crowd, this.city)
     this.garage.find('auto').model.body.add(this.passenger)
     this.container = container
     this.onSpeed = onSpeed
@@ -158,7 +162,7 @@ export class CityGame {
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.2, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon)
+    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.ride.beacon, this.mission.group)
     this.obstacles = this.city.obstacles
     this.follow.snap(START.heading)
     if (saved) this.restore(saved)
@@ -311,14 +315,14 @@ export class CityGame {
 
   private pressTag(id: string, onAsk: (id: string) => void) {
     if (id === 'passenger') this.ride.pickUp()
-    else if (id === 'voice') return
+    else if (id === 'voice' || id === 'mission') return
     else if (id !== 'local') onAsk(id)
     else if (this.student) this.startLesson(this.student)
   }
 
   /** The person of the city who could teach you now. */
   private get student() {
-    if (this.mode !== 'walking' || this.talking || this.lesson || this.overhead.nearest) return null
+    if (this.mode !== 'walking' || this.talking || this.lesson || this.mission.actor || this.overhead.nearest) return null
     return this.crowd.nearestTo(this.walker.x, this.walker.z, LEARN_DISTANCE)
   }
 
@@ -350,6 +354,49 @@ export class CityGame {
     if (teacher) teacher.person.pose = line ? 'talk' : 'listen'
   }
 
+  /** Starts the place of a mission. Gives the directions that exist there. */
+  openMission(id: string, info: MissionInfo, needs: string | null) {
+    this.endLesson()
+    this.ride.cancel()
+    return this.mission.open(id, info, this.place, needs)
+  }
+
+  closeMission() {
+    this.missionLine = null
+    this.mission.close()
+    this.faceMission(false)
+  }
+
+  /** What the person of the mission says, above their head. */
+  sayInMission(line: Phrase | null) {
+    this.missionLine = line
+  }
+
+  /** The talk with the person of the mission begins or ends. */
+  faceMission(on: boolean) {
+    const { actor } = this.mission
+    this.crowd.held = on && actor ? actor.id : null
+    this.sound.setQuiet(on || this.talking)
+    if (on && actor && this.mode === 'walking') {
+      const { walker } = this
+      walker.heading = Math.atan2(walker.x - actor.x, walker.z - actor.z)
+      this.before.heading = walker.heading
+      this.follow.snap(walker.heading + 0.45)
+    }
+    this.facing = on
+    this.resize()
+  }
+  private facing = false
+
+  /** Looks at the corner, so left on the screen is the left that the person means. */
+  followMission() {
+    const { heading } = this.mission
+    this.mission.follow()
+    if (this.mode !== 'walking') return
+    this.walker.heading = this.before.heading = heading
+    this.follow.snap(heading)
+  }
+
   private guests(): Guest[] {
     const list: Guest[] = []
     const tag = (id: string, me: Member, button: string | null, line: Phrase | null = null) => list.push({
@@ -361,6 +408,11 @@ export class CityGame {
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
     if (teacher) tag('local', teacher, null, this.lessonLine)
     else if (this.student) tag('local', this.student, `🗣 ${text('talkTo', { name: this.student.character.name })}`)
+    const { actor } = this.mission
+    if (actor) {
+      tag('mission', actor, null, this.missionLine)
+      list.at(-1)!.state = 'AI'
+    }
     const spoken = this.voices.now
     // One tag for each person is enough.
     if (spoken && spoken.who !== this.student) {
@@ -475,10 +527,11 @@ export class CityGame {
     this.animals.update(dt, player, heavies)
     this.signals.update(dt, x, z)
     this.events.update(dt, player, this.talking)
-    const inAuto = this.mode === 'driving' && this.vehicle.kind === 'auto'
+    const inAuto = this.mode === 'driving' && this.vehicle.kind === 'auto' && !this.mission.actor
     this.ride.update(dt, { x, z, heading, speed: this.vehicle.car.speed }, inAuto, this.talking)
     this.passenger.visible = this.ride.inside
-    this.voices.update(dt, { x, z, heading }, this.talking || this.lesson !== null || this.ride.inside)
+    if (!this.talking) this.mission.update(dt, player)
+    this.voices.update(dt, { x, z, heading }, this.talking || this.lesson !== null || this.mission.actor !== null || this.ride.inside)
     this.sound.street(dt, this.crowd.near(x, z, 30) / 12, this.traffic.near(x, z, 60) / 8)
     // Walking away ends the lesson.
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
@@ -551,6 +604,7 @@ export class CityGame {
       lesson: this.lesson,
       ride: this.ride.status,
       event: this.events.current,
+      mission: this.mission.status,
     }
     const text = JSON.stringify(status)
     if (text === this.lastStatus) return
@@ -627,7 +681,7 @@ export class CityGame {
     this.follow.camera.aspect = width / height
     this.follow.camera.fov = width < height ? 74 : 58 // A tall phone screen needs a wider view.
     // On a tall phone the talk panel covers the middle, so move the picture up.
-    if ((this.talking || this.lesson) && width < height) this.follow.camera.setViewOffset(width, height, 0, height * 0.17, width, height)
+    if ((this.talking || this.lesson || this.facing) && width < height) this.follow.camera.setViewOffset(width, height, 0, height * 0.17, width, height)
     else this.follow.camera.clearViewOffset()
     this.follow.camera.updateProjectionMatrix()
   }

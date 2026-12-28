@@ -3,8 +3,10 @@ import { FullMap, MiniMap } from './CityMap.tsx'
 import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
 import AiTalkPanel from './fun/AiTalkPanel.tsx'
 import { meaningOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
+import MissionPanel from './fun/MissionPanel.tsx'
 import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
+import { useMissions } from './fun/useMissions.ts'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
@@ -75,14 +77,17 @@ export default function CityScreen() {
   const gameRef = useRef<CityGame | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null, lesson: null, ride: null, event: null })
+  const [status, setStatus] = useState<Status>({ mode: 'driving', vehicle: 'auto', canSwitch: true, area: 'centre', near: null, lesson: null, ride: null, event: null, mission: null })
   const [quality, setQuality] = useState(startingQuality)
   const [muted, setMuted] = useState(false)
   const savedRef = useRef<Saved | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const [phrasesOpen, setPhrasesOpen] = useState(false)
   const getPlayer = useCallback(() => gameRef.current?.place ?? null, [])
-  const getRoute = useCallback(() => gameRef.current?.ride.route ?? [], [])
+  const getRoute = useCallback(() => {
+    const game = gameRef.current
+    return game ? (game.mission.actor ? game.mission.route : game.ride.route) : []
+  }, [])
   const book = useLines()
   const [misses, setMisses] = useState({ trip: '', count: 0 })
   const [language, setLanguage] = useState(() => lastDetails().language)
@@ -161,6 +166,8 @@ export default function CityScreen() {
   useEffect(() => {
     gameRef.current?.setTalk(talkingTo)
   }, [talkingTo, quality])
+
+  const missions = useMissions(gameRef, quality, status, book, talking)
 
   useEffect(() => {
     if (live.stage === 'in') gameRef.current?.lineUp()
@@ -254,6 +261,11 @@ export default function CityScreen() {
             <span lang="kn">{kannada}</span> {t(kind)}
           </button>
         ))}
+        {(live.stage === 'in' || alone) && (
+          <button type="button" className="mode-switch" onClick={(e) => { setPhrasesOpen(false); setMenuOpen(false); missions.toggle(); e.currentTarget.blur() }}>
+            {missions.open ? `🧭 ${t('freeRoam')}` : `🎯 ${t('missions')}`}
+          </button>
+        )}
         {menuOpen && (
           <div className="city-menu">
             <label>{t('language')}<LanguagePicker value={language} onPick={changeLanguage} /></label>
@@ -295,7 +307,7 @@ export default function CityScreen() {
         <span ref={speedRef}>0</span> km/h
       </p>
       <p className="city-help">
-        {talking
+        {talking || missions.talking
           ? t('helpTalk')
           : walking
           ? t('helpWalk')
@@ -327,6 +339,7 @@ export default function CityScreen() {
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
       )}
+      {missions.open && !phrasesOpen && !live.partner && <MissionPanel missions={missions} status={status} />}
       {phrasesOpen && book && !lesson && !live.partner && (
         <PhraseBook book={book} onClose={() => setPhrasesOpen(false)} />
       )}

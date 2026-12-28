@@ -1,4 +1,3 @@
-import * as THREE from 'three'
 import { overlap, type ObstacleGrid } from '../collisions.ts'
 import type { Crowd, Member } from '../people/crowd.ts'
 import { onFootpath } from '../people/footpaths.ts'
@@ -6,6 +5,7 @@ import { lengthOf, routeLine } from '../route.ts'
 import type { Sound } from '../sound.ts'
 import { nearestRoad, roadGap, type Point } from '../world/network.ts'
 import { areaAt, AREAS, type AreaId } from '../world/plan.ts'
+import { makeBeacon } from './beacon.ts'
 
 export type RideStage = 'waiting' | 'close' | 'asking' | 'going' | 'done'
 /** What the page shows. to stays hidden from the map until the player has chosen. */
@@ -18,7 +18,7 @@ const STOPPED = 1.5
 /** One passenger at a time for the auto. They say where to go in Kannada, and the player finds it on the map. */
 export class Ride {
   /** The bright ring at the place to go. */
-  readonly beacon = new THREE.Group()
+  readonly beacon = makeBeacon()
   stage: RideStage | null = null
   person: Member | null = null
   route: Point[] = []
@@ -33,14 +33,6 @@ export class Ride {
     this.crowd = crowd
     this.solid = solid
     this.sound = sound
-    const gold = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.85 })
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(4, 0.16, 8, 40).rotateX(Math.PI / 2), gold)
-    const light = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.6, 3.6, 26, 28, 1, true).translate(0, 13, 0),
-      new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
-    )
-    ring.position.y = 0.3
-    this.beacon.add(ring, light)
     this.beacon.visible = false
   }
 
