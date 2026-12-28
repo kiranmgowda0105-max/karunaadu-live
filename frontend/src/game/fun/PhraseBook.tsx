@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Language } from '../../live/messages.ts'
 import { loadSituations, type Phrase, type Situation } from './aiTalk.ts'
 import { meaningOf, stopLine, voiceOf, type LineBook } from './lines.ts'
 import PhraseRow from './PhraseRow.tsx'
 import type { TextKey } from '../../text/english.ts'
-import { useText } from '../../text/text.ts'
+import { titled, useText } from '../../text/text.ts'
 import { useSavedPhrases } from './savedPhrases.ts'
 
 const FOR: { who: string; title: TextKey }[] = [
@@ -15,18 +14,18 @@ const FOR: { who: string; title: TextKey }[] = [
 ]
 
 /** Useful phrases sorted by who needs them, and the ones the player saved. */
-export default function PhraseBook({ book, language, onClose }: { book: LineBook; language: Language; onClose: () => void }) {
+export default function PhraseBook({ book, onClose }: { book: LineBook; onClose: () => void }) {
   const t = useText()
   const saved = useSavedPhrases()
-  const [situations, setSituations] = useState<Situation[]>([])
+  const [situations, setSituations] = useState<(Situation & { id: string })[]>([])
   useEffect(() => {
-    void loadSituations().then((found) => setSituations(Object.values(found))).catch(() => {})
+    void loadSituations().then((found) => setSituations(Object.entries(found).map(([id, one]) => ({ ...one, id })))).catch(() => {})
     return stopLine
   }, [])
 
   const phrase = (id: string): Phrase => {
     const line = book.lines[id]
-    return { kannada: line.kannada, say: line.say, meaning: meaningOf(line, language), voice: voiceOf(id) }
+    return { kannada: line.kannada, say: line.say, meaning: meaningOf(line), voice: voiceOf(id) }
   }
 
   return (
@@ -44,8 +43,8 @@ export default function PhraseBook({ book, language, onClose }: { book: LineBook
         <details key={who}>
           <summary>{t(title)}</summary>
           {situations.filter((one) => one.who === who).map((one) => (
-            <section key={one.title}>
-              <h3>{one.title}</h3>
+            <section key={one.id}>
+              <h3>{titled('situations', one.id, one).title}</h3>
               {one.tips.map((id) => <PhraseRow key={id} phrase={phrase(id)} />)}
             </section>
           ))}

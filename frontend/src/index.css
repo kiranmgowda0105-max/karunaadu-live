@@ -1,6 +1,7 @@
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  /* Latin letters come from the device. Indian letters come from our own fonts, so every phone can show them. */
+  font-family: system-ui, 'Noto Sans Kannada', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Malayalam', 'Noto Sans Oriya', sans-serif;
   color: #2b2118;
   background: #fff8ee;
 }

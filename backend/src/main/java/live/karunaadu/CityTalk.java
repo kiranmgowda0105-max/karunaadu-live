@@ -111,20 +111,25 @@ public class CityTalk {
 	}
 
 	private void passOnVoice(Player from, Player to, AudioClip realVoice) {
-		String original = translator.understand(realVoice, from.language);
+		// Someone may change their language while we work, so remember both from the start.
+		String mine = from.language;
+		String theirs = to.language;
+		String original = translator.understand(realVoice, mine);
 		String id = sendLine(from, to, original, realVoice);
-		if (from.language.equals(to.language)) {
+		if (mine.equals(theirs)) {
 			return;
 		}
-		String translated = sendTranslation(from, to, id, original);
-		AudioClip spoken = translator.speak(translated, to.language);
+		String translated = sendTranslation(from, to, id, original, mine, theirs);
+		AudioClip spoken = translator.speak(translated, theirs);
 		city.sendInTalk(from, to, to, Map.of("type", "line-spoken", "line", id, "voice", dataUrl(spoken)));
 	}
 
 	private void passOnText(Player from, Player to, String text, boolean translate) {
+		String mine = from.language;
+		String theirs = to.language;
 		String id = sendLine(from, to, text, null);
-		if (translate && !from.language.equals(to.language)) {
-			sendTranslation(from, to, id, text);
+		if (translate && !mine.equals(theirs)) {
+			sendTranslation(from, to, id, text, mine, theirs);
 		}
 	}
 
@@ -141,8 +146,9 @@ public class CityTalk {
 		return id;
 	}
 
-	private String sendTranslation(Player from, Player to, String id, String original) {
-		String translated = translator.translate(original, from.language, to.language);
+	private String sendTranslation(Player from, Player to, String id, String original, String mine,
+			String theirs) {
+		String translated = translator.translate(original, mine, theirs);
 		Map<String, Object> message = Map.of("type", "line-translated", "line", id, "translated", translated);
 		city.sendInTalk(from, to, to, message);
 		city.sendInTalk(from, to, from, message);

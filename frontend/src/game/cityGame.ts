@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
 import { text } from '../text/text.ts'
+import { meaningOf } from './fun/lines.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
@@ -364,8 +365,8 @@ export class CityGame {
     // One tag for each person is enough.
     if (spoken && spoken.who !== this.student) {
       tag('voice', spoken.who, null)
-      Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${spoken.line.english}`, loose: true })
-    } else if (spoken) Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${spoken.line.english}` })
+      Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${meaningOf(spoken.line)}`, loose: true })
+    } else if (spoken) Object.assign(list.at(-1)!, { big: spoken.line.kannada, small: `${spoken.line.say} · ${meaningOf(spoken.line)}` })
     return list
   }
 

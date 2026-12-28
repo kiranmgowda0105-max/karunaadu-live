@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
-import type { Language } from '../../live/messages.ts'
 import { useText } from '../../text/text.ts'
 import { AREAS } from '../world/plan.ts'
 import { meaningOf, sayLine, type LineBook } from './lines.ts'
 import type { RideStatus } from './ride.ts'
 
-type Props = { ride: RideStatus; wrong: number; book: LineBook; language: Language; onMap: () => void; onCancel: () => void }
+type Props = { ride: RideStatus; wrong: number; book: LineBook; onMap: () => void; onCancel: () => void }
 
 /** Which line the passenger says at this moment. */
 const lineOf = ({ stage, to }: RideStatus) => (stage === 'asking' ? `ride-${to}` : stage === 'going' ? 'ride-go' : 'ride-stop')
 
-export default function RideCard({ ride, wrong, book, language, onMap, onCancel }: Props) {
+export default function RideCard({ ride, wrong, book, onMap, onCancel }: Props) {
   const t = useText()
   const [hint, setHint] = useState(false)
   const id = lineOf(ride)
@@ -36,12 +35,12 @@ export default function RideCard({ ride, wrong, book, language, onMap, onCancel 
         <p className="ride-line">
           <strong lang="kn">{line.kannada}</strong>
           <span>{line.say}</span>
-          {(hint || ride.stage === 'done') && <em>{meaningOf(line, language)}</em>}
+          {(hint || ride.stage === 'done') && <em>{meaningOf(line)}</em>}
         </p>
       )}
       {ride.stage === 'asking' && (
         <>
-          {wrong > 0 && <p className="ride-wrong"><span lang="kn">{book.lines['ride-wrong'].kannada}</span> · {meaningOf(book.lines['ride-wrong'], language)}</p>}
+          {wrong > 0 && <p className="ride-wrong"><span lang="kn">{book.lines['ride-wrong'].kannada}</span> · {meaningOf(book.lines['ride-wrong'])}</p>}
           <div className="lesson-buttons">
             <button type="button" className="yes" onClick={onMap}>{t('pickPlace')}</button>
             <button type="button" onClick={() => sayLine(id)}>🔊 {t('listen')}</button>

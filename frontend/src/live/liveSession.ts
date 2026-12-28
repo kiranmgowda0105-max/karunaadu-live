@@ -1,6 +1,7 @@
 import type { PlayerState } from '../game/playerState.ts'
 import { Connection } from './connection.ts'
-import type { JoinDetails, Language, ServerMessage } from './messages.ts'
+import type { JoinDetails, ServerMessage } from './messages.ts'
+import type { Language } from '../text/languages.ts'
 import { Roster } from './roster.ts'
 import { Speaker } from './speaker.ts'
 import { clipToWav } from './wav.ts'
@@ -106,6 +107,13 @@ export class LiveSession {
     if (!yes) this.set({ request: null })
   }
 
+  /** The server translates into the new language from the next message on. */
+  changeLanguage(language: Language) {
+    if (!this.me) return
+    this.me.details.language = language
+    this.connection?.send({ type: 'language', language })
+  }
+
   /** Ends a talk, or takes back a request. */
   end() {
     this.connection?.send({ type: 'end' })
@@ -193,6 +201,8 @@ export class LiveSession {
       }
       case 'player':
         this.roster.put(message.player)
+        // They may have chosen another language during our talk.
+        if (message.player.id === this.state.partner?.id) this.set({ partner: this.person(message.player.id) })
         break
       case 'player-left':
         this.roster.remove(message.id)

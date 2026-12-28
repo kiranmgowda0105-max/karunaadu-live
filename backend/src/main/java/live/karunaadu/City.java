@@ -93,6 +93,7 @@ public class City {
 		player.connection = connection;
 		player.awaySince = null;
 		player.spot = entry.spot();
+		player.language = entry.language();
 		welcome(player);
 		player.sendMissed();
 		tellAboutChange(player);
@@ -111,6 +112,12 @@ public class City {
 			message.put(player.iAsked ? "asking" : "askedBy", player.pending.id);
 		}
 		player.connection.send(write(message));
+	}
+
+	/** From now on this player hears and reads everything in another language. */
+	synchronized void changeLanguage(Player player, String language) {
+		player.language = language;
+		tellAboutChange(player);
 	}
 
 	/** The connection closed. Keep the player's place for a while in case it was only a bad network. */

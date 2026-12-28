@@ -26,7 +26,8 @@ class Player {
 	final String device;
 	final String room;
 	final String name;
-	final String language;
+	/** Players can change it at any time. Their messages are handled by other threads. */
+	volatile String language;
 	final int look;
 
 	Spot spot;

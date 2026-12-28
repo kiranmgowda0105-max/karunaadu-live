@@ -236,7 +236,7 @@ public class AiTalk {
 	private Phrase prepared(String line, String language) {
 		JsonNode found = lines.all().path("lines").path(line);
 		return new Phrase(found.path("kannada").asString(), found.path("say").asString(),
-				found.path(language.equals("hi-IN") ? "hindi" : "english").asString(), KannadaLines.voicePath(line));
+				Languages.meaning(language, line, found.path("english").asString()), KannadaLines.voicePath(line));
 	}
 
 	/** The model sometimes forgets to use English letters. Then we spell the Kannada out ourselves. */
@@ -249,8 +249,9 @@ public class AiTalk {
 	}
 
 	private static String instructions(JsonNode scene, String name, String job, String language) {
-		boolean hindi = language.equals("hi-IN");
-		String meaning = hindi ? "Hindi, in Devanagari" : "English";
+		// Someone who speaks Kannada already gets the meaning in English.
+		Languages.Language mine = Languages.get(language.equals(Languages.KANNADA) ? Languages.ENGLISH : language);
+		String meaning = mine.english().equals("English") ? "English" : mine.english() + ", in its own script";
 		return """
 				You are %s, a %s in Bengaluru, a character in a game where people practise everyday Kannada.
 				YOUR part: %s
@@ -260,7 +261,7 @@ public class AiTalk {
 				Answer what the player just said, directly, the way a real Bengaluru person talks.
 				- If they ask a price, a place or a time, give a clear answer first.
 				- Simple spoken Kannada in Kannada script. One or two short sentences, at most 15 words.
-				- The player may speak Kannada, Hindi or English, and may make mistakes. Understand them and be kind.
+				- The player may speak Kannada, English or %s, and may make mistakes. Understand them and be kind.
 				- If they ask how to say something, teach them that Kannada phrase.
 				- Often end with a short question, so the talk goes on.
 				- You are an AI character. If asked, say so. Never ask for phone numbers, addresses or money details.
@@ -276,9 +277,8 @@ public class AiTalk {
 				Example, for a fruit seller asked "How much are bananas?":
 				{"kannada":"ಒಂದು ಡಜನ್ ಅರವತ್ತು ರೂಪಾಯಿ. ಎಷ್ಟು ಬೇಕು?","say":"Ondu dozen aravattu roopaayi. Eshtu beku?",
 				"meaning":"%s","next_kannada":"ಅರ್ಧ ಡಜನ್ ಕೊಡಿ","next_say":"Ardha dozen kodi","next_meaning":"%s"}
-				""".formatted(name, job, scene.path("scene").asString(), scene.path("goal").asString(), meaning,
-				hindi ? "एक दर्जन साठ रुपये। कितने चाहिए?" : "Sixty rupees a dozen. How many do you want?",
-				hindi ? "आधा दर्जन दीजिए" : "Give me half a dozen");
+				""".formatted(name, job, scene.path("scene").asString(), scene.path("goal").asString(),
+				mine.english(), meaning, mine.example().get(0), mine.example().get(1));
 	}
 
 	private static <T> T timed(String step, Supplier<T> work) {

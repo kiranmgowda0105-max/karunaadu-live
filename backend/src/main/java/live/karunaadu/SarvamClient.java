@@ -46,11 +46,6 @@ public class SarvamClient {
 
 	private static final Logger log = LoggerFactory.getLogger(SarvamClient.class);
 
-	private static final Map<String, String> VOICES = Map.of(
-			"kn-IN", "chaitra_kn_conversation",
-			"hi-IN", "simran_hi_conversation",
-			"en-IN", "simran_en_conversation");
-
 	private static final String KANNADA_MAN = "chetan_kn_conversation";
 
 	/** The parts of an AI person's answer. Sarvam makes sure that every answer has exactly these. */
@@ -121,12 +116,12 @@ public class SarvamClient {
 
 	/** Text to speech, as an MP3. */
 	public AudioClip speak(String text, String language) {
-		return speak(text, language, VOICES.get(language));
+		return speak(text, language, Languages.get(language).speaker());
 	}
 
 	/** The people of the city are men and women, so they need two voices. */
 	public AudioClip speakKannada(String text, boolean woman) {
-		return speak(text, "kn-IN", woman ? VOICES.get("kn-IN") : KANNADA_MAN);
+		return speak(text, "kn-IN", woman ? Languages.get(Languages.KANNADA).speaker() : KANNADA_MAN);
 	}
 
 	private AudioClip speak(String text, String language, String speaker) {

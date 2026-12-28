@@ -26,7 +26,6 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 			String text) {
 	}
 
-	private static final Set<String> LANGUAGES = Set.of("kn-IN", "hi-IN", "en-IN");
 	private static final Set<String> VEHICLES = Set.of("auto", "scooter", "bus");
 	private static final int LOOKS = 4;
 	private static final int MAX_NAME = 20;
@@ -96,6 +95,12 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 			case "block" -> city.block(player, in.id(), false);
 			case "report" -> city.block(player, in.id(), true);
 			case "say" -> talk.text(player, checkedText(in.text()));
+			case "language" -> {
+				if (!Languages.has(in.language())) {
+					throw new VoiceException("Choose your language first.");
+				}
+				city.changeLanguage(player, in.language());
+			}
 			case "leave" -> {
 				session.getAttributes().remove(PLAYER);
 				city.leave(player);
@@ -140,8 +145,8 @@ public class CitySocketHandler extends AbstractWebSocketHandler {
 		if (safety.isAbusive(name)) {
 			throw new VoiceException("Please choose a different name.");
 		}
-		if (in.language() == null || !LANGUAGES.contains(in.language())) {
-			throw new VoiceException("Choose Kannada, Hindi or English.");
+		if (!Languages.has(in.language())) {
+			throw new VoiceException("Choose your language first.");
 		}
 		int look = in.look() == null ? 0 : Math.floorMod(in.look(), LOOKS);
 		return new City.Entry(secret(in.ticket()), secret(in.device()), room, name, in.language(), look, spot(in));

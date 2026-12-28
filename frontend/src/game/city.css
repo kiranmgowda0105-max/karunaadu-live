@@ -88,7 +88,10 @@
   width: 4.4rem;
   height: 4.4rem;
   padding: 0;
+  font-size: 0.85rem;
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
   touch-action: none;
   -webkit-touch-callout: none;
 }
@@ -662,4 +665,19 @@
 
 .city-vehicles {
   z-index: 2;
+}
+
+.city-menu label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.city-menu select,
+.join-card select {
+  min-width: 0;
+  color: #2b2118;
+  font-size: 1rem;
+  background: #fffdf8;
+  border: 1px solid #b9a58c;
+  border-radius: 0.5rem;
 }

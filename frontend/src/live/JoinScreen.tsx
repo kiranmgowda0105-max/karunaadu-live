@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { PLAYER_LOOKS } from '../game/people/looks.ts'
 import InAppNote from '../device/InAppNote.tsx'
-import { useText } from '../text/text.ts'
+import LanguagePicker from '../text/LanguagePicker.tsx'
+import { showLanguage, useText } from '../text/text.ts'
 import { lastDetails, remember } from './joinDetails.ts'
-import { LANGUAGES, type JoinDetails, type Language } from './messages.ts'
+import type { JoinDetails } from './messages.ts'
 
 type Props = {
   joining: boolean
@@ -40,20 +41,10 @@ export default function JoinScreen({ joining, problem, onJoin, onAlone, onLook }
           {t('yourName')}
           <input value={details.name} onChange={(e) => change({ name: e.target.value })} maxLength={20} autoComplete="off" required />
         </label>
-        <fieldset>
-          <legend>{t('iSpeak')}</legend>
-          {Object.entries(LANGUAGES).map(([code, label]) => (
-            <label key={code} className="join-choice">
-              <input
-                type="radio"
-                name="language"
-                checked={details.language === code}
-                onChange={() => change({ language: code as Language })}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <label>
+          {t('iSpeak')}
+          <LanguagePicker value={details.language} onPick={(language) => { change({ language }); showLanguage(language) }} />
+        </label>
         <fieldset className="join-looks">
           <legend>{t('myCharacter')}</legend>
           {PLAYER_LOOKS.map(({ name }, look) => (
@@ -67,8 +58,7 @@ export default function JoinScreen({ joining, problem, onJoin, onAlone, onLook }
                   onLook(look)
                 }}
               />
-              <img src={`/models/portrait-${look}.webp`} alt="" width={75} height={130} />
-              <span>{name}</span>
+              <img src={`/models/portrait-${look}.webp`} alt={name} width={75} height={130} />
             </label>
           ))}
         </fieldset>

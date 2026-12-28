@@ -3,7 +3,6 @@ package live.karunaadu;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,7 +35,6 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(VoiceSocketHandler.class);
 
-	private static final Set<String> LANGUAGES = Set.of("kn-IN", "hi-IN", "en-IN");
 	private static final int MAX_NAME = 20;
 	private static final int MAX_TEXT = 500;
 	private static final int SEND_TIME_LIMIT_MS = 10_000;
@@ -178,8 +176,8 @@ public class VoiceSocketHandler extends AbstractWebSocketHandler {
 			sendError(player, "Use a name of 1-" + MAX_NAME + " characters.");
 			return;
 		}
-		if (incoming.language() == null || !LANGUAGES.contains(incoming.language())) {
-			sendError(player, "Choose Kannada, Hindi or English.");
+		if (!Languages.has(incoming.language())) {
+			sendError(player, "Choose your language first.");
 			return;
 		}
 

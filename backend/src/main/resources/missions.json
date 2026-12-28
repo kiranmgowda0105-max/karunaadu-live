@@ -1,0 +1,125 @@
+{
+  "coffee": {
+    "title": "Order a filter coffee",
+    "goal": "Ask for a coffee with less sugar, then the price.",
+    "person": "Ramesh",
+    "job": "cafe owner",
+    "woman": false,
+    "place": "darshini",
+    "steps": [
+      { "hear": "open-darshini", "say": "coffee" },
+      { "hear": "m-sugar", "say": "less-sugar" },
+      { "hear": "m-ready", "say": "how-much" },
+      { "hear": "m-coffee-price", "say": "thanks" }
+    ],
+    "end": "m-come-again"
+  },
+  "fruit": {
+    "title": "Buy fruit and bargain",
+    "goal": "Ask the price, bring it down and buy a kilo.",
+    "person": "Manju",
+    "job": "fruit seller",
+    "woman": false,
+    "place": "fruit",
+    "steps": [
+      { "hear": "open-shop", "say": "how-much" },
+      { "hear": "m-mango-price", "say": "reduce" },
+      { "hear": "m-mango-less", "say": "mango" },
+      { "hear": "m-take", "say": "thanks" }
+    ],
+    "end": "m-come-again"
+  },
+  "auto": {
+    "title": "Fix an auto fare",
+    "goal": "Say where you want to go and ask for the meter.",
+    "person": "Lakshmi",
+    "job": "auto driver",
+    "woman": true,
+    "place": "road",
+    "steps": [
+      { "hear": "open-way", "say": "ride-majestic" },
+      { "hear": "m-fare", "say": "too-much" },
+      { "hear": "m-traffic", "say": "meter" },
+      { "hear": "m-ok-meter", "say": "ride-go" }
+    ],
+    "end": "m-sit"
+  },
+  "way": {
+    "title": "Ask the way",
+    "goal": "Ask for the bus stop, then follow the Kannada answer.",
+    "person": "Kavya",
+    "job": "student",
+    "woman": true,
+    "place": "corner",
+    "steps": [
+      { "hear": "hello", "say": "help" },
+      { "hear": "m-tell", "say": "bus-stop" },
+      { "hear": "m-near", "say": "which-way" }
+    ],
+    "follow": [
+      "dir-left",
+      "dir-right",
+      "dir-straight"
+    ]
+  },
+  "bus": {
+    "title": "Take the bus",
+    "goal": "Ask where the bus goes, buy a ticket and get off.",
+    "person": "Geetha",
+    "job": "bus conductor",
+    "woman": true,
+    "place": "road",
+    "steps": [
+      { "hear": "m-bus", "say": "this-bus" },
+      { "hear": "m-goes", "say": "ticket" },
+      { "hear": "m-ticket", "say": "tell-stop" },
+      { "hear": "m-stop-came", "say": "ride-stop" }
+    ],
+    "end": "meet-again"
+  },
+  "medical": {
+    "title": "At the medical shop",
+    "goal": "Say what is wrong and ask for the hospital.",
+    "person": "Shobha",
+    "job": "chemist",
+    "woman": true,
+    "place": "medical",
+    "steps": [
+      { "hear": "open-medical", "say": "headache" },
+      { "hear": "m-since", "say": "since-yesterday" },
+      { "hear": "m-fever", "say": "fever" },
+      { "hear": "m-doctor", "say": "hospital" }
+    ],
+    "end": "m-care"
+  },
+  "room": {
+    "title": "Rent a room",
+    "goal": "Ask about the rent, the advance and the water.",
+    "person": "Sharada",
+    "job": "house owner",
+    "woman": true,
+    "place": "road",
+    "steps": [
+      { "hear": "open-room", "say": "rent" },
+      { "hear": "m-rent", "say": "reduce" },
+      { "hear": "m-rent-less", "say": "advance" },
+      { "hear": "m-advance", "say": "water-when" }
+    ],
+    "end": "m-water"
+  },
+  "friend": {
+    "title": "Make a friend",
+    "goal": "Introduce yourself in Kannada.",
+    "person": "Priya",
+    "job": "neighbour",
+    "woman": true,
+    "place": "road",
+    "steps": [
+      { "hear": "open-chat", "say": "just-came" },
+      { "hear": "m-welcome", "say": "little-kannada" },
+      { "hear": "m-great", "say": "your-name" },
+      { "hear": "m-my-name", "say": "meet-again" }
+    ],
+    "end": "m-bye"
+  }
+}

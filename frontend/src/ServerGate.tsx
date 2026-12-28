@@ -1,16 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { loadLanguages } from './text/languages.ts'
 import { useText } from './text/text.ts'
 
 const STAY_AWAKE_MS = 10 * 60_000
-
-async function answers(address: string) {
-  try {
-    const reply = await fetch(address, { signal: AbortSignal.timeout(20_000), cache: 'no-store' })
-    return reply.ok
-  } catch {
-    return false
-  }
-}
 
 /**
  * The free server sleeps after 15 quiet minutes and needs about a minute to start.
@@ -25,12 +17,12 @@ export default function ServerGate({ children }: { children: ReactNode }) {
     let open = true
     const timer = setTimeout(() => setSlow(true), 2500)
     void (async () => {
-      while (open && !(await answers('/api/health'))) await new Promise((done) => setTimeout(done, 1500))
+      while (open && !(await loadLanguages().then(() => true, () => false))) await new Promise((done) => setTimeout(done, 1500))
       if (open) setReady(true)
     })()
     // Someone who explores alone sends nothing, so tell the server that they are still here.
     const awake = setInterval(() => {
-      if (!document.hidden) void answers('/api/health')
+      if (!document.hidden) fetch('/api/health').catch(() => {})
     }, STAY_AWAKE_MS)
     return () => {
       open = false

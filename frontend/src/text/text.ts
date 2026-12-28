@@ -45,7 +45,15 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener)
 }
 
+/** The texts of the player's language, for code outside React. */
+export const currentTexts = () => texts
+
 export const useTexts = () => useSyncExternalStore(subscribe, () => texts)
+
+/** The name and goal of a talk or mission. English comes with the thing itself. */
+export function titled(kind: 'situations' | 'missions', id: string, english: { title: string; goal: string }) {
+  return texts[kind]?.[id] ?? english
+}
 
 /** t('yourName') gives the words in the player's language. The page is drawn again when the language changes. */
 export function useText() {

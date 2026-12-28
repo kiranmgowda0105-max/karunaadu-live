@@ -151,6 +151,10 @@
   background: none;
 }
 
+.room-count {
+  display: none;
+}
+
 .room-info {
   position: absolute;
   top: max(0.75rem, env(safe-area-inset-top));
@@ -422,4 +426,18 @@
 
 .join-card .join-looks legend {
   grid-column: 1 / -1;
+}
+
+/* Words are long in some languages, so small screens show only the number of people. */
+@media (max-width: 560px) {
+  .room-people {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .room-count {
+    display: inline;
+  }
 }

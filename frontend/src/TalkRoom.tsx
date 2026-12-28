@@ -1,9 +1,8 @@
+import { allLanguages, languageName, type Language } from './text/languages.ts'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { usePlayer } from './usePlayer.ts'
 import { useRecorder } from './useRecorder.ts'
 
-const LANGUAGES = { 'hi-IN': 'Hindi', 'kn-IN': 'Kannada', 'en-IN': 'English' } as const
-type Language = keyof typeof LANGUAGES
 
 // Hosting services close connections that stay silent, so say something now and then.
 const PING_MS = 25_000
@@ -218,7 +217,7 @@ export default function TalkRoom() {
           <label>
             Your language
             <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              {Object.entries(LANGUAGES).map(([code, label]) => (
+              {allLanguages().map(({ code, english: label }) => (
                 <option key={code} value={code}>
                   {label}
                 </option>
@@ -236,7 +235,7 @@ export default function TalkRoom() {
           <p>
             Room {room}:{' '}
             {partner
-              ? `talking with ${partner.name} (${LANGUAGES[partner.language]})`
+              ? `talking with ${partner.name} (${languageName(partner.language)})`
               : 'waiting for someone to join'}
           </p>
           <ul>

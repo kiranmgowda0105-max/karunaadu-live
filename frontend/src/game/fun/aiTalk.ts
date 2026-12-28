@@ -1,4 +1,4 @@
-import type { Language } from '../../live/messages.ts'
+import type { Language } from '../../text/languages.ts'
 import { deviceId } from '../../live/liveSession.ts'
 import { clipToWav } from '../../live/wav.ts'
 

@@ -8,12 +8,14 @@ import RideCard from './fun/RideCard.tsx'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
-import { text, useText } from '../text/text.ts'
+import LanguagePicker from '../text/LanguagePicker.tsx'
+import { showLanguage, text, useText } from '../text/text.ts'
 import { AREAS, type AreaId } from './world/plan.ts'
-import { lastDetails } from '../live/joinDetails.ts'
+import { lastDetails, remember } from '../live/joinDetails.ts'
 import JoinScreen from '../live/JoinScreen.tsx'
 import { LiveSession } from '../live/liveSession.ts'
-import { LANGUAGES, type JoinDetails } from '../live/messages.ts'
+import type { JoinDetails } from '../live/messages.ts'
+import { languageName, type Language } from '../text/languages.ts'
 import TalkPanel from '../live/TalkPanel.tsx'
 import { micHelp } from '../device/browser.ts'
 import { micProblemOf } from '../useRecorder.ts'
@@ -164,6 +166,14 @@ export default function CityScreen() {
     if (live.stage === 'in') gameRef.current?.lineUp()
   }, [live.stage])
 
+  useEffect(() => showLanguage(language), [language])
+
+  function changeLanguage(next: Language) {
+    setLanguage(next)
+    remember({ ...lastDetails(), language: next })
+    session.changeLanguage(next)
+  }
+
   function join(details: JoinDetails) {
     setLanguage(details.language)
     session.join(details)
@@ -246,6 +256,7 @@ export default function CityScreen() {
         ))}
         {menuOpen && (
           <div className="city-menu">
+            <label>{t('language')}<LanguagePicker value={language} onPick={changeLanguage} /></label>
             <button type="button" onClick={() => { setPhrasesOpen(true); setMenuOpen(false) }}>{t('myKannada')}</button>
             <button type="button" onClick={() => { gameRef.current?.backToStart(); setMenuOpen(false) }}>{t('backToStart')}</button>
             <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? t('soundOff') : t('soundOn')}</button>
@@ -292,7 +303,7 @@ export default function CityScreen() {
       </p>
       {live.stage === 'in' ? (
         <p className="room-info">
-          <span>{live.online ? <><span className="room-name">{live.room} · </span>{t('peopleHere', { count: live.people })}</> : t('reconnecting')}</span>
+          <span>{live.online ? <><span className="room-name">{live.room} · </span><span className="room-people">{t('peopleHere', { count: live.people })}</span><span className="room-count" aria-hidden="true">👤 {live.people}</span></> : t('reconnecting')}</span>
           <button type="button" onClick={() => session.leaveRoom()}>{t('exit')}</button>
         </p>
       ) : alone ? (
@@ -312,12 +323,12 @@ export default function CityScreen() {
         // A new key plays the message again for each event.
         <p key={event} className="event-news" role="status">
           <strong lang="kn">{book.lines[`event-${event}`].kannada}</strong>
-          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`], language)}{event === 'cow' && !walking ? `. ${t('useHorn')}` : ''}</span>
+          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`])}{event === 'cow' && !walking ? `. ${t('useHorn')}` : ''}</span>
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
       )}
       {phrasesOpen && book && !lesson && !live.partner && (
-        <PhraseBook book={book} language={language} onClose={() => setPhrasesOpen(false)} />
+        <PhraseBook book={book} onClose={() => setPhrasesOpen(false)} />
       )}
       {lesson && !live.partner && (
         <AiTalkPanel
@@ -330,7 +341,7 @@ export default function CityScreen() {
         />
       )}
       {ride && book && !live.partner && ride.stage !== 'waiting' && ride.stage !== 'close' && (
-        <RideCard ride={ride} wrong={wrong} book={book} language={language} onMap={() => setMapOpen(true)} onCancel={() => gameRef.current?.ride.cancel()} />
+        <RideCard ride={ride} wrong={wrong} book={book} onMap={() => setMapOpen(true)} onCancel={() => gameRef.current?.ride.cancel()} />
       )}
       {live.notice && <p className="live-notice" role="status">{live.notice}</p>}
       {live.request && (
@@ -344,7 +355,7 @@ export default function CityScreen() {
             </>
           ) : (
             <>
-              {t('wantsToTalk', { name: live.request.person.name, language: LANGUAGES[live.request.person.language] })}
+              {t('wantsToTalk', { name: live.request.person.name, language: languageName(live.request.person.language) })}
               <div>
                 <button type="button" className="yes" onClick={() => session.answer(true)}>{t('accept')}</button>
                 <button type="button" onClick={() => session.answer(false)}>{t('decline')}</button>

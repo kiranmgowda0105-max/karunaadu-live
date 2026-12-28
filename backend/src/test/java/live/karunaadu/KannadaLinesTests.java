@@ -33,7 +33,7 @@ class KannadaLinesTests {
 		var file = lines().all();
 		assertThat(file.path("status").asString()).contains("NEEDS CHECKING");
 		for (var line : file.path("lines")) {
-			for (String part : new String[] { "kannada", "say", "english", "hindi" }) {
+			for (String part : new String[] { "kannada", "say", "english" }) {
 				assertThat(line.path(part).asString("")).isNotBlank();
 			}
 		}

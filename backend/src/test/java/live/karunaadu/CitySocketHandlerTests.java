@@ -291,6 +291,21 @@ class CitySocketHandlerTests {
 	}
 
 	@Test
+	void aPlayerCanChangeTheirLanguage() throws Exception {
+		Client one = new Client();
+		one.join("LANG", "Asha", "ta-IN", 0);
+		Client two = new Client();
+		two.join("LANG", "Ravi", "te-IN", 1);
+		one.send("{\"type\":\"language\",\"language\":\"bn-IN\"}");
+		JsonNode news = two.expect("player");
+		while (!news.path("player").path("language").asString().equals("bn-IN")) {
+			news = two.expect("player");
+		}
+		one.send("{\"type\":\"language\",\"language\":\"xx-IN\"}");
+		assertNotNull(one.expect("error"));
+	}
+
+	@Test
 	void badMessagesGetAnErrorAndTheConnectionSurvives() throws Exception {
 		Client client = new Client();
 		String start = "{\"type\":\"join\",\"ticket\":\"" + client.ticket + "\",\"device\":\"" + client.device + "\",";

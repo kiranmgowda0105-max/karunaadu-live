@@ -1,7 +1,5 @@
 import type { VehicleKind } from '../game/driving.ts'
-
-export const LANGUAGES = { 'kn-IN': 'Kannada', 'hi-IN': 'Hindi', 'en-IN': 'English' } as const
-export type Language = keyof typeof LANGUAGES
+import type { Language } from '../text/languages.ts'
 
 /** id, x, z, heading, speed, mode, vehicle. A list, because it is sent 10 times a second. */
 export type SpotList = [string, number, number, number, number, 'walking' | 'driving', VehicleKind | '']

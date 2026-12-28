@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { text } from '../text/text.ts'
-import { LANGUAGES } from './messages.ts'
+import { languageName } from '../text/languages.ts'
 import type { Bubble, Roster } from './roster.ts'
 
 export const TALK_DISTANCE = 8
@@ -57,7 +57,7 @@ export class Overhead {
         nearest = distance
         this.nearest = id
       }
-      const state = other.away ? text('reconnecting') : LANGUAGES[other.language]
+      const state = other.away ? text('reconnecting') : languageName(other.language)
       this.write(tag, other.name, state, bubble, free && distance < TALK_DISTANCE, other.language === 'kn-IN')
       this.place(tag, place, camera, width, height, distance < NAME_DISTANCE || bubble !== null, bubble !== null || (free && distance < TALK_DISTANCE))
     }

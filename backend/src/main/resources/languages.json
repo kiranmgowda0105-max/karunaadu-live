@@ -1,0 +1,13 @@
+[
+  {"code": "kn-IN", "name": "ಕನ್ನಡ", "english": "Kannada", "speaker": "chaitra_kn_conversation"},
+  {"code": "ta-IN", "name": "தமிழ்", "english": "Tamil", "speaker": "nila_ta_customer", "example": ["ஒரு டஜன் அறுபது ரூபாய். எத்தனை வேண்டும்?", "அரை டஜன் கொடுங்கள்"]},
+  {"code": "te-IN", "name": "తెలుగు", "english": "Telugu", "speaker": "kavitha_te_conversation", "example": ["డజను అరవై రూపాయలు. ఎన్ని కావాలి?", "అర డజను ఇవ్వండి"]},
+  {"code": "hi-IN", "name": "हिन्दी", "english": "Hindi", "speaker": "simran_hi_conversation", "example": ["एक दर्जन साठ रुपये। कितने चाहिए?", "आधा दर्जन दीजिए"]},
+  {"code": "en-IN", "name": "English", "english": "English", "speaker": "simran_en_conversation", "example": ["Sixty rupees a dozen. How many do you want?", "Give me half a dozen"]},
+  {"code": "ml-IN", "name": "മലയാളം", "english": "Malayalam", "speaker": "anagha_ml_companion", "example": ["ഒരു ഡസന് അറുപത് രൂപ. എത്ര വേണം?", "അര ഡസൻ തരൂ"]},
+  {"code": "mr-IN", "name": "मराठी", "english": "Marathi", "speaker": "ishita_mr_conversational", "example": ["एक डझन साठ रुपये. किती हवेत?", "अर्धा डझन द्या"]},
+  {"code": "bn-IN", "name": "বাংলা", "english": "Bengali", "speaker": "roopa_bn_conversational", "example": ["এক ডজন ষাট টাকা। কটা লাগবে?", "আধ ডজন দিন"]},
+  {"code": "gu-IN", "name": "ગુજરાતી", "english": "Gujarati", "speaker": "pooja_gu_conversational", "example": ["એક ડઝનના સાઠ રૂપિયા. કેટલાં જોઈએ?", "અડધો ડઝન આપો"]},
+  {"code": "pa-IN", "name": "ਪੰਜਾਬੀ", "english": "Punjabi", "speaker": "anand_pa_conversation", "example": ["ਇੱਕ ਦਰਜਨ ਸੱਠ ਰੁਪਏ। ਕਿੰਨੇ ਚਾਹੀਦੇ ਹਨ?", "ਅੱਧਾ ਦਰਜਨ ਦਿਓ"]},
+  {"code": "od-IN", "name": "ଓଡ଼ିଆ", "english": "Odia", "speaker": "ipsita_or_customer", "example": ["ଗୋଟିଏ ଡଜନ ଷାଠିଏ ଟଙ୍କା। କେତେ ଦରକାର?", "ଅଧ ଡଜନ ଦିଅନ୍ତୁ"]}
+]

@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
-import type { Language } from '../../live/messages.ts'
+import { currentTexts } from '../../text/text.ts'
 import { silence } from '../../live/wav.ts'
 
 /** The Kannada lines come from the server file kannada-lines.json, the only place where they are written. */
-export type Line = { kannada: string; say: string; english: string; hindi: string }
+export type Line = { id: string; kannada: string; say: string; english: string }
 export type LineBook = { lines: Record<string, Line> }
 
 let loading: Promise<LineBook | null> | null = null
 
 export function loadLines() {
-  loading ??= fetch('/api/lines').then((reply) => (reply.ok ? reply.json() : null)).catch(() => null)
+  loading ??= fetch('/api/lines').then((reply) => (reply.ok ? reply.json() : null))
+    .then((book: LineBook | null) => {
+      for (const [id, line] of Object.entries(book?.lines ?? {})) line.id = id
+      return book
+    })
+    .catch(() => null)
   void loading.then((found) => {
     if (!found) loading = null // Try again next time.
   })
@@ -24,7 +29,8 @@ export function useLines() {
   return book
 }
 
-export const meaningOf = (line: Line, language: Language) => (language === 'hi-IN' ? line.hindi : line.english)
+/** In the player's language, or in English. */
+export const meaningOf = (line: Line) => currentTexts().lines?.[line.id] ?? line.english
 export const voiceOf = (id: string) => `/api/lines/${id}/voice`
 
 const voice = new Audio()

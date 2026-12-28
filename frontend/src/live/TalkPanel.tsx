@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import HoldToTalk from './HoldToTalk.tsx'
 import type { LiveSession, LiveState, Person } from './liveSession.ts'
-import { LANGUAGES } from './messages.ts'
+import { languageName } from '../text/languages.ts'
 import { useText } from '../text/text.ts'
 
 /** Shown while two people are connected. The game keeps running behind it. */
@@ -26,7 +26,7 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
   return (
     <section className="talk-panel" aria-label={`Talking with ${partner.name}`}>
       <header>
-        <strong>{partner.name}</strong> <span>{LANGUAGES[partner.language]}</span>
+        <strong>{partner.name}</strong> <span>{languageName(partner.language)}</span>
         <button type="button" onClick={() => setAsking('block')}>{t('block')}</button>
         <button type="button" onClick={() => setAsking('report')}>{t('report')}</button>
         <button type="button" className="talk-leave" onClick={() => session.end()}>{t('leave')}</button>

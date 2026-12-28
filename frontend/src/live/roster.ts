@@ -1,4 +1,5 @@
-import type { Language, PlayerCard, SpotList } from './messages.ts'
+import type { PlayerCard, SpotList } from './messages.ts'
+import type { Language } from '../text/languages.ts'
 import { SpotTrack } from './spotTrack.ts'
 
 /** Words shown over someone's head. big is in the reader's own language. */

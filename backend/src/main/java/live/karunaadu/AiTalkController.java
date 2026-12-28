@@ -3,7 +3,6 @@ package live.karunaadu;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -28,7 +27,6 @@ public class AiTalkController {
 	record Words(String text) {
 	}
 
-	private static final Set<String> LANGUAGES = Set.of("kn-IN", "hi-IN", "en-IN");
 	private static final int MAX_CLIP = 1_000_000;
 	private static final int MAX_TEXT = 300;
 
@@ -46,7 +44,7 @@ public class AiTalkController {
 	@PostMapping("/api/ai-talks")
 	AiTalk.Opening start(@RequestBody Start in) {
 		// The name and job become part of the AI's instructions, so only plain letters are allowed.
-		if (in.language() == null || !LANGUAGES.contains(in.language()) || in.situation() == null || !isPlain(in.name())
+		if (!Languages.has(in.language()) || in.situation() == null || !isPlain(in.name())
 				|| !isPlain(in.job())) {
 			throw new VoiceException("Please reload the page.");
 		}

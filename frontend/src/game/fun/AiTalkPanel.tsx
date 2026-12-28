@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import HoldToTalk from '../../live/HoldToTalk.tsx'
-import { text as word, useText } from '../../text/text.ts'
-import type { Language } from '../../live/messages.ts'
+import { text as word, titled, useText } from '../../text/text.ts'
+import type { Language } from '../../text/languages.ts'
 import { loadSituations, sendVoice, sendWords, startTalk, type Local, type Opening, type Phrase, type Reply, type Situation } from './aiTalk.ts'
 import { playVoice, stopLine } from './lines.ts'
 import PhraseRow from './PhraseRow.tsx'
@@ -100,11 +100,11 @@ export default function AiTalkPanel({ local, language, shop, onSay, onClose }: P
         <label className="ai-topic">
           {t('practise')}
           <select value={situation} onChange={(e) => setSituation(e.target.value)} disabled={busy}>
-            {STREET_TALKS.filter((id) => choices[id]).map((id) => <option key={id} value={id}>{choices[id].title}</option>)}
+            {STREET_TALKS.filter((id) => choices[id]).map((id) => <option key={id} value={id}>{titled('situations', id, choices[id]).title}</option>)}
           </select>
         </label>
       )}
-      {opening && <p className="ai-goal">🎯 {opening.goal}</p>}
+      {opening && <p className="ai-goal">🎯 {titled('situations', situation, opening).goal}</p>}
       <div className="ai-lines" ref={listRef} aria-live="polite">
         {said.map((one, i) => one.mine
           ? <p key={i} className="ai-mine">{one.text}</p>

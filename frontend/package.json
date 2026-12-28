@@ -11,6 +11,15 @@
     "test": "node --test \"tests/*.test.ts\""
   },
   "dependencies": {
+    "@fontsource/noto-sans-bengali": "^6.0.0",
+    "@fontsource/noto-sans-devanagari": "^6.0.0",
+    "@fontsource/noto-sans-gujarati": "^6.0.0",
+    "@fontsource/noto-sans-gurmukhi": "^6.0.0",
+    "@fontsource/noto-sans-kannada": "^6.0.0",
+    "@fontsource/noto-sans-malayalam": "^6.0.0",
+    "@fontsource/noto-sans-oriya": "^6.0.0",
+    "@fontsource/noto-sans-tamil": "^6.0.0",
+    "@fontsource/noto-sans-telugu": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0"
