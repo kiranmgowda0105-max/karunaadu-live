@@ -908,3 +908,42 @@ def parked_bus(m):
         for u in (-1.0, 1.0):
             m.box(u - .1, u + .1, .0, .03, .8, 1.1, 'accent', skip='b')
     m.solid(-hw, hw, a, b, 3.1)
+
+
+@model('street-palm', 'Palm tree', 7, 6, 1, STREET, 'street')
+def street_palm(m):
+    """A coconut palm in one piece: the leaves grow out of the top of the trunk."""
+    bark, scar = tinted('concrete', 0x9c8a74), tinted('concrete', 0x93816c)
+    leaf, light = tinted('green', 0x4f7a34), tinted('green', 0x6d9442)
+    top = 7.0
+    spine = lambda s: Vector((.55 * s * s, 0, top * s))
+    steps = 3 if m.far else 8
+    for i in range(steps):
+        a, b = spine(i / steps), spine((i + 1) / steps)
+        m.stick(tuple(a), tuple(b + (b - a) * .04), .2 - .07 * i / steps, scar if i % 2 and not m.far else bark, 4 if m.far else 7)
+    if not m.far:
+        m.round(0, 0, 0, .35, .32, bark, 7, r2=.2, top=False)
+    head = spine(1)
+    count = 8 if m.far else 15
+    for i in range(count):
+        turn = i * 2.39996
+        long = 2.7 + .35 * math.sin(i * 5)
+        lift = 1.5 - 1.5 * i / count  # The oldest leaves hang lowest.
+        out, side = Vector((math.cos(turn), math.sin(turn), 0)), Vector((-math.sin(turn), math.cos(turn), 0))
+        rib = lambda s: head + out * (long * s * (1 - .12 * s)) + Vector((0, 0, lift * s - 2.1 * s * s + .1))
+        parts = 4 if m.far else 9
+        for k in range(parts):
+            s0, s1 = k / parts, (k + 1) / parts
+            a, b = rib(s0), rib(s1)
+            wide = .78 * math.sin(math.pi * (.12 + .8 * (s0 + s1) / 2))
+            for way in (-1, 1):
+                tip = b + side * way * wide + (b - a) * .7 - Vector((0, 0, wide * .45))
+                paint = light if (k + i) % 3 == 0 else leaf
+                up = (0, 0, 1)
+                m.face([tuple(a), tuple(b), tuple(tip)], paint, up)
+                m.face([tuple(a), tuple(b), tuple(tip)], paint, (0, 0, -1))
+    if not m.far:
+        for i in range(5):
+            a = i * 1.26
+            m.dome(head.x + .2 * math.cos(a), .2 * math.sin(a), top - .28, .13, .2, tinted('pot', 0x7c7a3a), 6, 2)
+    m.solid(-.22, .22, -.22, .22, 6.5)

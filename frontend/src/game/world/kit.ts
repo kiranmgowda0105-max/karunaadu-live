@@ -17,6 +17,8 @@ const SHAPES = {
   disc: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 72).translate(0, 0.5, 0),
   cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0),
   pole: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0),
+  /** A tree trunk: wide at the roots, thinner higher up. */
+  trunk: () => new THREE.LatheGeometry([[0.74, 0], [0.56, 0.05], [0.49, 0.16], [0.43, 0.6], [0.36, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 10),
   cone: () => new THREE.ConeGeometry(0.5, 1, 9).translate(0, 0.5, 0),
   roof: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
   dome: () => new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),

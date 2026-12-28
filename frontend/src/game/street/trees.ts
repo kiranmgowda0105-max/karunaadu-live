@@ -17,8 +17,9 @@ export function tree(kit: CityKit, x: number, z: number, size = 1, leaves: reado
   const wanted = size * kit.between(0.88, 1.12)
   const s = Math.min(wanted, Math.max(0.42, kit.roomAt(x, z, wanted * CROWN) / CROWN))
   kit.claim('tree', x, z, 0.35 * s, CROWN * s)
-  kit.add('bark', 'pole', x, y, z, 0.46 * s, 3.6 * s, 0.46 * s, TRUNK)
-  for (const [a, up] of [[turn, 1.9], [turn + 2.2, 2.2], [turn + 4.1, 2]]) kit.stick('bark', [x, y + up * s, z], [x + Math.cos(a) * 1.5 * s, y + (up + 2) * s, z + Math.sin(a) * 1.5 * s], 0.2 * s, TRUNK)
+  kit.add('bark', 'trunk', x, y, z, 0.52 * s, 3.6 * s, 0.52 * s, TRUNK, turn)
+  // Every branch ends inside one of the bunches of leaves below.
+  for (const [a, up] of [[turn, 1.8], [turn + 2.52, 2], [turn + 3.78, 2.5]]) kit.stick('bark', [x, y + up * s, z], [x + Math.cos(a) * 1.4 * s, y + (up + 2) * s, z + Math.sin(a) * 1.4 * s], 0.2 * s, TRUNK)
   kit.add('leaves', 'ball', x, y + 2.7 * s, z, 4.4 * s, 3.8 * s, 4.4 * s, kit.pick(leaves), turn)
   for (let i = 0; i < 5; i++) {
     const a = turn + i * 1.26
@@ -28,7 +29,9 @@ export function tree(kit: CityKit, x: number, z: number, size = 1, leaves: reado
 }
 
 export function palm(kit: CityKit, x: number, z: number, height = 7) {
+  // The model is one piece: its leaves start inside the top of the trunk.
   kit.claim('palm', x, z, 0.3, 2.6)
+  if (kit.model('street-palm', x, z, kit.random() * 6, height / 7)) return
   const y = groundHeight(x, z)
   kit.add('bark', 'pole', x, y, z, 0.34, height, 0.34, 0xd8c4a8)
   for (let i = 0; i < 8; i++) {

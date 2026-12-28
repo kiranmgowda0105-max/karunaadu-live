@@ -59,6 +59,13 @@ Nehru, Bose, Basaveshwara, Vivekananda and Bhuvaneshwari. The last seven are new
 - `frontend/tools/statue-people.mjs` holds the pose and clothes of each one. `node tools/build-statue.mjs gandhi Male_Adult_15.fbx` builds one.
 - `frontend/src/game/street/statues.ts` puts them on a pedestal with a Kannada and English name plate, in a paved circle. They are downloaded only when you come near.
 
+**Stage 5: the look.** Lawns are now laid out as gardens: paved walks with stone edges, trees at equal distances, low hedges, lamps and benches
+(`street/greens.ts`). One walk leads to the steps of Vidhana Soudha.
+- Grass: our own two greens in wide calm patches, and it fades out softly over the paving (`world/ground.ts`).
+- Palms are one Blender model, so leaves and trunk can't separate. Tree trunks are round with wide roots, and every branch ends inside leaves.
+- Most trees are green. Pink and orange ones are about one in ten.
+- Flat layers of the ground tell the graphics card which one is on top, so they don't flicker far away.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.

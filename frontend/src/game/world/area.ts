@@ -73,8 +73,10 @@ export function* fillArea(kit: CityKit, patch: Patch, add: (unit: Unit) => void)
   edgeWater(kit, patch, big.some(({ card }) => card === 'lake-walk'))
   buildRails(kit, patch, big.some(({ card }) => card === 'metro-station'))
   yield
+  // The wall at the edge of the city stands before anything is planted, so nothing grows through it.
+  buildMarks(kit, patch.id)
+  yield
   const hangouts = yield* dressRoads(kit, patch.id)
   yield* plantGreens(kit, patch)
-  buildMarks(kit, patch.id)
   return { counters, hangouts }
 }

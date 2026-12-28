@@ -11,13 +11,15 @@ const CONCRETE = 0xb9aea2
 /** Where people wait for a bus, or stand and drink tea. turn is the way they look. */
 export type Hangout = { kind: 'bus' | 'tea'; x: number; z: number; turn: number }
 
+/** Most trees are green. Pink and orange ones are a surprise now and then. */
+const LEAFY = [GREEN, DEEP_GREEN, GREEN, DEEP_GREEN, GREEN, DEEP_GREEN]
 /** How green and how busy each area is. */
 const MOOD: Record<AreaId, { trees: readonly (readonly number[])[]; wires: number; scooters: number; tea: number }> = {
-  centre: { trees: [DEEP_GREEN, GREEN, DEEP_GREEN, FLAME], wires: 0, scooters: 0, tea: 1 },
-  mgroad: { trees: [GREEN, DEEP_GREEN, PINK], wires: 0, scooters: 0.3, tea: 2 },
-  indiranagar: { trees: [PINK, GREEN, DEEP_GREEN, GREEN, FLAME], wires: 0.5, scooters: 0.4, tea: 3 },
-  koramangala: { trees: [GREEN, FLAME, DEEP_GREEN, GREEN, PINK], wires: 0.5, scooters: 0.4, tea: 3 },
-  hsr: { trees: [DEEP_GREEN, GREEN, GREEN, PINK], wires: 0.4, scooters: 0.25, tea: 2 },
+  centre: { trees: [...LEAFY, DEEP_GREEN, DEEP_GREEN, FLAME], wires: 0, scooters: 0, tea: 1 },
+  mgroad: { trees: [...LEAFY, PINK], wires: 0, scooters: 0.3, tea: 2 },
+  indiranagar: { trees: [...LEAFY, GREEN, PINK], wires: 0.5, scooters: 0.4, tea: 3 },
+  koramangala: { trees: [...LEAFY, ...LEAFY, FLAME, PINK], wires: 0.5, scooters: 0.4, tea: 3 },
+  hsr: { trees: [...LEAFY, GREEN, GREEN, PINK], wires: 0.4, scooters: 0.25, tea: 2 },
   majestic: { trees: [GREEN], wires: 0.4, scooters: 0.6, tea: 3 },
 }
 

@@ -76,3 +76,6 @@ export function groundHeight(x: number, z: number) {
   }
   return ROAD_TOP
 }
+
+/** In these areas the open land is lawn. Elsewhere it is paved. */
+export const GRASSY = new Set<AreaId>(['centre', 'hsr'])
