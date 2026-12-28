@@ -17,8 +17,12 @@ function running() {
   return script && codeOf(script.src)
 }
 
+/**
+ * The first versions let browsers keep the page for years, and such a copy opens without asking the server.
+ * 'reload' also throws that copy away, so one visit through any fresh link repairs the plain address.
+ */
 async function latest() {
-  const reply = await fetch('/', { cache: 'no-store' })
+  const reply = await fetch('/', { cache: 'reload' })
   return reply.ok ? codeOf(await reply.text()) : null
 }
 
