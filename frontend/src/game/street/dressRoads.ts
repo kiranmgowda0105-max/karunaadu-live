@@ -1,6 +1,6 @@
 import type { CityKit } from '../world/kit.ts'
 import { EDGES, NODE_SIZE, NODES, nearestRoad, roadGap, walkLine, type Edge } from '../world/network.ts'
-import { areaAt, AREAS, FOOTPATH, KERB, type AreaId } from '../world/plan.ts'
+import { areaAt, AREAS, FOOTPATH, groundHeight, KERB, type AreaId } from '../world/plan.ts'
 import { flowerBed } from './greens.ts'
 import { areaBoard, bench, busStop, lamp } from './furniture.ts'
 import { DEEP_GREEN, FLAME, GREEN, PINK, tree } from './trees.ts'
@@ -161,6 +161,8 @@ function wires(kit: CityKit, edge: Edge, start: number, end: number, free: (x: n
       return
     }
     const turn = Math.atan2(dx, dz)
+    // Between two carriageways the pole stands on its own raised block.
+    if (groundHeight(x, z) < KERB) kit.add('plain', 'box', x, 0, z, 0.9, KERB + 0.02, 0.9, 0xb9b3a8, turn)
     kit.add('plain', 'pole', x, KERB, z, 0.26, 8.2, 0.26, CONCRETE)
     kit.claim('pole', x, z, 0.16)
     for (const y of [7.4, 8]) kit.add('plain', 'box', x, y, z, 1.6, 0.1, 0.1, 0x6b5a50, turn)

@@ -69,6 +69,8 @@ Nehru, Bose, Basaveshwara, Vivekananda and Bhuvaneshwari. The last seven are new
 **Final checks.** Steps walked and run at 4 places. About 976 runs into objects in all six areas on foot and in every vehicle, then 17,770 extra vehicle runs.
 They showed two last bugs, both fixed in `driving.ts` and `cityGame.ts`: a vehicle in a gap that is too narrow stays where there was room, and a vehicle
 inside something is put back on the road after a second. Two players on the steps see each other at exactly the same place and height.
+The height rule now reads the same road outlines as the drawing, so nobody hovers at rounded street corners (`groundHeight` in `world/plan.ts`).
+Leaning on a wall and then turning around no longer counts as being stuck.
 About 80 fps in every area on this laptop (low quality 91).
 Still open: 5 tiny faces lie on each other in the bus station and one metro station; Kannada name plates need a check by a Kannada speaker; no real phone test yet.
 

@@ -28,7 +28,7 @@ import { BODY_RADIUS, RUN_SPEED, walk, type Walker } from './walking.ts'
 import { City } from './world/index.ts'
 import { nearestRoad, type OnRoad } from './world/network.ts'
 import { ShapesView } from './world/shapesView.ts'
-import { AREAS, areaAt, FOOTPATH, groundHeight, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
+import { AREAS, areaAt, FOOTPATH, groundHeight, KERB, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
 import type { Roster } from '../live/roster.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
 import { Overhead, type Guest } from '../live/overhead.ts'
@@ -599,7 +599,7 @@ export class CityGame {
 
   /** Seconds that something has been wrong with where the player is. */
   private stuck = 0
-  private trap = { x: 0, z: 0, seconds: 0, ways: new Set<number>() }
+  private trap = { x: 0, z: 0, seconds: 0, ways: new Map<number, number>() }
 
   /** Below the world, inside something solid, or shut in on all sides: back to the nearest footpath. */
   private checkStuck(me: { x: number; y: number; z: number; heading: number }, trying: boolean, inside: number, solids: Obstacle[]) {
@@ -607,12 +607,15 @@ export class CityGame {
     this.stuck = inside > 0.06 ? this.stuck + STEP : 0
     if (this.stuck > 1) return this.rescue()
     const { trap } = this
-    if (Math.hypot(me.x - trap.x, me.z - trap.z) > 0.6) Object.assign(trap, { x: me.x, z: me.z, seconds: 0, ways: new Set() })
+    if (Math.hypot(me.x - trap.x, me.z - trap.z) > 0.6) Object.assign(trap, { x: me.x, z: me.z, seconds: 0, ways: new Map() })
     if (!trying) return
     trap.seconds += STEP
     // Pushing against one wall is fine. Trying four different ways without getting anywhere is not.
-    trap.ways.add(this.mode === 'walking' ? Math.round(me.heading / (Math.PI / 4)) & 7 : Math.sign(this.input.throttle))
-    if (trap.seconds > 5 && (this.mode === 'walking' ? trap.ways.size >= 5 : trap.ways.size > 1) && solids.length) this.rescue()
+    // A way counts after half a second, because turning around sweeps past all of them.
+    const way = this.mode === 'walking' ? Math.round(me.heading / (Math.PI / 4)) & 7 : Math.sign(this.input.throttle)
+    trap.ways.set(way, (trap.ways.get(way) ?? 0) + STEP)
+    const tried = [...trap.ways.values()].filter((seconds) => seconds > 0.5).length
+    if (trap.seconds > 5 && tried >= (this.mode === 'walking' ? 4 : 2) && solids.length) this.rescue()
   }
 
   /** The nearest free place on a footpath. */
@@ -626,7 +629,7 @@ export class CityGame {
       return !solids.some((o) => inTheWay(o, y, body) && overlap(px, pz, r, o))
     }
     this.stuck = 0
-    this.trap = { x, z, seconds: 0, ways: new Set() }
+    this.trap = { x, z, seconds: 0, ways: new Map() }
     for (let far = 0; far < 60; far += 2) {
       for (let i = 0; i < (far ? 12 : 1); i++) {
         const [px, pz] = [x + Math.cos(i * 0.5236) * far, z + Math.sin(i * 0.5236) * far]
@@ -634,6 +637,8 @@ export class CityGame {
         if (!road) continue
         // A vehicle goes back to its lane, a person to the footpath on their side.
         const place = driving ? stopOnRoad(px, pz, this.vehicle.car.heading) : sideOf(road, x, z)
+        // Some strips between two carriageways are drawn as road.
+        if (!driving && groundHeight(place.x, place.z) < KERB) continue
         if (fits(place.x, place.z, driving ? 1.4 : BODY_RADIUS + 0.1)) return this.teleport(place)
       }
     }
