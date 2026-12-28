@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -66,7 +67,7 @@ class CitySocketHandlerTests {
 		}
 
 		void connect() throws Exception {
-			session = new StandardWebSocketClient().execute(this, "ws://localhost:" + port + "/ws/city")
+			session = new StandardWebSocketClient().execute(this, OnlyOurGameTests.ourPage(port), URI.create("ws://localhost:" + port + "/ws/city"))
 				.get(5, TimeUnit.SECONDS);
 			session.setTextMessageSizeLimit(4 * 1024 * 1024);
 		}

@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -55,7 +56,7 @@ class VoiceSocketHandlerTests {
 		private final WebSocketSession session;
 
 		Client() throws Exception {
-			session = new StandardWebSocketClient().execute(this, "ws://localhost:" + port + "/ws/talk")
+			session = new StandardWebSocketClient().execute(this, OnlyOurGameTests.ourPage(port), URI.create("ws://localhost:" + port + "/ws/talk"))
 				.get(5, TimeUnit.SECONDS);
 			session.setTextMessageSizeLimit(4 * 1024 * 1024);
 			clients.add(this);

@@ -19,16 +19,18 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
 	private final VoiceSocketHandler voiceSocketHandler;
 	private final CitySocketHandler citySocketHandler;
+	private final OnlyOurGame game;
 
-	public WebSocketConfig(VoiceSocketHandler voiceSocketHandler, CitySocketHandler citySocketHandler) {
+	public WebSocketConfig(VoiceSocketHandler voiceSocketHandler, CitySocketHandler citySocketHandler, OnlyOurGame game) {
 		this.voiceSocketHandler = voiceSocketHandler;
 		this.citySocketHandler = citySocketHandler;
+		this.game = game;
 	}
 
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-		registry.addHandler(voiceSocketHandler, "/ws/talk");
-		registry.addHandler(citySocketHandler, "/ws/city");
+		registry.addHandler(voiceSocketHandler, "/ws/talk").setAllowedOrigins(game.links());
+		registry.addHandler(citySocketHandler, "/ws/city").setAllowedOrigins(game.links());
 	}
 
 	/** The default limit is 8 KB, which is too small for a voice clip. */
