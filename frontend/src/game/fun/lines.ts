@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { onServer, prepared } from '../../server.ts'
 import { currentTexts } from '../../text/text.ts'
 import { silence } from '../../live/wav.ts'
 import type { Phrase } from './aiTalk.ts'
@@ -10,7 +11,7 @@ export type LineBook = { lines: Record<string, Line> }
 let loading: Promise<LineBook | null> | null = null
 
 export function loadLines() {
-  loading ??= fetch('/api/lines?page=2').then((reply) => (reply.ok ? reply.json() : null))
+  loading ??= fetch(prepared('kannada-lines', '/api/lines?page=2')).then((reply) => (reply.ok ? reply.json() : null))
     .then((book: LineBook | null) => {
       for (const [id, line] of Object.entries(book?.lines ?? {})) line.id = id
       return book
@@ -48,7 +49,7 @@ export function unlockVoice() {
 
 /** Plays a voice. Resolves to false if it is not available, so the page can ask people to read it. */
 export async function playVoice(address: string, slowly = false) {
-  voice.src = address
+  voice.src = onServer(address)
   voice.playbackRate = slowly ? 0.65 : 1
   try {
     await voice.play()

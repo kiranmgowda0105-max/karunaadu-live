@@ -521,3 +521,35 @@
     display: inline;
   }
 }
+
+/* Only while the server is still waking up. */
+.connecting {
+  position: fixed;
+  z-index: 9;
+  bottom: 0.7rem;
+  left: 50%;
+  width: max-content;
+  max-width: min(26rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  color: #fff6e6;
+  font-size: 0.9rem;
+  text-align: center;
+  background: rgb(59 36 51 / 93%);
+  border-radius: 0.8rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.connecting strong {
+  color: #ffd98a;
+}
+
+/* On phones the bottom belongs to the joystick. */
+@media (width <= 700px) {
+  .connecting {
+    top: 11.5rem;
+    bottom: auto;
+  }
+}

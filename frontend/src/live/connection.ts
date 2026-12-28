@@ -1,3 +1,4 @@
+import { socketAddress } from '../server.ts'
 import type { ServerMessage } from './messages.ts'
 
 const PING_MS = 5000
@@ -52,8 +53,7 @@ export class Connection {
 
   private open() {
     clearTimeout(this.retry)
-    const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-    const socket = new WebSocket(`${scheme}://${location.host}/ws/city`)
+    const socket = new WebSocket(socketAddress('/ws/city'))
     this.socket = socket
     this.lastHeard = performance.now()
     socket.onopen = () => this.send(this.hello())

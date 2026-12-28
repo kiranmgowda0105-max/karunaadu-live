@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { prepared } from '../server.ts'
 import { ENGLISH, type TextKey } from './english.ts'
 
 export type Values = Record<string, string | number>
@@ -21,7 +22,8 @@ export function showLanguage(code: string) {
   wanted = code
   let file = loaded.get(code)
   if (!file) {
-    file = fetch(`/api/texts/${code}`).then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error('No texts'))))
+    // English is part of the page, so it has no file.
+    file = code === 'en-IN' ? Promise.resolve({}) : fetch(prepared(`texts/${code}`, `/api/texts/${code}`)).then((reply) => (reply.ok ? reply.json() : Promise.reject(new Error('No texts'))))
     loaded.set(code, file)
     file.catch(() => loaded.delete(code)) // Ask again next time. Until then it is in English.
   }

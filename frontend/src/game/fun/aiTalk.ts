@@ -1,3 +1,4 @@
+import { onServer } from '../../server.ts'
 import type { Language } from '../../text/languages.ts'
 import { deviceId } from '../../live/liveSession.ts'
 import { clipToWav } from '../../live/wav.ts'
@@ -14,7 +15,7 @@ export type Local = { id: string; name: string; job: string; woman: boolean; sit
 export async function ask<T>(address: string, options?: RequestInit): Promise<T> {
   let reply: Response
   try {
-    reply = await fetch(address, options)
+    reply = await fetch(onServer(address), options)
   } catch {
     throw new Error('The game server is not answering. Check that it is running.')
   }

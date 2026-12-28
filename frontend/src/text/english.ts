@@ -6,6 +6,7 @@
 export const ENGLISH = {
   // Start
   opening: 'Opening Bengaluru...',
+  connecting: 'Connecting...',
   waking: 'The server was asleep and is waking up. This takes about a minute.',
   intro: 'Learn Kannada by speaking it. Walk up to people in Bengaluru and talk.',
   yourName: 'Your name',

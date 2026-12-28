@@ -2,6 +2,7 @@ import { allLanguages, languageName, type Language } from './text/languages.ts'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { usePlayer } from './usePlayer.ts'
 import { useRecorder } from './useRecorder.ts'
+import { socketAddress } from './server.ts'
 
 
 // Hosting services close connections that stay silent, so say something now and then.
@@ -157,8 +158,7 @@ export default function TalkRoom() {
     setStage('joining')
 
     hangUp(socketRef.current)
-    const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-    const socket = new WebSocket(`${scheme}://${location.host}/ws/talk`)
+    const socket = new WebSocket(socketAddress('/ws/talk'))
     socketRef.current = socket
     socket.onopen = () => socket.send(JSON.stringify({ type: 'join', room, name, language }))
     socket.onmessage = (event) => {

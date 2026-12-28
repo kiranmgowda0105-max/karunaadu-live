@@ -1,3 +1,4 @@
+import { onServer } from '../server.ts'
 import type { VehicleKind } from './driving.ts'
 
 /** Each engine is two buzzing tones and a throb. idle and top are in hertz (buzzes per second). */
@@ -200,7 +201,7 @@ export class Sound {
     if (!audio || this.muted) return 0
     const mine = ++this.asked
     if (!this.clips.has(address)) {
-      const clip = fetch(address).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
+      const clip = fetch(onServer(address)).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
       this.clips.set(address, clip)
       void clip.then((found) => found || setTimeout(() => this.clips.delete(address), 60_000)) // Ask again after a minute.
     }
@@ -221,7 +222,7 @@ export class Sound {
   async speakOver(address: string, loud: number, side: number) {
     const { audio } = this
     if (!audio || this.muted) return
-    const clip = await fetch(address).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
+    const clip = await fetch(onServer(address)).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
     if (!clip || !this.audio) return
     const [player, level, pan] = [audio.createBufferSource(), audio.createGain(), audio.createStereoPanner()]
     player.buffer = clip

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { onServer } from './server.ts'
 import TalkRoom from './TalkRoom.tsx'
 
 type Health = { status: string; sarvamKeyLoaded: boolean }
@@ -8,7 +9,7 @@ export default function VoiceTest() {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    fetch('/api/health')
+    fetch(onServer('/api/health'))
       .then((res) => {
         if (!res.ok) throw new Error(`Health check returned ${res.status}`)
         return res.json() as Promise<Health>
