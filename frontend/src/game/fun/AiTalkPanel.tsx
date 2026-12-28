@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import HoldToTalk from '../../live/HoldToTalk.tsx'
+import { text as word, useText } from '../../text/text.ts'
 import type { Language } from '../../live/messages.ts'
 import { loadSituations, sendVoice, sendWords, startTalk, type Local, type Opening, type Phrase, type Reply, type Situation } from './aiTalk.ts'
 import { playVoice, stopLine } from './lines.ts'
@@ -10,6 +11,7 @@ type Props = { local: Local; language: Language; shop: boolean; onSay: (phrase: 
 
 /** A real conversation with one of the AI people. They answer what you say, and always have something to answer. */
 export default function AiTalkPanel({ local, language, shop, onSay, onClose }: Props) {
+  const t = useText()
   const [situation, setSituation] = useState(local.situation)
   const [choices, setChoices] = useState<Record<string, Situation>>({})
   const [opening, setOpening] = useState<Opening | null>(null)
@@ -27,7 +29,7 @@ export default function AiTalkPanel({ local, language, shop, onSay, onClose }: P
   const speak = useCallback(async (phrase: Phrase) => {
     saying.current(phrase)
     setSaid((before) => [...before, { mine: false, phrase }])
-    if (phrase.voice && !(await playVoice(phrase.voice))) setProblem('The voice is not ready now. Read it aloud instead.')
+    if (phrase.voice && !(await playVoice(phrase.voice))) setProblem(word('noVoice'))
   }, [])
 
   const begin = useCallback(async (chosen: string, stillHere: () => boolean = () => true) => {
@@ -92,11 +94,11 @@ export default function AiTalkPanel({ local, language, shop, onSay, onClose }: P
       <header>
         <strong>{local.name}</strong>
         <span><b className="ai-mark">AI</b> {local.job}</span>
-        <button type="button" className="talk-leave" onClick={onClose}>Leave</button>
+        <button type="button" className="talk-leave" onClick={onClose}>{t('leave')}</button>
       </header>
       {!shop && Object.keys(choices).length > 0 && (
         <label className="ai-topic">
-          Practise
+          {t('practise')}
           <select value={situation} onChange={(e) => setSituation(e.target.value)} disabled={busy}>
             {STREET_TALKS.filter((id) => choices[id]).map((id) => <option key={id} value={id}>{choices[id].title}</option>)}
           </select>
@@ -107,31 +109,31 @@ export default function AiTalkPanel({ local, language, shop, onSay, onClose }: P
         {said.map((one, i) => one.mine
           ? <p key={i} className="ai-mine">{one.text}</p>
           : <PhraseRow key={i} phrase={one.phrase} />)}
-        {busy && <p className="ai-thinking">{local.name} is thinking...</p>}
+        {busy && <p className="ai-thinking">{t('thinking', { name: local.name })}</p>}
       </div>
       {problem && <p className="ai-problem" role="status">{problem}</p>}
       {opening ? (
         <>
           <HoldToTalk
-            wait={busy ? 'Wait for the answer...' : null}
+            wait={busy ? t('waitAnswer') : null}
             onClip={(clip) => void send((talk) => sendVoice(talk, clip), null)}
             onProblem={setProblem}
           />
           <form onSubmit={sendText}>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={300} placeholder="Or type in any language" aria-label="Type a message" enterKeyHint="send" />
-            <button disabled={busy}>Send</button>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={300} placeholder={t('typeHere')} aria-label={t('typeHere')} enterKeyHint="send" />
+            <button disabled={busy}>{t('send')}</button>
           </form>
           <details className="ai-ideas">
-            <summary>What can I say? {ideas[0] && <b>{ideas[0].say}</b>}</summary>
+            <summary>{t('whatToSay')} {ideas[0] && <b>{ideas[0].say}</b>}</summary>
             {ideas.map((idea) => (
               <PhraseRow key={idea.kannada} phrase={idea} onUse={() => void send((talk) => sendWords(talk, idea.kannada), idea.kannada)} />
             ))}
           </details>
         </>
       ) : problem && (
-        <button type="button" className="talk-hold" onClick={() => void begin(situation)}>Try again</button>
+        <button type="button" className="talk-hold" onClick={() => void begin(situation)}>{t('tryAgain')}</button>
       )}
-      <small className="ai-note">{local.name} is a computer, not a person. Your voice goes to Sarvam AI and is not saved.</small>
+      <small className="ai-note">{t('isComputer', { name: local.name })}</small>
     </section>
   )
 }

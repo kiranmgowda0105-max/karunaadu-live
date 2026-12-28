@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Language } from '../../live/messages.ts'
+import { silence } from '../../live/wav.ts'
 
 /** The Kannada lines come from the server file kannada-lines.json, the only place where they are written. */
 export type Line = { kannada: string; say: string; english: string; hindi: string }
@@ -27,6 +28,14 @@ export const meaningOf = (line: Line, language: Language) => (language === 'hi-I
 export const voiceOf = (id: string) => `/api/lines/${id}/voice`
 
 const voice = new Audio()
+let unlocked = false
+
+/** Phones only play sound from an element that was first played during a tap. Call this on every tap. */
+export function unlockVoice() {
+  if (unlocked || isSpeaking()) return
+  voice.src = silence()
+  voice.play().then(() => (unlocked = true)).catch(() => {})
+}
 
 /** Plays a voice. Resolves to false if it is not available, so the page can ask people to read it. */
 export async function playVoice(address: string, slowly = false) {

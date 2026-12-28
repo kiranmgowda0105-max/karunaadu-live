@@ -1,4 +1,4 @@
-import { toWav } from './wav.ts'
+import { silence } from './wav.ts'
 
 /**
  * Plays voices one after another. It uses one audio element for everything, because iPhones
@@ -21,7 +21,7 @@ export class Speaker {
   /** Must be called during a tap. Plays a moment of silence. */
   unlock() {
     if (this.playing) return
-    this.audio.src = URL.createObjectURL(new Blob([toWav(new Float32Array(1600))], { type: 'audio/wav' }))
+    this.audio.src = silence()
     this.audio.play().catch(() => {})
   }
 

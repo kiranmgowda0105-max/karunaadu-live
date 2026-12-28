@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ObstacleGrid } from './collisions.ts'
 import { drive, VEHICLES, type DriveInput, type VehicleKind } from './driving.ts'
+import { text } from '../text/text.ts'
 import { GLASS, GLOW, PAINT } from './modelBuilder.ts'
 import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
@@ -87,6 +88,7 @@ export class CityGame {
   private lesson: Local | null = null
   private lessonLine: Phrase | null = null
   private readonly backdrop = makeBackdrop(() => this.reflectSky())
+  private readonly roster: Roster
   private readonly others: OtherPlayers
   private readonly overhead: Overhead
   private readonly obstacles: ObstacleGrid
@@ -126,6 +128,7 @@ export class CityGame {
     onSpeed: (kmh: number) => void, onStatus: (status: Status) => void, onAsk: (id: string) => void,
   ) {
     setPictureShare(quality === 'high' ? 1 : 0.5)
+    this.roster = roster
     this.others = new OtherPlayers(roster)
     this.overhead = new Overhead(roster, (id) => this.pressTag(id, onAsk))
     this.quality = QUALITY[quality]
@@ -237,12 +240,20 @@ export class CityGame {
     this.teleport(START)
   }
 
-  /** People who enter one after another start in a row, close enough to talk, not inside each other. */
-  lineUp(number: number) {
+  /** People who enter start side by side, close enough to talk: everyone takes the first free place. */
+  lineUp() {
     const { x, z } = this.place
     if (this.mode !== 'driving' || Math.hypot(x - START.x, z - START.z) > 1) return
-    const ahead = (number % 6) * 5.5
-    this.teleport(stopOnRoad(START.x - Math.sin(START.heading) * ahead, START.z - Math.cos(START.heading) * ahead, START.heading))
+    const now = performance.now()
+    const others = [...this.roster.players.values()].map(({ track }) => track.at(now))
+    for (let slot = 0; slot < 12; slot++) {
+      const ahead = Math.floor(slot / 2) * 12 + (slot % 2) * 5.5
+      const across = slot % 2 ? -1.7 : 1.7
+      const { x: sx, z: sz, heading } = stopOnRoad(START.x - Math.sin(START.heading) * ahead, START.z - Math.cos(START.heading) * ahead, START.heading)
+      const place = { x: sx - Math.cos(heading) * across, z: sz + Math.sin(heading) * across, heading }
+      if (others.some((other) => Math.hypot(other.x - place.x, other.z - place.z) < 3)) continue
+      return this.teleport(place)
+    }
   }
 
   /** Moves the player, and the vehicle if they are in one. */
@@ -345,10 +356,10 @@ export class CityGame {
       place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '',
     })
     const { stage, person } = this.ride
-    if (person && (stage === 'waiting' || stage === 'close')) tag('passenger', person, stage === 'close' ? '🛺 Pick up' : null)
+    if (person && (stage === 'waiting' || stage === 'close')) tag('passenger', person, stage === 'close' ? `🛺 ${text('getIn')}` : null)
     const teacher = this.lesson && this.crowd.find(this.lesson.id)
     if (teacher) tag('local', teacher, null, this.lessonLine)
-    else if (this.student) tag('local', this.student, `🗣 Talk to ${this.student.character.name}`)
+    else if (this.student) tag('local', this.student, `🗣 ${text('talkTo', { name: this.student.character.name })}`)
     const spoken = this.voices.now
     // One tag for each person is enough.
     if (spoken && spoken.who !== this.student) {

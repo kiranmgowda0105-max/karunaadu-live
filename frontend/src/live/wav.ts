@@ -26,6 +26,9 @@ export function toWav(samples: Float32Array): ArrayBuffer {
   return buffer
 }
 
+/** A tenth of a second of nothing. */
+export const silence = () => URL.createObjectURL(new Blob([toWav(new Float32Array(1600))], { type: 'audio/wav' }))
+
 /** The phone can always read its own recording, so it unpacks it and packs it again as WAV. */
 export async function clipToWav(clip: Blob): Promise<Blob> {
   // This kind of audio context also changes the sound to 16,000 samples a second for us.

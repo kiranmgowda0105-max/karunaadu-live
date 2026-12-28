@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { text } from '../text/text.ts'
 import { LANGUAGES } from './messages.ts'
 import type { Bubble, Roster } from './roster.ts'
 
@@ -12,6 +13,8 @@ type Tag = { root: HTMLDivElement; bubble: HTMLDivElement; name: HTMLElement; as
 export type Guest = { id: string; name: string; state: string; place: Place; button: string | null; big: string; small: string; /** Not held at the edge of the screen when out of sight. */ loose?: boolean }
 
 const point = new THREE.Vector3()
+/** On phones the lower part of the screen belongs to the driving buttons. */
+const BUTTONS = matchMedia('(pointer: coarse)').matches ? 200 : 0
 
 /** Name tags, mic buttons and speech bubbles. They are normal page elements that follow a 3D point. */
 export class Overhead {
@@ -54,9 +57,9 @@ export class Overhead {
         nearest = distance
         this.nearest = id
       }
-      const state = other.away ? 'reconnecting' : LANGUAGES[other.language]
+      const state = other.away ? text('reconnecting') : LANGUAGES[other.language]
       this.write(tag, other.name, state, bubble, free && distance < TALK_DISTANCE, other.language === 'kn-IN')
-      this.place(tag, place, camera, width, height, distance < NAME_DISTANCE || bubble !== null, bubble !== null)
+      this.place(tag, place, camera, width, height, distance < NAME_DISTANCE || bubble !== null, bubble !== null || (free && distance < TALK_DISTANCE))
     }
     const mine = this.bubble('me', now)
     const tag = this.tag('me')
@@ -99,7 +102,7 @@ export class Overhead {
   }
 
   /** Touches the page only when something changed. textContent also keeps typed code from running. */
-  private write(tag: Tag, name: string, state: string, bubble: Bubble | null, canAsk: boolean, local: boolean, button = `🎤 Talk to ${name}`) {
+  private write(tag: Tag, name: string, state: string, bubble: Bubble | null, canAsk: boolean, local: boolean, button = `🎤 ${text('talkTo', { name })}`) {
     const shown = [name, state, bubble?.big, bubble?.small, canAsk, button].join('|')
     if (shown === tag.shown) return
     tag.shown = shown
@@ -138,7 +141,7 @@ export class Overhead {
     // Keep bubbles on the screen, even close to an edge.
     const half = pinned ? tag.root.offsetWidth / 2 + 8 : 0
     const x = Math.max(half, Math.min(width - half, ((point.x + 1) / 2) * width))
-    const y = Math.max(150, ((1 - point.y) / 2) * height)
+    const y = Math.max(150, Math.min(height - BUTTONS, ((1 - point.y) / 2) * height))
     tag.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
   }
 }

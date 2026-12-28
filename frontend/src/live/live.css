@@ -383,3 +383,43 @@
   max-width: 4.2rem;
   height: auto;
 }
+
+.mic-off {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.mic-off p,
+.in-app p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.in-app {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.9rem;
+  background: #ffe3a3;
+  border-radius: 0.7rem;
+}
+
+.in-app a,
+.city .in-app button {
+  padding: 0.3rem 0;
+  color: #7a3b4e;
+  font-weight: 700;
+  text-decoration: underline;
+  background: none;
+}
+
+.join-card .join-looks {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.join-card .join-looks legend {
+  grid-column: 1 / -1;
+}

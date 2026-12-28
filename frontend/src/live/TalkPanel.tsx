@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import HoldToTalk from './HoldToTalk.tsx'
 import type { LiveSession, LiveState, Person } from './liveSession.ts'
 import { LANGUAGES } from './messages.ts'
+import { useText } from '../text/text.ts'
 
 /** Shown while two people are connected. The game keeps running behind it. */
 export default function TalkPanel({ session, state, partner }: { session: LiveSession; state: LiveState; partner: Person }) {
+  const t = useText()
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState<'block' | 'report' | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -19,21 +21,21 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
     if (text && !state.sending && session.say(text)) setDraft('')
   }
 
-  const wait = state.sending ? 'translating...' : state.online ? null : 'Reconnecting...'
+  const wait = state.sending ? t('translating') : state.online ? null : t('reconnecting')
 
   return (
     <section className="talk-panel" aria-label={`Talking with ${partner.name}`}>
       <header>
         <strong>{partner.name}</strong> <span>{LANGUAGES[partner.language]}</span>
-        <button type="button" onClick={() => setAsking('block')}>Block</button>
-        <button type="button" onClick={() => setAsking('report')}>Report</button>
-        <button type="button" className="talk-leave" onClick={() => session.end()}>Leave</button>
+        <button type="button" onClick={() => setAsking('block')}>{t('block')}</button>
+        <button type="button" onClick={() => setAsking('report')}>{t('report')}</button>
+        <button type="button" className="talk-leave" onClick={() => session.end()}>{t('leave')}</button>
       </header>
       {asking && (
         <p className="talk-confirm">
-          {asking === 'block' ? `Block ${partner.name}?` : `Report and block ${partner.name}?`}
-          <button type="button" onClick={() => session.block(partner.id, asking === 'report')}>Yes</button>
-          <button type="button" onClick={() => setAsking(null)}>No</button>
+          {asking === 'block' ? t('sureBlock', { name: partner.name }) : t('sureReport', { name: partner.name })}
+          <button type="button" onClick={() => session.block(partner.id, asking === 'report')}>{t('yes')}</button>
+          <button type="button" onClick={() => setAsking(null)}>{t('no')}</button>
         </p>
       )}
       <ul ref={listRef} aria-live="polite">
@@ -43,8 +45,8 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
             {line.translated && <small>{line.mine ? line.translated : line.original}</small>}
             {(line.voice || line.spoken) && (
               <span className="talk-replay">
-                {line.voice && <button type="button" onClick={() => session.replay(line.voice!)}>▶ Real voice</button>}
-                {line.spoken && <button type="button" onClick={() => session.replay(line.spoken!)}>▶ Translation</button>}
+                {line.voice && <button type="button" onClick={() => session.replay(line.voice!)}>▶ {t('realVoice')}</button>}
+                {line.spoken && <button type="button" onClick={() => session.replay(line.spoken!)}>▶ {t('translation')}</button>}
               </span>
             )}
           </li>
@@ -56,11 +58,11 @@ export default function TalkPanel({ session, state, partner }: { session: LiveSe
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={300}
-          placeholder="Or type here"
-          aria-label="Type a message"
+          placeholder={t('typeHere')}
+          aria-label={t('typeHere')}
           enterKeyHint="send"
         />
-        <button disabled={state.sending || !state.online}>Send</button>
+        <button disabled={state.sending || !state.online}>{t('send')}</button>
       </form>
     </section>
   )

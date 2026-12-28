@@ -260,6 +260,7 @@ export default function TalkRoom() {
           </ul>
           {partnerTranslating && partner && <p role="status">{partner.name} spoke, translating...</p>}
 
+          {recorder.micProblem && <p role="alert">Mic: {recorder.micProblem}</p>}
           {recorder.micReady ? (
             <button
               type="button"

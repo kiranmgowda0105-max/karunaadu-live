@@ -2,25 +2,28 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { FullMap, MiniMap } from './CityMap.tsx'
 import { CityGame, type Control, type Saved, type Status } from './cityGame.ts'
 import AiTalkPanel from './fun/AiTalkPanel.tsx'
-import { meaningOf, sayLine, useLines } from './fun/lines.ts'
+import { meaningOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
 import PhraseBook from './fun/PhraseBook.tsx'
 import RideCard from './fun/RideCard.tsx'
 import { rememberQuality, startingQuality } from './quality.ts'
 import type { VehicleKind } from './driving.ts'
 import Joystick from './Joystick.tsx'
+import { text, useText } from '../text/text.ts'
 import { AREAS, type AreaId } from './world/plan.ts'
 import { lastDetails } from '../live/joinDetails.ts'
 import JoinScreen from '../live/JoinScreen.tsx'
 import { LiveSession } from '../live/liveSession.ts'
 import { LANGUAGES, type JoinDetails } from '../live/messages.ts'
 import TalkPanel from '../live/TalkPanel.tsx'
+import { micHelp } from '../device/browser.ts'
+import { micProblemOf } from '../useRecorder.ts'
 import './city.css'
 import '../live/live.css'
 
-const CHOICES: { kind: VehicleKind; kannada: string; english: string }[] = [
-  { kind: 'auto', kannada: 'ಆಟೋ', english: 'Auto' },
-  { kind: 'scooter', kannada: 'ಸ್ಕೂಟರ್', english: 'Scooter' },
-  { kind: 'bus', kannada: 'ಬಸ್', english: 'Bus' },
+const CHOICES: { kind: VehicleKind; kannada: string }[] = [
+  { kind: 'auto', kannada: 'ಆಟೋ' },
+  { kind: 'scooter', kannada: 'ಸ್ಕೂಟರ್' },
+  { kind: 'bus', kannada: 'ಬಸ್' },
 ]
 
 const KEYS: Record<string, Control> = {
@@ -37,6 +40,8 @@ const KEYS: Record<string, Control> = {
   ShiftRight: 'run',
 }
 
+const TAPS = ['pointerdown', 'pointerup', 'click'] as const
+
 /** Very old devices, or browsers with graphics turned off, can't draw 3D. */
 function canShow3D() {
   const test = document.createElement('canvas').getContext('webgl2')
@@ -52,12 +57,15 @@ async function askForMic() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     stream.getTracks().forEach((track) => track.stop())
-  } catch {
-    session.notify('Without the mic you can still type. Allow it in the browser to talk.')
+  } catch (error) {
+    const problem = micProblemOf(error)
+    session.notify(problem === 'blocked' ? `${text('micBlocked')} ${text(micHelp())}` : text(problem === 'missing' ? 'micMissing' : 'micUnsupported'))
   }
 }
 
-export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void }) {
+export default function CityScreen() {
+  const t = useText()
+  const [menuOpen, setMenuOpen] = useState(false)
   const live = useSyncExternalStore(session.subscribe, session.snapshot)
   const [alone, setAlone] = useState(false)
   const worldRef = useRef<HTMLDivElement>(null)
@@ -105,7 +113,10 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
     }, setStatus, (id) => session.ask(id))
     gameRef.current.setLook(lastDetails().look)
     session.follow(() => gameRef.current?.player ?? null)
-    const wakeSound = () => gameRef.current?.sound.wake()
+    const wakeSound = () => {
+      gameRef.current?.sound.wake()
+      unlockVoice()
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return // Typing, not driving.
       wakeSound()
@@ -125,12 +136,13 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
     window.addEventListener('blur', releaseAll)
-    window.addEventListener('pointerdown', wakeSound)
+    // iPhones count lifting the finger as the tap, other browsers pressing it.
+    for (const tap of TAPS) window.addEventListener(tap, wakeSound)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
       window.removeEventListener('blur', releaseAll)
-      window.removeEventListener('pointerdown', wakeSound)
+      for (const tap of TAPS) window.removeEventListener(tap, wakeSound)
       // Changing the quality builds a new game, which carries on from the same place.
       savedRef.current = gameRef.current?.save() ?? null
       gameRef.current?.dispose()
@@ -149,7 +161,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
   }, [talkingTo, quality])
 
   useEffect(() => {
-    if (live.stage === 'in') gameRef.current?.lineUp(session.number)
+    if (live.stage === 'in') gameRef.current?.lineUp()
   }, [live.stage])
 
   function join(details: JoinDetails) {
@@ -170,7 +182,6 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
   }
 
   const walking = status.mode === 'walking'
-  const vehicleName = CHOICES.find(({ kind }) => kind === status.vehicle)!.english.toLowerCase()
 
   const holdButton = (control: Control, label: string, name: string) => (
     <button
@@ -218,8 +229,9 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           dragRef.current = { x: e.clientX, y: e.clientY }
         }}
       />
-      <div className="city-vehicles" role="group" aria-label="Choose a vehicle">
-        {!walking && CHOICES.map(({ kind, kannada, english }) => (
+      <div className="city-vehicles" role="group" aria-label={t('menu')}>
+        <button type="button" aria-expanded={menuOpen} onClick={(e) => { setMenuOpen(!menuOpen); e.currentTarget.blur() }}>☰ {t('menu')}</button>
+        {!walking && CHOICES.map(({ kind, kannada }) => (
           <button
             key={kind}
             type="button"
@@ -229,36 +241,26 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
               e.currentTarget.blur() // Otherwise Space would press this button instead of braking.
             }}
           >
-            <span lang="kn">{kannada}</span> {english}
+            <span lang="kn">{kannada}</span> {t(kind)}
           </button>
         ))}
-        <button type="button" onClick={(e) => { gameRef.current?.backToStart(); e.currentTarget.blur() }}>
-          Back to start
-        </button>
-        <button type="button" aria-pressed={phrasesOpen} onClick={(e) => { setPhrasesOpen(!phrasesOpen); e.currentTarget.blur() }}>
-          My Kannada
-        </button>
-        <button
-          type="button"
-          aria-pressed={muted}
-          onClick={(e) => {
-            setMuted(!muted)
-            e.currentTarget.blur()
-          }}
-        >
-          {muted ? 'Sound off' : 'Sound on'}
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            const next = quality === 'high' ? 'low' : 'high'
-            rememberQuality(next)
-            setQuality(next)
-            e.currentTarget.blur()
-          }}
-        >
-          Quality: {quality === 'high' ? 'High' : 'Low'}
-        </button>
+        {menuOpen && (
+          <div className="city-menu">
+            <button type="button" onClick={() => { setPhrasesOpen(true); setMenuOpen(false) }}>{t('myKannada')}</button>
+            <button type="button" onClick={() => { gameRef.current?.backToStart(); setMenuOpen(false) }}>{t('backToStart')}</button>
+            <button type="button" aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? t('soundOff') : t('soundOn')}</button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = quality === 'high' ? 'low' : 'high'
+                rememberQuality(next)
+                setQuality(next)
+              }}
+            >
+              {quality === 'high' ? t('qualityHigh') : t('qualityLow')}
+            </button>
+          </div>
+        )}
       </div>
       {/* A new key restarts the animation each time you enter another area. */}
       <p key={area.id} className="city-area" aria-live="polite">
@@ -273,7 +275,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         <FullMap
           getPlayer={getPlayer}
           getRoute={getRoute}
-          title={asking ? 'Where does your passenger want to go?' : 'Where do you want to go?'}
+          title={asking ? t('whereRide') : t('whereTo')}
           onClose={() => setMapOpen(false)}
           onJump={chooseArea}
         />
@@ -283,19 +285,19 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
       </p>
       <p className="city-help">
         {talking
-          ? 'Hold V to talk. You can keep moving.'
+          ? t('helpTalk')
           : walking
-          ? 'W A S D to walk, Shift to run, E to talk, drag to look around, M for the map'
-          : 'W A S D or arrows to drive, Space for the handbrake, H for the horn, F to get out, M for the map'}
+          ? t('helpWalk')
+          : t('helpDrive')}
       </p>
       {live.stage === 'in' ? (
         <p className="room-info">
-          <span>{live.online ? <><span className="room-name">Room {live.room} · </span>{live.people} here</> : 'Reconnecting...'}</span>
-          <button type="button" onClick={() => session.leaveRoom()}>Exit</button>
+          <span>{live.online ? <><span className="room-name">{live.room} · </span>{t('peopleHere', { count: live.people })}</> : t('reconnecting')}</span>
+          <button type="button" onClick={() => session.leaveRoom()}>{t('exit')}</button>
         </p>
       ) : alone ? (
         <p className="room-info">
-          <button type="button" onClick={() => setAlone(false)}>Meet people</button>
+          <button type="button" onClick={() => setAlone(false)}>{t('meetPeople')}</button>
         </p>
       ) : (
         <JoinScreen
@@ -303,7 +305,6 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           problem={live.notice}
           onJoin={join}
           onAlone={() => setAlone(true)}
-          onVoiceTest={onVoiceTest}
           onLook={(look) => gameRef.current?.setLook(look)}
         />
       )}
@@ -311,7 +312,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         // A new key plays the message again for each event.
         <p key={event} className="event-news" role="status">
           <strong lang="kn">{book.lines[`event-${event}`].kannada}</strong>
-          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`], language)}{event === 'cow' && !walking ? '. Use the horn.' : ''}</span>
+          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`], language)}{event === 'cow' && !walking ? `. ${t('useHorn')}` : ''}</span>
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
       )}
@@ -336,17 +337,17 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
         <div className="talk-request" role="alertdialog" aria-label="Talk request">
           {live.request.iAsked ? (
             <>
-              Asking {live.request.person.name}...
+              {t('askingThem', { name: live.request.person.name })}
               <div>
-                <button type="button" onClick={() => session.end()}>Cancel</button>
+                <button type="button" onClick={() => session.end()}>{t('cancel')}</button>
               </div>
             </>
           ) : (
             <>
-              <strong>{live.request.person.name}</strong> speaks {LANGUAGES[live.request.person.language]} and wants to talk
+              {t('wantsToTalk', { name: live.request.person.name, language: LANGUAGES[live.request.person.language] })}
               <div>
-                <button type="button" className="yes" onClick={() => session.answer(true)}>Accept</button>
-                <button type="button" onClick={() => session.answer(false)}>Decline</button>
+                <button type="button" className="yes" onClick={() => session.answer(true)}>{t('accept')}</button>
+                <button type="button" onClick={() => session.answer(false)}>{t('decline')}</button>
               </div>
             </>
           )}
@@ -355,7 +356,7 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
       {live.partner && <TalkPanel key={live.partner.id} session={session} state={live} partner={live.partner} />}
       {walking && status.canSwitch && (
         <p className="city-prompt">
-          <kbd>F</kbd> Get in the {vehicleName}
+          <kbd>F</kbd> {t('getIn')}: {t(status.vehicle)}
         </p>
       )}
       {walking ? (
@@ -366,8 +367,8 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
             />
           </div>
           <div className="city-pads city-pads-pedals">
-            {status.canSwitch && switchButton('Get in')}
-            {holdButton('run', 'Run', 'Run')}
+            {status.canSwitch && switchButton(t('getIn'))}
+            {holdButton('run', t('run'), t('run'))}
           </div>
         </>
       ) : (
@@ -378,11 +379,11 @@ export default function CityScreen({ onVoiceTest }: { onVoiceTest: () => void })
           </div>
           <div className="city-pads city-pads-pedals">
             <button type="button" className="pad pad-horn" onPointerDown={() => gameRef.current?.horn()}>
-              Horn
+              {t('horn')}
             </button>
-            {status.canSwitch && switchButton('Get out')}
-            {holdButton('back', 'Brake', 'Brake or reverse')}
-            {holdButton('go', 'Go', 'Go')}
+            {status.canSwitch && switchButton(t('getOut'))}
+            {holdButton('back', t('brake'), t('brake'))}
+            {holdButton('go', t('go'), t('go'))}
           </div>
         </>
       )}

@@ -1,3 +1,4 @@
+import { useText } from '../text/text.ts'
 import { useEffect, useRef } from 'react'
 import { drawMap, drawPlayer, MAP, MAP_HEIGHT, MAP_WIDTH } from './mapDrawing.ts'
 import type { Point } from './world/network.ts'
@@ -59,6 +60,7 @@ export function MiniMap({ getPlayer, getRoute, onOpen }: Props & { onOpen: () =>
 
 /** The whole city. Pressing an area takes you there. */
 export function FullMap({ getPlayer, getRoute, title, onJump, onClose }: Props & { title: string; onJump: (area: AreaId) => void; onClose: () => void }) {
+  const t = useText()
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function FullMap({ getPlayer, getRoute, title, onJump, onClose }: Props &
       <div className="full-map-top">
         <h2>{title}</h2>
         <button type="button" onClick={onClose}>
-          Close
+          {t('close')}
         </button>
       </div>
       <div className="full-map-sheet" style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}>

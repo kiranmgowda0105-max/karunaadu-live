@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { micHelp } from '../device/browser.ts'
+import { useText } from '../text/text.ts'
 import { useRecorder } from '../useRecorder.ts'
 
 const MAX_TALK_MS = 15_000
@@ -12,7 +14,8 @@ type Props = {
 
 /** The green button. The V key works like holding it. The mic is on only while this is on the screen. */
 export default function HoldToTalk({ wait, onClip, onProblem }: Props) {
-  const { micReady, recording, openMic, start, stop } = useRecorder(onClip, onProblem, MAX_TALK_MS)
+  const t = useText()
+  const { micReady, micProblem, recording, openMic, start, stop } = useRecorder(onClip, onProblem, MAX_TALK_MS)
   const canTalk = micReady && !wait
 
   useEffect(() => void openMic(), [openMic])
@@ -38,7 +41,16 @@ export default function HoldToTalk({ wait, onClip, onProblem }: Props) {
     }
   }, [start, stop])
 
-  if (!micReady) return <button type="button" className="talk-hold" onClick={() => void openMic()}>Turn on mic</button>
+  if (!micReady) {
+    return (
+      <div className="mic-off">
+        {micProblem === 'blocked' && <p>{t('micBlocked')} {t(micHelp())}</p>}
+        {micProblem === 'missing' && <p>{t('micMissing')}</p>}
+        {micProblem === 'unsupported' && <p>{t('micUnsupported')}</p>}
+        <button type="button" className="talk-hold" onClick={() => void openMic()}>{t('turnOnMic')}</button>
+      </div>
+    )
+  }
   return (
     <button
       type="button"
@@ -53,7 +65,7 @@ export default function HoldToTalk({ wait, onClip, onProblem }: Props) {
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
     >
-      🎤 {recording ? 'Listening... let go to send' : (wait ?? 'Hold to talk')}
+      🎤 {recording ? t('listening') : (wait ?? t('holdToTalk'))}
     </button>
   )
 }

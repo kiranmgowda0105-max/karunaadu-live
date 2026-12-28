@@ -24,7 +24,8 @@ export class Sound {
   /** Browsers allow sound only after the player presses something, so this runs on the first press. */
   wake() {
     if (this.audio) {
-      if (this.audio.state === 'suspended') void this.audio.resume()
+      // iPhones call it "interrupted" after a phone call.
+      if (this.audio.state !== 'running') void this.audio.resume().catch(() => {})
       return
     }
     const audio = new AudioContext()

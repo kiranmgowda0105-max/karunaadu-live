@@ -27,11 +27,19 @@ const KEY = 'karunaadu-quality'
 
 /** What the player chose before. Otherwise Low on phones and High on laptops. */
 export function startingQuality(): Quality {
-  const saved = localStorage.getItem(KEY)
-  if (saved === 'high' || saved === 'low') return saved
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved === 'high' || saved === 'low') return saved
+  } catch {
+    // Storage is turned off in some private windows.
+  }
   return matchMedia('(pointer: coarse)').matches ? 'low' : 'high'
 }
 
 export function rememberQuality(quality: Quality) {
-  localStorage.setItem(KEY, quality)
+  try {
+    localStorage.setItem(KEY, quality)
+  } catch {
+    // It will simply not be remembered.
+  }
 }

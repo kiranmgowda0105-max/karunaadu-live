@@ -41,16 +41,3 @@ button {
   user-select: none;
   -webkit-user-select: none;
 }
-
-.screen-switch {
-  position: fixed;
-  z-index: 1;
-  top: max(0.75rem, env(safe-area-inset-top));
-  right: 0.75rem;
-  padding: 0.5rem 0.8rem;
-  color: #fff6e6;
-  background: #3b2433;
-  border: 0;
-  border-radius: 0.6rem;
-  cursor: pointer;
-}

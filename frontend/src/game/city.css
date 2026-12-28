@@ -637,3 +637,29 @@
     display: none;
   }
 }
+
+/* Things that are used less often. */
+.city-menu {
+  display: grid;
+  gap: 0.4rem;
+  flex-basis: 100%;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.6rem;
+  background: rgb(59 36 51 / 92%);
+  border-radius: 0.8rem;
+}
+
+.city .city-menu button {
+  text-align: left;
+  background: rgb(255 246 230 / 12%);
+}
+
+/* Without this, two quick taps on a phone zoom the page. */
+.city {
+  touch-action: manipulation;
+}
+
+.city-vehicles {
+  z-index: 2;
+}
