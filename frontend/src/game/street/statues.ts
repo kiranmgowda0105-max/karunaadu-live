@@ -81,9 +81,11 @@ export function buildStatue(kit: CityKit, x: number, z: number, name: string) {
   statue.scale.setScalar(0.76)
   extras.add(statue)
   kit.extra(extras, x, z)
-  // The figure is downloaded when somebody comes near enough to see it.
+  // The figure is downloaded when somebody comes near, also when the plate itself is not in the picture.
+  plaque.frustumCulled = false
   plaque.onBeforeRender = () => {
     plaque.onBeforeRender = () => {}
+    plaque.frustumCulled = true
     void raiseStatue(statue, kit.high, who)
   }
 }
