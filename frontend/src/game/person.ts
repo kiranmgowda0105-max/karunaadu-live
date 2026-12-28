@@ -133,7 +133,8 @@ export class Person {
     root.position.y += (move.lift ?? 0) * this.made
     root.rotation.y += (move.turn ?? 0) * this.made
     root.updateMatrixWorld(true)
-    if (move.head) this.bone('Neck').rotateOnWorldAxis(UP, move.head * this.made)
+    // The head and not the neck, because the shoulders of this skeleton hang from the neck.
+    if (move.head) this.turnBone(this.bone('Head'), new THREE.Quaternion().setFromAxisAngle(UP, move.head * this.made))
     for (const [side, arm] of [['L', move.left], ['R', move.right]] as const) {
       if (!arm) continue
       this.aim(this.bone(`${side}_UpperArm`), this.bone(`${side}_Forearm`), arm.upper)
@@ -158,6 +159,11 @@ export class Person {
     const now = end.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize()
     const goal = new THREE.Vector3(...direction).normalize().applyQuaternion(this.root.quaternion)
     const turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(now, goal), this.made)
+    this.turnBone(bone, turn)
+  }
+
+  /** Turns a bone as seen from the world, whatever way the bones above it point. */
+  private turnBone(bone: THREE.Object3D, turn: THREE.Quaternion) {
     const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion())
     bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent))
     bone.updateMatrixWorld(true)

@@ -57,8 +57,8 @@ export const MOVES = {
   /** Looks left and right, turns around and scratches the head. */
   confused(t: number): Move {
     const scratch = Math.sin(t * 0.8) > 0.1
-    const move: Move = { head: Math.sin(t * 1.05) * 0.95, turn: Math.sin(t * 0.42) * 0.7 }
-    if (scratch) move.right = { upper: [0.6, 0.2, -0.7], fore: [-0.5, 0.85 + Math.sin(t * 9) * 0.06, 0.1] }
+    const move: Move = { head: Math.sin(t * 1.05) * 0.85, turn: Math.sin(t * 0.42) * 0.7 }
+    if (scratch) move.right = { upper: [0.6, 0.2, -0.7], fore: [-0.62, 0.72 + Math.sin(t * 9) * 0.06, 0.3] }
     return move
   },
   /** Waiting for the ball, side on. */

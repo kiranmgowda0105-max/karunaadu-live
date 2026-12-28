@@ -217,6 +217,20 @@ export class Sound {
     return clip.duration
   }
 
+  /** Plays a recorded voice on top of the others. Used for a crowd that talks all at once. */
+  async speakOver(address: string, loud: number, side: number) {
+    const { audio } = this
+    if (!audio || this.muted) return
+    const clip = await fetch(address).then(async (reply) => (reply.ok ? await audio.decodeAudioData(await reply.arrayBuffer()) : null)).catch(() => null)
+    if (!clip || !this.audio) return
+    const [player, level, pan] = [audio.createBufferSource(), audio.createGain(), audio.createStereoPanner()]
+    player.buffer = clip
+    level.gain.value = loud
+    pan.pan.value = side
+    player.connect(level).connect(pan).connect(this.master)
+    player.start()
+  }
+
   moveVoice(loud: number, side: number) {
     if (!this.voice || !this.audio) return
     this.voice.level.gain.setTargetAtTime(loud, this.audio.currentTime, 0.1)

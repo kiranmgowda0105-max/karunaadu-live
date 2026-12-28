@@ -33,6 +33,7 @@ import { ShapesView } from './world/shapesView.ts'
 import { AREAS, areaAt, FOOTPATH, groundHeight, KERB, stopOnRoad, type AreaId, type Place } from './world/plan.ts'
 import type { SharedVehicle } from '../live/messages.ts'
 import type { Roster } from '../live/roster.ts'
+import type { Director } from './film/director.ts'
 import { OtherPlayers } from '../live/otherPlayers.ts'
 import { Overhead, type Guest } from '../live/overhead.ts'
 import { FOG_COLOR, makeBackdrop, SUN_DIRECTION } from './world/sky.ts'
@@ -217,6 +218,15 @@ export class CityGame {
     this.renderer.setAnimationLoop((time) => {
       if (time - this.lastTime >= this.gap) this.frame(time)
     })
+  }
+
+  /** Only in recording mode: decides what the camera sees. */
+  film: Director | null = null
+
+  /** The parts that recording mode moves by itself. */
+  get stage() {
+    const { crowd, person, walker } = this
+    return { crowd, person, walker }
   }
 
   private get mode(): Status['mode'] {
@@ -511,6 +521,10 @@ export class CityGame {
 
   private guests(): Guest[] {
     const list: Guest[] = []
+    for (const { who, line } of this.film?.said ?? []) {
+      list.push({ id: `film-${who.id}`, name: '', state: '', button: null, place: { x: who.x, y: who.height, z: who.z, top: 1.72 * (who.character.look.height ?? 1) + 0.25 }, big: line.kannada, small: '', loose: true })
+    }
+    if (this.film?.silent) return list
     const tag = (id: string, me: Member, button: string | null, line: Phrase | null = null) => list.push({
       id, name: me.character.name, state: `AI · ${id === 'passenger' ? 'passenger' : JOBS[me.character.role]}`, button,
       place: { x: me.x, y: me.height, z: me.z, top: 1.72 * (me.character.look.height ?? 1) + 0.25 }, big: line?.kannada ?? '', small: line?.say ?? '', phrase: line,
@@ -630,6 +644,7 @@ export class CityGame {
 
   /** Everyone else in the city moves. Traffic stops for the player and goes around vehicles that stand still. */
   private moveTraffic(dt: number) {
+    this.film?.update(dt)
     const { x, z, heading } = this.place
     this.syncVehicles()
     this.garage.update(x, z, this.quality.view, this.floorAt)
@@ -669,7 +684,7 @@ export class CityGame {
       const solids = this.solidsNear(car.x, car.z, this.vehicle)
       const inside = drive(car, this.input, VEHICLES[kind], solids, STEP, groundHeight)
       this.checkStuck(car, this.input.throttle !== 0, inside, solids)
-    } else if (this.scenes.batting) this.before = this.spot
+    } else if (this.scenes.batting || this.film) this.before = this.spot
     else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
@@ -771,6 +786,7 @@ export class CityGame {
     const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
     const target = vehicle ? vehicle.model.root : this.person.root
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.around(at.x, at.z), this.cameraFloor, dt)
+    this.film?.aim(this.follow.camera)
     this.shapes?.update(at.x, at.z, () => [...this.obstacles.all, ...this.garage.obstacles(), ...this.traffic.obstaclesNear(at.x, at.z), ...this.animals.obstaclesNear(at.x, at.z), ...this.signals.obstaclesNear(at.x, at.z), ...this.scenes.obstaclesNear(at.x, at.z)])
     this.traffic.hideAround(this.follow.camera.position)
     this.moveSun(at)

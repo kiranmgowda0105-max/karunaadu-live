@@ -238,3 +238,12 @@ letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read 
 - **Guru points** (local): 10 for each phrase the newcomer learned from them, so 30 for a lesson, as before.
 - Points stay in the browser on a signed card. **Without `SCORE_SECRET` on the server they start at 0 after every restart.**
 - *Say it without help* uses speech-to-text (about ₹0.04 a try), at most 200 tries a day.
+
+**Stage 5: recording mode** (`frontend/src/game/film`), opened only with `?film=1`. No menus, no names, no buttons.
+
+- **1** LOST: a newcomer with a backpack at the Majestic bus bays. Nine people talk around him, only in Kannada script. 18 seconds.
+- **2** CITY: 20 seconds: Vidhana Soudha, Kempegowda, MG Road, Koramangala, the lake road and the bus station.
+- **3** TITLE: "Karunaadu Live" over the city. It keeps moving, so stop your recorder when you like.
+- **4 to 8** play the street scenes: cricket, wedding, argument, tea stall, cow. **Esc** goes back to the list.
+- Every key starts its shot from the first moment, as often as you like. The camera paths are plain numbers in `film/shots.ts`.
+- Bug fixed on the way: turning the neck twisted the shoulders (they hang from the neck in this skeleton). Now only the head turns.
