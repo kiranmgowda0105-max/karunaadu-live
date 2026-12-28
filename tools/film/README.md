@@ -17,3 +17,13 @@ Start the game first (`npm run dev` in `frontend/`), then in this folder:
 The evening light exists only here (`stage.js`), not in the game.
 
 Your own narration: save it as `video/film/narration-full.wav` (and `narration-public.wav`), then repeat `sound.mjs` and step 7.
+
+## The "Next stop" teaser
+
+`next/` makes `video/next-stop.mp4` (48 seconds): the auto flies to Mysuru, Hampi and Mangaluru. These places are ideas for later and are not in the game.
+With the game running on port 5174, from `tools/film`:
+
+1. `node next/rig.mjs film go:4.5 fly:3 mysuru:8 hampi:8 mangaluru:8 all:5 behind:6` renders the floating islands (`next/world.js`).
+2. `node next/text.mjs 0 16`, then `16 32`, then `32 48` draws the text.
+3. `node next/sound.mjs` makes the music and the sounds in code.
+4. `node next/join.mjs` puts it together.
