@@ -8,6 +8,7 @@ import { FollowCamera, type View } from './followCamera.ts'
 import type { Local, Phrase } from './fun/aiTalk.ts'
 import { MissionStage, type MissionInfo, type MissionStatus } from './fun/mission.ts'
 import { Ride, type RideStatus } from './fun/ride.ts'
+import { Scenes, type SceneStatus } from './fun/scenes/index.ts'
 import { StreetEvents, type EventKind } from './fun/streetEvents.ts'
 import { StreetVoices } from './fun/streetVoices.ts'
 import { claimOf, Garage, placeToStepOut, waitingVehicles, type Claim } from './garage.ts'
@@ -69,7 +70,7 @@ type Controls = DriveInput & { run: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { driving: string | null; walker: Walker; vehicles: Claim[] }
 /** What the page needs to know to show the right buttons. */
-export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null; mission: MissionStatus | null }
+export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null; scene: SceneStatus | null; mission: MissionStatus | null }
 
 /** How the game tells the page something. */
 export type Page = {
@@ -103,6 +104,7 @@ export class CityGame {
   readonly crowd: Crowd
   private readonly animals: Animals
   readonly events: StreetEvents
+  readonly scenes: Scenes
   readonly ride: Ride
   readonly mission: MissionStage
   private missionLine: Phrase | null = null
@@ -155,11 +157,15 @@ export class CityGame {
     this.traffic = new Traffic(this.quality.traffic)
     this.crowd = new Crowd(this.quality.people, this.city.counters, this.city.hangouts, this.floorAt)
     this.animals = new Animals(this.quality.dogs, this.quality.cows)
-    this.events = new StreetEvents(this.crowd, this.animals, this.city.hangouts, this.city.obstacles, this.sound, quality === 'high')
+    this.events = new StreetEvents(this.crowd, this.sound, quality === 'high')
     this.voices = new StreetVoices(this.crowd, this.sound)
     this.ride = new Ride(this.crowd, this.city.obstacles, this.sound)
     this.mission = new MissionStage(this.crowd, this.city)
     this.garage = new Garage(saved?.vehicles ?? waitingVehicles())
+    this.scenes = new Scenes({
+      crowd: this.crowd, voices: this.voices, sound: this.sound, animals: this.animals, garage: this.garage,
+      solid: this.city.obstacles, hangouts: this.city.hangouts, high: quality === 'high',
+    })
     this.takeover = new Takeover({
       traffic: this.traffic, garage: this.garage, crowd: this.crowd, voices: this.voices, city: this.city,
       solidsNear: (x, z, except) => this.solidsNear(x, z, except), ask: page.onTake, giveBack: page.onPark,
@@ -182,7 +188,7 @@ export class CityGame {
 
     this.scene.fog = new THREE.Fog(FOG_COLOR, this.quality.view * 0.2, this.quality.view)
     this.addLight()
-    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.garage.group, this.ride.beacon, this.mission.group)
+    this.scene.add(this.backdrop.group, this.city.group, this.traffic.group, this.crowd.group, this.animals.group, this.others.group, this.signals.group, this.events.group, this.scenes.group, this.garage.group, this.ride.beacon, this.mission.group)
     this.obstacles = this.city.obstacles
     this.follow.snap(START.heading)
     if (saved) this.restore(saved)
@@ -219,8 +225,34 @@ export class CityGame {
 
   /** The F key: get out if driving, or get into the closest vehicle. */
   switchMode() {
+    if (this.scenes.batting) return this.leaveBat()
     if (this.vehicle) this.getOut()
     else this.takeover.start(this.walker.x, this.walker.z)
+  }
+
+  // --- Gully cricket
+
+  /** The B key: bat, or stop batting. */
+  toggleBat() {
+    const { cricket, batting } = this.scenes
+    if (batting) return this.leaveBat()
+    if (!cricket?.canBat || this.vehicle || this.talking) return
+    this.endLesson()
+    const { x, z, heading } = cricket.startBatting()
+    Object.assign(this.walker, { x, z, y: this.floorAt(x, z, 0.2), heading, speed: 0, fall: 0 })
+    this.before = this.spot
+    this.follow.snap(heading)
+    this.person.pose = 'bat'
+  }
+
+  /** Space, or the big button: hit the ball. */
+  swing() {
+    if (this.scenes.batting) this.scenes.cricket!.swing()
+  }
+
+  private leaveBat() {
+    if (this.scenes.batting) this.scenes.cricket!.stopBatting()
+    this.person.pose = 'rest'
   }
 
   private getIn(vehicle: Vehicle) {
@@ -332,6 +364,8 @@ export class CityGame {
   teleport(place: Place) {
     this.voices.stop()
     this.events.stop()
+    this.leaveBat()
+    this.scenes.clear()
     this.ride.cancel()
     this.takeover.cancel()
     this.endLesson()
@@ -354,6 +388,7 @@ export class CityGame {
     if (this.vehicle) setRider(this.vehicle.model.rider, PLAYER_LOOKS[look % PLAYER_LOOKS.length].look)
     this.person = new Person(look)
     this.scene.add(this.person.root)
+    if (this.scenes.batting) this.person.pose = 'bat'
     this.showRiders()
   }
 
@@ -515,10 +550,11 @@ export class CityGame {
   horn() {
     if (!this.vehicle) return
     this.sound.horn(this.vehicle.kind)
-    this.events.honk(this.vehicle.car.x, this.vehicle.car.z)
+    this.scenes.honk(this.vehicle.car.x, this.vehicle.car.z)
   }
 
   save(): Saved {
+    this.scenes.clear()
     this.takeover.cancel()
     return { driving: this.vehicle?.id ?? null, walker: { ...this.walker }, vehicles: this.garage.claims() }
   }
@@ -612,7 +648,9 @@ export class CityGame {
     this.crowd.update(dt, player, heavies, this.obstacles, this.quality.view)
     this.animals.update(dt, player, heavies)
     this.signals.update(dt, x, z)
-    this.events.update(dt, player, this.talking)
+    this.events.update(dt, this.talking)
+    if (this.talking || this.mission.actor) this.leaveBat()
+    this.scenes.update(dt, { x, z, heading, person: this.person }, this.talking || this.mission.actor !== null)
     const inAuto = this.vehicle?.kind === 'auto' && !this.mission.actor
     this.ride.update(dt, { x, z, heading, speed: this.vehicle?.car.speed ?? 0 }, inAuto, this.talking)
     this.passenger.visible = this.ride.inside
@@ -631,7 +669,8 @@ export class CityGame {
       const solids = this.solidsNear(car.x, car.z, this.vehicle)
       const inside = drive(car, this.input, VEHICLES[kind], solids, STEP, groundHeight)
       this.checkStuck(car, this.input.throttle !== 0, inside, solids)
-    } else {
+    } else if (this.scenes.batting) this.before = this.spot
+    else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })
       const solids = this.solidsNear(walker.x, walker.z)
@@ -643,7 +682,7 @@ export class CityGame {
 
   /** The city, parked vehicles, traffic, cows and signals: everything to bump into here. */
   private solidsNear(x: number, z: number, except?: Vehicle): Obstacle[] {
-    return [...this.obstacles.near(x, z), ...this.garage.obstacles(except), ...this.traffic.obstaclesNear(x, z), ...this.animals.obstaclesNear(x, z), ...this.signals.obstaclesNear(x, z)]
+    return [...this.obstacles.near(x, z), ...this.garage.obstacles(except), ...this.traffic.obstaclesNear(x, z), ...this.animals.obstaclesNear(x, z), ...this.signals.obstaclesNear(x, z), ...this.scenes.obstaclesNear(x, z)]
   }
 
   /** The surface someone stands on at a place: road, footpath, step or platform. from is how high they were. */
@@ -732,7 +771,7 @@ export class CityGame {
     const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
     const target = vehicle ? vehicle.model.root : this.person.root
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.around(at.x, at.z), this.cameraFloor, dt)
-    this.shapes?.update(at.x, at.z, () => [...this.obstacles.all, ...this.garage.obstacles(), ...this.traffic.obstaclesNear(at.x, at.z), ...this.animals.obstaclesNear(at.x, at.z), ...this.signals.obstaclesNear(at.x, at.z)])
+    this.shapes?.update(at.x, at.z, () => [...this.obstacles.all, ...this.garage.obstacles(), ...this.traffic.obstaclesNear(at.x, at.z), ...this.animals.obstaclesNear(at.x, at.z), ...this.signals.obstaclesNear(at.x, at.z), ...this.scenes.obstaclesNear(at.x, at.z)])
     this.traffic.hideAround(this.follow.camera.position)
     this.moveSun(at)
     this.showWeather()
@@ -767,6 +806,7 @@ export class CityGame {
       lesson: this.lesson,
       ride: this.ride.status,
       event: this.events.current,
+      scene: this.talking ? null : this.scenes.status(this.place),
       mission: this.mission.status,
     }
     const text = JSON.stringify(status)

@@ -21,6 +21,8 @@ export class StreetVoices {
   now: Spoken | null = null
   /** What was said last, so the player can still look it up. */
   last: Line | null = null
+  /** A street scene is close, and its people do the talking. */
+  hush = false
   private lines: Record<string, Line> | null = null
   private turns: Turn[] = []
   private crew: Member[] = []
@@ -50,7 +52,7 @@ export class StreetVoices {
     if (this.turns.length) return this.speak(this.turns.shift()!, player)
     if (this.now) this.stop()
     this.wait -= dt
-    if (this.wait > 0 || !this.lines) return
+    if (this.wait > 0 || !this.lines || this.hush) return
     this.wait = 1
     this.choose(player)
   }

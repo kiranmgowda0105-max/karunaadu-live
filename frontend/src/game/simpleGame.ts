@@ -35,7 +35,7 @@ export class SimpleGame implements Game {
 
   private tell() {
     this.onStatus({
-      mode: 'walking', vehicle: 'auto', canSwitch: false, area: areaAt(this.place.x, this.place.z).id, near: null, ride: null, event: null,
+      mode: 'walking', vehicle: 'auto', canSwitch: false, area: areaAt(this.place.x, this.place.z).id, near: null, ride: null, event: null, scene: null,
       lesson: this.lesson,
       // Nobody has to walk here, so the person of a mission is always close enough to talk.
       mission: this.mission.actor ? { distance: 'here', metres: 0 } : null,
@@ -57,6 +57,8 @@ export class SimpleGame implements Game {
   }
 
   openLastLine() {}
+  toggleBat() {}
+  swing() {}
 
   endLesson() {
     this.lesson = null

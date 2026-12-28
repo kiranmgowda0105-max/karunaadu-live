@@ -109,8 +109,16 @@ export class Crowd {
     return actor
   }
 
+  /** Someone extra for a street scene. The crowd leaves them alone. */
+  hire(character: Character, guide: Guide) {
+    const actor = this.add(`scene-${this.hired++}`, 'actor', character)
+    this.send(actor, guide)
+    return actor
+  }
+  private hired = 0
+
   removeActor(actor: Member) {
-    this.reserved = null
+    if (actor.id === 'actor') this.reserved = null
     this.group.remove(actor.person.root)
     this.members.splice(this.members.indexOf(actor), 1)
   }
@@ -219,7 +227,7 @@ export class Crowd {
     me.guide = null
     me.person.pose = 'rest'
     const road = nearestRoad(me.x, me.z)
-    if (road) {
+    if (road && me.job === 'walk') {
       const left = (me.x - road.x) * road.dz - (me.z - road.z) * road.dx > 0
       const stroll: Stroll = { edge: road.edge, side: left ? 1 : -1, forward: Math.random() < 0.5 }
       const [from, to] = reachOf(road.edge)

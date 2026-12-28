@@ -218,3 +218,13 @@ letters, meaning, who says it, and `"checked": "no"`. **Kiran still has to read 
   is spoken again, the next time the real backend runs on the laptop.
 - Tap what someone says, or press **T** for the last words, to see the meaning, hear it and save it with ☆. *My Kannada* has a new part, *Street Kannada*.
 - Meanings of the new lines are in English and Hindi. The other languages show the English meaning for now.
+
+**Stage 3: lively scenes** (`frontend/src/game/fun/scenes`). At most two near the player, one on weak devices. Each player sees their own.
+
+- **Gully cricket** (8 people): sixes, a lost ball, and "out or not out" arguments. Press **B** near the pitch to bat, then **Space** or *Hit!*.
+- **Wedding** (9): drums and our own pipe tune, dancing, and an aunty who calls you to eat. Stays 130 m away from places of worship.
+- **Traffic argument** (5): two drivers shout and wave their hands, then the tea seller calms them down. Nobody touches anybody.
+- **Tea stall gossip** (4 to 6) and **the cow** (4), which goes only after three horns or 75 seconds.
+- Each shows one phrase to learn (*Learn this*). The story of each scene is one function, `acts()`, read from top to bottom.
+- Dancing, arguing, bowling and batting are our own arm movements (`people/moves.ts`). All new sounds are made in code (`sound.ts`).
+- On weak devices each scene has 4 to 6 people.

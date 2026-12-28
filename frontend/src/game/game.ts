@@ -9,7 +9,7 @@ import type { Sound } from './sound.ts'
  */
 export type Game = Pick<CityGame,
   'player' | 'place' | 'press' | 'look' | 'setWalk' | 'horn' | 'askNearest' | 'switchMode' | 'backToStart' | 'driving' | 'getOut' | 'setLook' | 'setTalk' |
-  'lineUp' | 'jumpTo' | 'dispose' | 'sayAbove' | 'endLesson' | 'openMission' | 'closeMission' | 'faceMission' | 'followMission' | 'openLastLine' | 'sayInMission' | 'showShapes'
+  'lineUp' | 'jumpTo' | 'dispose' | 'sayAbove' | 'endLesson' | 'openMission' | 'closeMission' | 'faceMission' | 'followMission' | 'openLastLine' | 'toggleBat' | 'swing' | 'sayInMission' | 'showShapes'
 > & {
   save: () => Saved | null
   sound: Pick<Sound, 'wake' | 'setMuted' | 'bell'>

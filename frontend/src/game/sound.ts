@@ -236,6 +236,37 @@ export class Sound {
     this.note('sine', deep ? 120 : 240, deep ? 58 : 170, 0.22 * loud, deep ? 0.26 : 0.12)
   }
 
+  // --- Street scenes. loud goes from 0 to 1 and falls with the distance.
+
+  /** One note of the wedding pipe: two reeds that are a little out of tune with each other. */
+  pipe(pitch: number, seconds: number, loud: number) {
+    for (const each of [pitch, pitch * 1.006]) this.note('sawtooth', each * 0.985, each, 0.022 * loud, seconds)
+  }
+
+  /** A wooden bat on a ball, or a ball on the wickets. */
+  knock(loud: number, deep = false) {
+    this.note('triangle', deep ? 320 : 760, deep ? 150 : 260, 0.3 * loud, 0.11)
+    this.note('square', deep ? 210 : 1500, 300, 0.05 * loud, 0.04)
+  }
+
+  /** Glasses at the tea stall. */
+  clink(loud: number) {
+    for (const pitch of [2300, 3150]) this.note('sine', pitch, pitch, 0.025 * loud, 0.22, Math.random() * 0.04)
+  }
+
+  private cheering: GainNode | null = null
+  /** Many people shout together for a moment. */
+  cheer(loud: number, seconds = 1.6) {
+    if (!this.audio) return
+    this.cheering ??= this.noise(1050, 1.1)
+    const { gain } = this.cheering
+    const now = this.audio.currentTime
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(0.32 * loud, now, 0.09)
+    gain.setTargetAtTime(0, now + seconds, 0.35)
+    for (let i = 0; i < 3; i++) this.note('sine', 900 + i * 260, 1500 + i * 300, 0.02 * loud, 0.45, 0.1 + i * 0.22)
+  }
+
   bell() {
     for (const pitch of [660, 990]) this.note('sine', pitch, pitch, 0.07, 0.5)
   }

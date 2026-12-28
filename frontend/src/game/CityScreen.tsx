@@ -7,7 +7,7 @@ import type { Game } from './game.ts'
 import { SimpleGame } from './simpleGame.ts'
 import SimpleCity from './SimpleCity.tsx'
 import AiTalkPanel from './fun/AiTalkPanel.tsx'
-import { meaningOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
+import { meaningOf, phraseOf, sayLine, unlockVoice, useLines } from './fun/lines.ts'
 import MissionPanel from './fun/MissionPanel.tsx'
 import LineCard from './fun/LineCard.tsx'
 import type { Phrase } from './fun/aiTalk.ts'
@@ -71,7 +71,7 @@ export default function CityScreen() {
   const gameRef = useRef<Game | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
-  const [status, setStatus] = useState<Status>({ mode: 'walking', vehicle: 'auto', canSwitch: false, area: 'centre', near: null, lesson: null, ride: null, event: null, mission: null })
+  const [status, setStatus] = useState<Status>({ mode: 'walking', vehicle: 'auto', canSwitch: false, area: 'centre', near: null, lesson: null, ride: null, event: null, scene: null, mission: null })
   const [quality, setQuality] = useState(startingQuality)
   const [{ view, can3D }, setGraphics] = useState(startingView)
   const simple = view === 'simple'
@@ -91,7 +91,8 @@ export default function CityScreen() {
   const book = useLines()
   const [misses, setMisses] = useState({ trip: '', count: 0 })
   const [language, setLanguage] = useState(() => lastDetails().language)
-  const { lesson, ride, event } = status
+  const { lesson, ride, event, scene } = status
+  const batting = scene?.runs != null
   // Wrong answers belong to one passenger. A new passenger starts with none.
   const trip = ride ? `${ride.name} ${ride.to}` : ''
   const wrong = misses.trip === trip ? misses.count : 0
@@ -166,6 +167,8 @@ export default function CityScreen() {
       if (event.code === 'KeyE' && event.type === 'keydown' && !event.repeat) gameRef.current?.askNearest()
       if (event.code === 'KeyF' && event.type === 'keydown' && !event.repeat) gameRef.current?.switchMode()
       if (event.code === 'KeyM' && event.type === 'keydown' && !event.repeat) setMapOpen((open) => !open)
+      if (event.code === 'KeyB' && event.type === 'keydown' && !event.repeat) gameRef.current?.toggleBat()
+      if (event.code === 'Space' && event.type === 'keydown' && !event.repeat) gameRef.current?.swing()
       if (event.code === 'KeyT' && event.type === 'keydown' && !event.repeat) gameRef.current?.openLastLine()
       if (event.code === 'Escape') {
         setMapOpen(false)
@@ -386,9 +389,23 @@ export default function CityScreen() {
         // A new key plays the message again for each event.
         <p key={event} className="event-news" role="status">
           <strong lang="kn">{book.lines[`event-${event}`].kannada}</strong>
-          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`])}{event === 'cow' && !walking ? `. ${t('useHorn')}` : ''}</span>
+          <span>{book.lines[`event-${event}`].say} · {meaningOf(book.lines[`event-${event}`])}</span>
           <button type="button" aria-label="Listen" onClick={(e) => { void sayLine(`event-${event}`); e.currentTarget.blur() }}>🔊</button>
         </p>
+      )}
+      {scene && book && !tapped && !lesson && !missions.open && (
+        <div className="scene-card">
+          <button type="button" className="scene-learn" onClick={(e) => { setTapped(phraseOf(book.lines[scene.learn])); e.currentTarget.blur() }}>
+            🎓 {t('learnThis')}: <strong lang="kn">{book.lines[scene.learn].kannada}</strong> <span>{book.lines[scene.learn].say}</span>
+          </button>
+          {scene.kind === 'cow' && !walking && <p>{t('useHorn')}</p>}
+          {walking && (scene.canBat || batting) && (
+            <button type="button" className="mode-switch" onClick={(e) => { gameRef.current?.toggleBat(); e.currentTarget.blur() }}>
+              {batting ? `✕ ${t('leave')}` : `🏏 ${t('bat')} (B)`}
+            </button>
+          )}
+          {batting && <p>{t('runs', { count: scene.runs! })} · {t('batHelp')}</p>}
+        </div>
       )}
       {missions.open && !phrasesOpen && !live.partner && <MissionPanel missions={missions} status={status} onWay={simple ? (way) => gameRef.current?.mission.onWay(way) : undefined} />}
       {phrasesOpen && book && !lesson && !live.partner && (
@@ -430,7 +447,7 @@ export default function CityScreen() {
         </div>
       )}
       {live.partner && <TalkPanel key={live.partner.id} session={session} state={live} partner={live.partner} />}
-      {walking && status.canSwitch && (
+      {walking && status.canSwitch && !batting && (
         <p className="city-prompt">
           <kbd>F</kbd> {t('getIn')}: {t(status.vehicle)}
         </p>
@@ -443,8 +460,9 @@ export default function CityScreen() {
             />
           </div>
           <div className="city-pads city-pads-pedals">
-            {status.canSwitch && switchButton(t('getIn'))}
-            {holdButton('run', t('run'), t('run'))}
+            {batting && <button type="button" className="pad pad-go" onPointerDown={() => gameRef.current?.swing()}>{t('hit')}</button>}
+            {!batting && status.canSwitch && switchButton(t('getIn'))}
+            {!batting && holdButton('run', t('run'), t('run'))}
           </div>
         </>
       ) : (

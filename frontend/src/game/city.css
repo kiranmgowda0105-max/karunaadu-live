@@ -898,3 +898,35 @@
     bottom: 12rem;
   }
 }
+
+/* --- Next to a street scene --- */
+.scene-card {
+  position: absolute;
+  left: 50%;
+  bottom: 4.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 1.6rem);
+  transform: translateX(-50%);
+}
+
+.scene-card p {
+  width: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: center;
+  text-shadow: 0 1px 4px #3b2433;
+}
+
+.scene-learn span {
+  opacity: 0.8;
+}
+
+@media (pointer: coarse) {
+  .scene-card {
+    bottom: 11.6rem;
+  }
+}
