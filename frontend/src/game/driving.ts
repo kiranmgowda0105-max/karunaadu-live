@@ -41,7 +41,7 @@ export const bodyOf = ({ height }: VehicleSpec): Body => ({ climb: WHEEL_CLIMB, 
 const REVERSE_SPEED = 4
 const ROLLING_DRAG = 0.8
 
-/** Moves the vehicle forward by dt seconds. */
+/** Moves the vehicle forward by dt seconds. Returns how deep it is still stuck in something. */
 export function drive(car: Car, input: DriveInput, spec: VehicleSpec, obstacles: Obstacle[], dt: number, ground?: Ground) {
   // Same push, more weight: slower to speed up. This is force = mass x acceleration.
   const acceleration = spec.enginePush / spec.weight
@@ -75,23 +75,36 @@ export function drive(car: Car, input: DriveInput, spec: VehicleSpec, obstacles:
   const radius = spec.turnRadius * (1 + (Math.abs(car.speed) / spec.topSpeed) * 2.5)
   car.heading += (car.speed / radius) * car.steer * dt
 
+  const before = { x: car.x, z: car.z, heading: car.heading }
   car.x -= Math.sin(car.heading) * car.speed * dt
   car.z -= Math.cos(car.heading) * car.speed * dt
   const body = bodyOf(spec)
-  bump(car, spec, obstacles.filter((o) => inTheWay(o, car.y, body)))
+  const solids = obstacles.filter((o) => inTheWay(o, car.y, body))
+  let inside = bump(car, spec, solids)
+  // The gap is too narrow, for example between a bench and a tree: stay where there was room.
+  if (inside > 0.02) {
+    const was = deepest({ ...car, ...before }, spec, solids)
+    if (was < inside) {
+      Object.assign(car, before, { speed: 0 })
+      inside = was
+    }
+  }
   settle(car, body, obstacles, ground, dt)
+  return inside
 }
 
 /** Pushes the vehicle out of anything it touches. Hitting head-on stops it; brushing past only slows it. */
 function bump(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
-  // Two rounds, because leaving one wall can push you into another in a corner.
-  for (let round = 0; round < 2; round++) {
+  // Up to four rounds, because leaving one wall can push you into another in a corner.
+  for (let round = 0; round < 4; round++) {
+    let touched = false
     for (const along of spec.bumpers) {
       const forwardX = -Math.sin(car.heading)
       const forwardZ = -Math.cos(car.heading)
       for (const obstacle of obstacles) {
         const push = overlap(car.x + forwardX * along, car.z + forwardZ * along, spec.halfWidth, obstacle)
         if (!push) continue
+        touched = true
         car.x += push.x * push.depth
         car.z += push.z * push.depth
         const facing = push.x * forwardX + push.z * forwardZ
@@ -104,7 +117,18 @@ function bump(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
         if (along > 0) car.heading += pushedLeft * (1 - headOn) * 0.05
       }
     }
+    if (!touched) return 0
   }
+  return deepest(car, spec, obstacles)
+}
+
+/** How far the vehicle is inside of something. */
+function deepest(car: Car, spec: VehicleSpec, obstacles: Obstacle[]) {
+  let deep = 0
+  for (const along of spec.bumpers) for (const o of obstacles) {
+    deep = Math.max(deep, overlap(car.x - Math.sin(car.heading) * along, car.z - Math.cos(car.heading) * along, spec.halfWidth, o)?.depth ?? 0)
+  }
+  return deep
 }
 
 function towardsZero(value: number, amount: number) {

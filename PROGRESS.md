@@ -66,6 +66,12 @@ Nehru, Bose, Basaveshwara, Vivekananda and Bhuvaneshwari. The last seven are new
 - Most trees are green. Pink and orange ones are about one in ten.
 - Flat layers of the ground tell the graphics card which one is on top, so they don't flicker far away.
 
+**Final checks.** Steps walked and run at 4 places. About 976 runs into objects in all six areas on foot and in every vehicle, then 17,770 extra vehicle runs.
+They showed two last bugs, both fixed in `driving.ts` and `cityGame.ts`: a vehicle in a gap that is too narrow stays where there was room, and a vehicle
+inside something is put back on the road after a second. Two players on the steps see each other at exactly the same place and height.
+About 80 fps in every area on this laptop (low quality 91).
+Still open: 5 tiny faces lie on each other in the bus station and one metro station; Kannada name plates need a check by a Kannada speaker; no real phone test yet.
+
 ## Buildings from Blender (branch `blender-city`)
 
 The plain buildings of Indiranagar, Koramangala, HSR Layout and Majestic are being replaced by models made in Blender.
@@ -127,7 +133,7 @@ All stages are done. Measured on December 28 on Kiran's laptop, in Edge without 
 | `lake-walk` | Walkway beside the lake, 6 m | 72 | 44 | built and checked |
 | `lake-deck` | Viewing deck with a pavilion | 712 | 301 | built and checked |
 | `lake-gate` | Gate of the lake park | 568 | 182 | built and checked |
-| `bus-station` | Bus station | 14336 | 1292 | 7 faces lie on top of each other, for example at (-18.24, 74.07, 0.06) |
+| `bus-station` | Bus station | 14336 | 1292 | 3 faces lie on top of each other, for example at (-18.24, 74.07, 0.06) |
 | `station-1` | Station building | 7899 | 1405 | built and checked |
 | `station-2` | Railway station | 4621 | 753 | built and checked |
 | `station-3` | Station building | 3963 | 749 | built and checked |

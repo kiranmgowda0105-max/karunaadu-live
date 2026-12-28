@@ -444,9 +444,9 @@ def bus_station(m):
                         m.box(u + 1.6, u + 4.0, -2.95, -2.9, .58, 1.05, 'steel', skip='')
                         for v in (1.8, 3.8):
                             m.box(u + v - .04, u + v + .04, -2.85, -2.55, .05, .55, 'iron', skip='td')
-        for x, z, w, turn in edges(floor):
-            with m.at(x, z, 0, turn):
-                m.box(-w / 2 + .6, w / 2 - .6, -.25, 0, .02, .055, 'yellow', skip='bdlr') if w > 4 else None
+        for i, (x, z, w, turn) in enumerate(edges(floor)):
+            with m.at(x, z, 0, turn):  # Lines that cross at a corner lie at different heights, so they don't flicker.
+                m.box(-w / 2 + .6, w / 2 - .6, -.25, 0, .02, .055 + i % 3 * .004, 'yellow', skip='bdlr') if w > 4 else None
         sheet(m, inset(ring, 1.55), .05, 'floor')
 
 

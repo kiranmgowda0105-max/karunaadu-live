@@ -577,8 +577,8 @@ export class CityGame {
       const { car, kind } = this.vehicle
       this.before = placeOf(this.vehicle)
       const solids = this.solidsNear(car.x, car.z, this.vehicle)
-      drive(car, this.input, VEHICLES[kind], solids, STEP, groundHeight)
-      this.checkStuck(car, this.input.throttle !== 0, 0, solids)
+      const inside = drive(car, this.input, VEHICLES[kind], solids, STEP, groundHeight)
+      this.checkStuck(car, this.input.throttle !== 0, inside, solids)
     } else {
       const { walker, input } = this
       this.before = placeOf({ car: walker })

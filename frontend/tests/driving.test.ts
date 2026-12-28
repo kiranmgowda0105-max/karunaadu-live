@@ -108,3 +108,16 @@ test('vehicles roll over a kerb but not up a flight of steps', () => {
     assert.ok(run(kind, go, 10, { speed: 5 }, steps).z > -21, `${kind} climbed the steps`)
   }
 })
+
+test('a scooter never ends up inside a bench or a tree when the gap is too narrow', () => {
+  const things = [boxAt(-0.55, -6, 1, 1.8, 0.2), boxAt(0.9, -6.2, 1, 1.8, -0.3)]
+  for (let i = 0; i < 9; i++) {
+    const car = { x: -0.4 + i * 0.1, y: 0, z: 0, fall: 0, heading: (i - 4) * 0.03, speed: 12, steer: 0, pedal: 1 }
+    for (let n = 0; n < 200; n++) assert.ok(drive(car, { throttle: 1, steer: 0, handbrake: false }, VEHICLES.scooter, things, 1 / 60) < 0.05)
+  }
+})
+
+test('driving tells when the vehicle is inside something, so it can be rescued', () => {
+  const car = { x: 0, y: 0, z: 0, fall: 0, heading: 0, speed: 0, steer: 0, pedal: 0 }
+  assert.ok(drive(car, { throttle: 0, steer: 0, handbrake: false }, VEHICLES.bus, [boxAt(-1.2, 0, 1, 20), boxAt(1.2, 0, 1, 20)], 1 / 60) > 0.3)
+})
