@@ -12,6 +12,7 @@ export const GLASS = new THREE.MeshStandardMaterial({
   transparent: true,
   opacity: 0.35,
   side: THREE.DoubleSide,
+  forceSinglePass: true, // Otherwise three.js prepares it again twice for every picture.
 })
 
 type Tilt = { rx?: number; ry?: number; rz?: number }

@@ -31,7 +31,7 @@ export class SignalPosts {
       .rounded(2.3, 4.85, 0.02, 0.36, 1.05, 0.24, 0x211f26, 0.06)
       .box(0, 0.35, 0, 0.17, 0.5, 0.17, 0xf2c230)
       .geometry()
-    this.poles = new THREE.InstancedMesh(pole, PAINT, MOST)
+    this.poles = new THREE.InstancedMesh(pole, PAINT.clone(), MOST)
     this.poles.castShadow = true
     this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 10, 7), new THREE.MeshBasicMaterial(), MOST * 6)
     this.poles.count = this.lamps.count = 0

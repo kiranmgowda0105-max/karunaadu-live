@@ -70,6 +70,8 @@ export type Section = { x: number; z: number; group: THREE.Object3D; small?: THR
 export type Shared = { high: boolean; paints: ReturnType<typeof makeMaterials>; signs: SignSheet }
 
 const CHUNK = 90
+/** Shadows of repeated parts have their own paint. Sharing one with single parts makes three.js prepare it again and again. */
+const MANY_SHADOWS = new THREE.MeshDepthMaterial()
 /** Things smaller than this are only drawn close by. */
 const SMALL = 1.5
 const UP = new THREE.Vector3(0, 1, 0)
@@ -253,6 +255,7 @@ export class CityKit {
           mesh.setColorAt(i, piece.color)
         })
         mesh.castShadow = CASTS_SHADOW[material]
+        if (!materials[material].alphaTest) mesh.customDepthMaterial = MANY_SHADOWS
         mesh.receiveShadow = !['glow', 'wire', 'leaves'].includes(material)
         ;(size === 'small' ? small : chunk).add(mesh)
       }

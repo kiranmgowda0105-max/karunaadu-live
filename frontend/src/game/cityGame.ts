@@ -61,6 +61,9 @@ export type Saved = { mode: Status['mode']; vehicle: VehicleKind; walker: Walker
 /** What the page needs to know to show the right buttons. */
 export type Status = { mode: 'driving' | 'walking'; vehicle: VehicleKind; canSwitch: boolean; area: AreaId; near: string | null; lesson: Local | null; ride: RideStatus | null; event: EventKind | null }
 
+/** An even 30 pictures a second looks smoother than anything that jumps between 60 and 25. */
+const STEADY_GAP = 26
+
 /** Runs the 3D world: moves the player, draws everything and follows with the camera. */
 export class CityGame {
   private readonly input: Controls = { throttle: 0, steer: 0, handbrake: false, run: false }
@@ -115,6 +118,8 @@ export class CityGame {
   private shadowEvery: number
   private pictures = 0
   private unusedTime = 0
+  /** Milliseconds between pictures, at least. A 120 Hz screen gets 60, which saves a lot of battery. */
+  private gap = 10
 
   constructor(
     container: HTMLElement, quality: Quality, saved: Saved | null, roster: Roster,
@@ -165,7 +170,9 @@ export class CityGame {
     this.resizeWatcher = new ResizeObserver(() => this.resize())
     this.resizeWatcher.observe(container)
     this.resize()
-    this.renderer.setAnimationLoop((time) => this.frame(time))
+    this.renderer.setAnimationLoop((time) => {
+      if (time - this.lastTime >= this.gap) this.frame(time)
+    })
     // Lets us test from the browser console. Not included in the published game.
     if (import.meta.env.DEV) Object.assign(window, { cityGame: this })
   }
@@ -416,11 +423,13 @@ export class CityGame {
   /** If pictures stay slow for about two seconds, make one thing lighter. Smooth matters more than pretty. */
   private keepSmooth(dt: number) {
     if (dt >= 0.1) return // The tab was hidden or the city was loading.
-    this.slowness = Math.max(0, this.slowness + (dt > 1 / this.quality.target ? dt : -dt * 2))
+    const target = this.gap === STEADY_GAP ? 27 : this.quality.target
+    this.slowness = Math.max(0, this.slowness + (dt > 1 / target ? dt : -dt * 2))
     if (this.slowness < 2) return
     this.slowness = 0
-    // First fewer pixels, then fewer people and vehicles, then rarer shadows, then even fewer pixels.
+    // First fewer pixels, then a few people less, then a steady 30, then lighter and lighter.
     if (this.sharpness > 1) this.setSharpness(Math.max(1, this.sharpness * 0.8))
+    else if (this.relief === 1 && this.gap < STEADY_GAP) this.gap = STEADY_GAP
     else if (this.relief < 2) {
       this.crowd.thin(0.7)
       this.traffic.thin(0.7)

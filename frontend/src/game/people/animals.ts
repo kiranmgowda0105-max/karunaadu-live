@@ -5,6 +5,7 @@ import { groundHeight } from '../world/plan.ts'
 import { loadBeast, type Beast, type Kind } from './beast.ts'
 import type { Heavy } from './crowd.ts'
 import { aroundCorner, findStroll, onFootpath, reachOf, type Stroll } from './footpaths.ts'
+import { restWhileHidden } from '../still.ts'
 
 type Mood = 'walk' | 'stand' | 'rest'
 export type Animal = {
@@ -44,6 +45,7 @@ export class Animals {
   private make(kind: Kind): Animal {
     const root = new THREE.Group()
     root.visible = false
+    restWhileHidden(root)
     this.group.add(root)
     const me: Animal = { kind, root, beast: null, x: 1e6, z: 1e6, heading: 0, hidden: true, mood: 'stand', until: 0, stroll: null, goal: null, busy: false, along: 0, clock: Math.random() * 9, stride: 0, pace: 0 }
     loadBeast(kind).then((beast) => {

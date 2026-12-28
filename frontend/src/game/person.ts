@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { loadModel, loadMotions } from './people/models.ts'
+import { restWhileHidden } from './still.ts'
 import { PLAYER_LOOKS, type Look } from './people/looks.ts'
 
 /** What people do while standing still. */
@@ -36,6 +37,7 @@ export class Person {
   /** A number is one of the four player looks. */
   constructor(look: number | Look = 0) {
     this.look = typeof look === 'number' ? PLAYER_LOOKS[look % PLAYER_LOOKS.length].look : look
+    restWhileHidden(this.root)
     void this.load().catch((problem) => console.warn('A person could not be loaded.', problem))
   }
 
@@ -71,7 +73,7 @@ export class Person {
   draw(x: number, y: number, z: number, heading: number, speed: number, dt: number) {
     this.root.position.set(x, y, z)
     this.root.rotation.y = heading
-    if (!this.mixer) return
+    if (!this.mixer || !this.root.visible) return
     // Far away, three pictures share one movement.
     this.skipped += dt
     if (++this.turn % this.every !== 0) return

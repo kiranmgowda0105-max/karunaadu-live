@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Person } from '../game/person.ts'
 import { Vehicle } from '../game/vehicles/index.ts'
 import { PLAYER_LOOKS } from '../game/people/looks.ts'
+import { restWhileHidden } from '../game/still.ts'
 import { setRider } from '../game/vehicles/model.ts'
 import type { VehicleKind } from '../game/driving.ts'
 import type { Roster } from './roster.ts'
@@ -67,6 +68,7 @@ export class OtherPlayers {
       vehicle = new Vehicle(kind, 0, 0, 0)
       setRider(vehicle.model.rider, PLAYER_LOOKS[body.look % PLAYER_LOOKS.length].look)
       body.vehicles.set(kind, vehicle)
+      restWhileHidden(vehicle.model.root)
       this.group.add(vehicle.model.root)
     }
     return vehicle

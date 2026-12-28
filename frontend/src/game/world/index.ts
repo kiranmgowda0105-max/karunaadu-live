@@ -4,6 +4,7 @@ import type { Counter } from '../buildings/shopFront.ts'
 import { ObstacleGrid } from '../collisions.ts'
 import { SignSheet } from '../signs.ts'
 import { dressRoads, type Hangout } from '../street/dressRoads.ts'
+import { standStill } from '../still.ts'
 import { edgeWater, plantGreens } from '../street/greens.ts'
 import { buildRails } from '../street/rails.ts'
 import { buildMarks, groundOf } from './ground.ts'
@@ -47,6 +48,7 @@ export class City {
     const field = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x7c8a56 }))
     field.position.set(350, -0.06, 700)
     this.group.add(field)
+    standStill(this.group)
   }
 
   /** Wet roads shine. 0 is dry and 1 is wet. */
@@ -94,6 +96,7 @@ export class City {
     yield
     for (const section of kit.build(this.signMaterial)) {
       section.group.visible = false
+      standStill(section.group)
       this.group.add(section.group)
       this.sections.push(section)
       this.onNew(section.group)
