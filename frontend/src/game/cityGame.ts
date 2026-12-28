@@ -68,7 +68,7 @@ const TOPICS: Partial<Record<Member['character']['role'], string>> = { student: 
 const DRY = new THREE.Color(FOG_COLOR)
 const WET = new THREE.Color(0x8f969c)
 
-export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run'
+export type Control = 'go' | 'back' | 'left' | 'right' | 'stop' | 'run' | 'look-left' | 'look-right'
 type Controls = DriveInput & { run: boolean; fast: boolean }
 /** Everything needed to carry on from the same spot after changing the quality. */
 export type Saved = { driving: string | null; walker: Walker; vehicles: Claim[] }
@@ -405,18 +405,26 @@ export class CityGame {
     this.showRiders()
   }
 
+  private turning = 0
+  private stick: [right: number, forward: number] | null = null
   /** Buttons and keys being held right now. */
   press(held: Set<Control>) {
     const { input } = this
     input.throttle = Number(held.has('go')) - Number(held.has('back'))
-    input.steer = Number(held.has('left')) - Number(held.has('right'))
+    // The arrow keys steer a vehicle. On foot they turn the view, because many touchpads stop working while a key is down.
+    this.turning = Number(held.has('look-left')) - Number(held.has('look-right'))
+    input.steer = Number(held.has('left')) - Number(held.has('right')) + (this.vehicle ? this.turning : 0)
     input.handbrake = held.has('stop')
     input.run = held.has('run')
+    // Pressing Run must not stop the thumb pad, which only reports when it moves.
+    if (this.vehicle) this.stick = null
+    else if (this.stick && !input.throttle && !input.steer) this.setWalk(...this.stick)
   }
 
   /** The phone joystick. Each value is from -1 to 1. */
   setWalk(right: number, forward: number) {
-    // Pushed to the edge it is a fast walk. Before that, a normal one.
+    this.stick = right || forward ? [right, forward] : null
+    // Pushed to the edge it is a jog. Before that, a walk.
     const far = Math.hypot(right, forward)
     const fast = far > 0.92
     const more = fast ? 1 / far : Math.min(1.25, 1 / Math.max(far, 0.01))
@@ -425,7 +433,7 @@ export class CityGame {
     this.input.throttle = forward * more
   }
 
-  /** The C key: changes between a normal and a fast walk. */
+  /** The C key: changes between walking and jogging. */
   toggleFast() {
     if (!this.vehicle) this.input.fast = !this.input.fast
   }
@@ -799,6 +807,7 @@ export class CityGame {
     const view = driving ? VIEWS[kind] : WALK_VIEW
     const speedShare = Math.abs(now.speed) / (driving ? VEHICLES[kind].topSpeed : RUN_SPEED * 3)
     const target = vehicle ? vehicle.model.root : this.person.root
+    if (!vehicle) this.follow.turn(this.turning * 2.3 * dt)
     this.follow.update(target.position, at.heading, view, speedShare, driving, this.obstacles.around(at.x, at.z), this.cameraFloor, dt)
     this.film?.aim(this.follow.camera)
     this.shapes?.update(at.x, at.z, () => [...this.obstacles.all, ...this.garage.obstacles(), ...this.traffic.obstaclesNear(at.x, at.z), ...this.animals.obstaclesNear(at.x, at.z), ...this.signals.obstaclesNear(at.x, at.z), ...this.scenes.obstaclesNear(at.x, at.z)])

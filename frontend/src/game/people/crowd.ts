@@ -74,7 +74,7 @@ export class Crowd {
       const job: Job = i < shops ? 'shop' : i < shops + standing ? 'group' : 'walk'
       const character = job === 'shop' ? SHOPKEEPERS[i % SHOPKEEPERS.length] : PEOPLE[(i * 5) % PEOPLE.length]
       const member = this.add(`ai-${i}`, job, character)
-      member.pace = character.role === 'elder' ? 0.8 : 1.1 + ((i * 7) % 6) * 0.08
+      member.pace = character.role === 'elder' ? 0.95 : 1.3 + ((i * 7) % 6) * 0.08
       member.out = WALK_LINE + (((i * 3) % 5) - 2) * 0.14
       if (job !== 'group') continue
       const last = this.groups.at(-1)

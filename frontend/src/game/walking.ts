@@ -5,11 +5,11 @@ import { inTheWay, overlap, PERSON, settle, type Ground, type Obstacle } from '.
 /** y is the height of the feet. fall is how fast they are falling, and 0 on the ground. */
 export type Walker = { x: number; y: number; z: number; heading: number; speed: number; fall: number }
 /** forward and right are from -1 to 1, as seen by the camera. */
-export type WalkInput = { forward: number; right: number; run: boolean; /** A fast walk. Running is faster still. */ fast?: boolean }
+export type WalkInput = { forward: number; right: number; run: boolean; /** A jog. Running is faster still. */ fast?: boolean }
 
-export const WALK_SPEED = 1.7
-export const FAST_SPEED = 2.5
-export const RUN_SPEED = 5
+export const WALK_SPEED = 2.1
+export const FAST_SPEED = 3.6
+export const RUN_SPEED = 6.6
 export const BODY_RADIUS = 0.32
 
 /** Moves the person by dt seconds. cameraYaw decides which way "forward" is. Returns how deep they are still stuck in something. */

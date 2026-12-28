@@ -21,6 +21,11 @@ export class FollowCamera {
     this.sinceDrag = 0
   }
 
+  /** The arrow keys turn the view on foot. */
+  turn(angle: number) {
+    this.yaw += angle
+  }
+
   /** Jumps straight behind the player, for example after a teleport. */
   snap(heading: number) {
     this.yaw = heading

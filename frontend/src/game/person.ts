@@ -22,8 +22,9 @@ const RUN = 'run_neutral_01'
 /** How fast the recorded people moved, in metres per second. Playing at the right rate stops the feet from sliding. */
 const RECORDED = { m: { walk: 0.96, run: 3.3 }, f: { walk: 1.15, run: 3.1 } }
 
-/** A fast walk takes longer steps, not only quicker ones. The recorded people walked slowly. */
-const LONGEST_STEP = 1.45
+/** Faster people take longer steps, not only quicker ones. The recorded people walked slowly. */
+const LONGEST_STEP = 1.25
+const LONGEST_RUN = 1.45
 /** How high the ankle is while the foot stands on the ground. */
 const ANKLE = 0.1
 /** The right arm that holds an umbrella: elbow down and close to the body, hand in front of the shoulder. */
@@ -129,8 +130,9 @@ export class Person {
 
     const recorded = RECORDED[this.look.female ? 'f' : 'm']
     const moving = THREE.MathUtils.smoothstep(speed, 0.1, 0.5)
-    const running = THREE.MathUtils.smoothstep(speed, 2.7, 3.8)
-    const longer = THREE.MathUtils.clamp(1 + (speed - 1.2) * 0.36, 1, LONGEST_STEP)
+    const running = THREE.MathUtils.smoothstep(speed, 2.3, 3)
+    const longer = THREE.MathUtils.clamp(1 + (speed - 1.2) * 0.28, 1, LONGEST_STEP)
+    const leap = THREE.MathUtils.clamp(speed / recorded.run, 1, LONGEST_RUN)
     const { doing } = this
     const options = MOTION[isMade(doing) ? 'rest' : doing]
     this.play(options[this.choice % options.length], 1 - moving, 1, passed)
@@ -140,7 +142,7 @@ export class Person {
     if (walk && run) {
       // How far one pair of steps goes decides how quickly the legs move, so the feet do not slide.
       const [slow, quick] = [walk.getClip().duration, run.getClip().duration]
-      const far = THREE.MathUtils.lerp(recorded.walk * slow * longer, recorded.run * quick, running)
+      const far = THREE.MathUtils.lerp(recorded.walk * slow * longer, recorded.run * quick * leap, running)
       this.phase = (this.phase + (speed * passed) / far) % 1
       walk.time = this.phase * slow
       run.time = this.phase * quick
@@ -159,10 +161,12 @@ export class Person {
     root.updateMatrixWorld(true)
     const spot = (part: string) => this.bone(part).getWorldPosition(new THREE.Vector3())
     const [side, ahead] = [new THREE.Vector3(1, 0, 0).applyQuaternion(root.quaternion), new THREE.Vector3(0, 0, -1).applyQuaternion(root.quaternion)]
-    for (const [from, to, share] of [['L_Thigh', 'L_Calf', 1], ['R_Thigh', 'R_Calf', 1], ['L_UpperArm', 'L_Forearm', 0.6], ['R_UpperArm', 'R_Forearm', 0.6]] as const) {
+    for (const [from, to, share] of [['L_Thigh', 'L_Calf', 1], ['R_Thigh', 'R_Calf', 1], ['L_UpperArm', 'L_Forearm', 0.3], ['R_UpperArm', 'R_Forearm', 0.3]] as const) {
       const limb = spot(to).sub(spot(from))
       const angle = Math.atan2(limb.dot(ahead), -limb.y)
       this.turnBone(this.bone(from), new THREE.Quaternion().setFromAxisAngle(side, angle * more * share))
+      // The knee of the front leg stays loose. Without this the whole leg kicks out straight, like in a parade.
+      if (to.endsWith('Calf') && angle > 0) this.turnBone(this.bone(to), new THREE.Quaternion().setFromAxisAngle(side, -angle * more * 0.9))
     }
     const lowest = Math.min(spot('L_Foot').y, spot('R_Foot').y) - root.position.y
     root.position.y -= THREE.MathUtils.clamp(lowest - ANKLE, 0, 0.14) * walking

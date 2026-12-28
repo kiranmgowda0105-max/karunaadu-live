@@ -49,7 +49,8 @@ Not live yet. All shapes are made by our own scripts for Blender: `tools/blender
 - **Kannada Rajyotsava walk** (`fun/scenes/rally.ts`). The first scene after you arrive: a banner, flag bearers, dollu drummers, dancers and a decorated
   truck with Bhuvaneshwari. It is a festival, with no party and no leader. Traffic drives around it, and it waits for a player who stands in front.
 - **Hands really hold things.** The fingers close around poles, drumsticks and umbrellas (`Person.hold`).
-- **Walking and umbrellas.** **C** switches to a fast walk, steps get longer with the speed, and in heavy rain people hold an umbrella in one hand.
+- **Walking and umbrellas.** Walk 2.1, jog 3.6 (**C**, or the edge of the thumb pad) and run 6.6 metres a second. The front knee stays loose, so
+  nobody marches. On foot the left and right arrows turn the view, and on a phone you can slide on the Run button to look around. In heavy rain people hold an umbrella in one hand.
 - Checked in Edge on a laptop: 60 pictures a second on High and on Low at phone size, no objects inside each other in six areas,
   75 page tests and 88 server tests pass. Not checked on a real phone.
 - **For Kiran:** 14 new Kannada lines (`pg` and `rally` in `kannada-lines.json`) are marked `checked: no`. They have no saved voices yet, so each one costs

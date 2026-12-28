@@ -37,9 +37,9 @@ const KEYS: Record<string, Control> = {
   KeyS: 'back',
   ArrowDown: 'back',
   KeyA: 'left',
-  ArrowLeft: 'left',
+  ArrowLeft: 'look-left',
   KeyD: 'right',
-  ArrowRight: 'right',
+  ArrowRight: 'look-right',
   Space: 'stop',
   ShiftLeft: 'run',
   ShiftRight: 'run',
@@ -72,6 +72,7 @@ export default function CityScreen() {
   const gameRef = useRef<Game | null>(null)
   const heldRef = useRef(new Set<Control>())
   const dragRef = useRef({ x: 0, y: 0 })
+  const padRef = useRef({ x: 0, y: 0 })
   const [status, setStatus] = useState<Status>({ mode: 'walking', vehicle: 'auto', canSwitch: false, area: 'centre', near: null, lesson: null, ride: null, event: null, scene: null, mission: null })
   const [quality, setQuality] = useState(startingQuality)
   const [{ view, can3D }, setGraphics] = useState(startingView)
@@ -272,7 +273,14 @@ export default function CityScreen() {
       aria-label={name}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
+        padRef.current = { x: e.clientX, y: e.clientY }
         hold(control, true)
+      }}
+      onPointerMove={(e) => {
+        // Both thumbs are busy while you run on a phone, so sliding on the Run button looks around too.
+        if (control !== 'run' || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+        gameRef.current?.look(e.clientX - padRef.current.x, e.clientY - padRef.current.y)
+        padRef.current = { x: e.clientX, y: e.clientY }
       }}
       onPointerUp={() => hold(control, false)}
       onPointerCancel={() => hold(control, false)}
