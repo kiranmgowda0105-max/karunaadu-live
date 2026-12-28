@@ -13,14 +13,14 @@ services:
         value: "60"
       # The address of the static site below, so its page may use this server.
       - key: GAME_LINKS
-        sync: false
+        value: https://karunaadu-city.onrender.com
       # Render invents this secret itself. It protects the scores.
       - key: SCORE_SECRET
         generateValue: true
 
   # The page on its own free static site. It never sleeps, so the city opens even while the server wakes up.
   - type: web
-    name: karunaadu
+    name: karunaadu-city
     runtime: static
     buildCommand: cd frontend && npm ci && npm run build:site
     staticPublishPath: ./frontend/dist

@@ -23,6 +23,18 @@ Last update: December 28, 2026.
   incognito. If the page still can't start, it shows a *Repair and open again* button that keeps your points.
 - Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
 
+## Ready for judges (branch `judge-ready`)
+
+A check of the live site found six problems. Five are fixed in code, and the sixth needs a setting in Render.
+
+- `/health` answers `ok`, for UptimeRobot. It uses no Sarvam call and no file.
+- A player who loses the internet keeps the place and the talk for 45 seconds (was 20). Someone who closes the page also stays that long.
+- The server itself refuses clips longer than 30 seconds.
+- Only our own page may connect (`OnlyOurGame.java`). Other addresses of the game go into `GAME_LINKS`.
+- The page can live on its own free static site (`npm run build:site`), so the city opens while the server wakes up. The old link still works.
+- **To do in Render:** `SCORE_SECRET` must exist there. Without it, every restart of the server makes old points worthless.
+- Still true: a restart of the server ends open talks and lessons.
+
 ## Solid world (branch `solid-world`)
 
 **Stage 1: one collision system.** `frontend/src/game/collisions.ts` holds all of it.

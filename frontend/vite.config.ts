@@ -29,7 +29,8 @@ export default defineConfig(({ mode }) => ({
   cacheDir: process.env.BACKEND ? 'node_modules/.vite-test' : undefined,
   server: {
     proxy: {
-      '/api': `http://${backend}`,
+      // As an object, so the server still sees the address of this page and knows it is ours.
+      '/api': { target: `http://${backend}` },
       '/ws': { target: `ws://${backend}`, ws: true },
     },
   },
