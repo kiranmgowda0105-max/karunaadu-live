@@ -19,6 +19,8 @@ Last update: December 28, 2026.
 - Weak laptops start on Low quality. The published files also run in browsers from 2021 and 2022.
 - Time until the start screen, before and after: normal 14.6 to 0.9 seconds, slow internet 14.3 to 1.7, very slow processor 40 to 3.9,
   no 3D never to 1.4. "Before" was the live site and "after" is a laptop, so part of the difference is the distance to the server.
+- **Old saved pages repair themselves** (`OldPages.java`). The first versions let browsers keep the page for years, so it opened only in
+  incognito. If the page still can't start, it shows a *Repair and open again* button that keeps your points.
 - Still true: the free server sleeps after 15 quiet minutes, and the first visitor then waits about a minute.
 
 ## How missions work

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './text/fonts.css'
 import './index.css'
 import App from './App.tsx'
+import RepairGate from './RepairGate.tsx'
 
 // After an update the files get new names. A page that was open before asks for old ones, so load it again, once.
 window.addEventListener('vite:preloadError', (event) => {
@@ -13,8 +14,13 @@ window.addEventListener('vite:preloadError', (event) => {
   location.reload()
 })
 
+// The code did arrive, only late.
+document.querySelector('.repair')?.remove()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <RepairGate>
+      <App />
+    </RepairGate>
   </StrictMode>,
 )

@@ -9,7 +9,7 @@ export type LineBook = { lines: Record<string, Line> }
 let loading: Promise<LineBook | null> | null = null
 
 export function loadLines() {
-  loading ??= fetch('/api/lines').then((reply) => (reply.ok ? reply.json() : null))
+  loading ??= fetch('/api/lines?page=2').then((reply) => (reply.ok ? reply.json() : null))
     .then((book: LineBook | null) => {
       for (const [id, line] of Object.entries(book?.lines ?? {})) line.id = id
       return book

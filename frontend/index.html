@@ -25,6 +25,7 @@
       }
       .splash strong { color: #f5c22e; font-size: 2.6rem; }
       .splash p { max-width: 22rem; margin: 0; line-height: 1.5; }
+      .splash button { padding: 0.7rem 1.2rem; color: #2b2118; font: inherit; font-weight: 700; background: #f5c22e; border: 0; border-radius: 0.7rem; }
       .splash-bar { width: 9rem; height: 0.3rem; overflow: hidden; background: rgb(255 246 230 / 20%); border-radius: 1rem; }
       .splash-bar::after { content: ''; display: block; width: 40%; height: 100%; background: #f5c22e; border-radius: 1rem; animation: splash 1.2s ease-in-out infinite alternate; }
       @keyframes splash { to { transform: translateX(150%); } }
@@ -32,8 +33,32 @@
   </head>
   <body>
     <div id="root">
-      <div class="splash"><strong lang="kn">ಕರುನಾಡು</strong><span class="splash-bar"></span><p>Opening Bengaluru...</p></div>
+      <div class="splash" id="first"><strong lang="kn">ಕರುನಾಡು</strong><span class="splash-bar"></span><p>Opening Bengaluru...</p></div>
     </div>
+    <script>
+      // Offers a fresh start when the page can't open, for example with something old or damaged saved in this browser.
+      window.showRepair = function () {
+        if (document.querySelector('.repair')) return
+        var box = document.createElement('div')
+        box.className = 'splash repair'
+        box.innerHTML = '<strong lang="kn">ಕರುನಾಡು</strong><p>The game could not open. Something old may be saved in this browser.</p><button type="button">Repair and open again</button><p>If it still does not open, turn off ad blockers for this page.</p>'
+        box.querySelector('button').onclick = function () {
+          try {
+            Object.keys(localStorage).forEach(function (key) {
+              // Keep the points and the saved phrases.
+              if (/^karunaadu-(join|quality|view)$/.test(key)) localStorage.removeItem(key)
+            })
+          } catch (e) { /* Storage is turned off. */ }
+          fetch(location.href, { cache: 'reload' }).finally(function () { location.reload() })
+        }
+        document.body.appendChild(box)
+      }
+      // The first screen comes from this file. If it is still here after a while, the code never started.
+      window.addEventListener('error', function (event) {
+        if (event.target && event.target.tagName === 'SCRIPT') window.showRepair()
+      }, true)
+      setTimeout(function () { if (document.getElementById('first')) window.showRepair() }, 25000)
+    </script>
     <noscript>This game needs JavaScript. Please switch it on in your browser.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
